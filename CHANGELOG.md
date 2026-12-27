@@ -21,7 +21,7 @@ What players notice, newest first.
 - Home, Planner and Skills no longer put purchases for more damage first while you can't use your weapon or main skill. They name what to fix first.
 - A support without a known price is no longer advised for now when you lack the attributes for it.
 - The Gear page works again when Path of Building can't read one of your items. Tracker names every item you can't use yet.
-- "Why am I dying?" no longer blames critical hits when no hit is listed.
+- "Why am I dying?" no longer blames critical hits or penetration when no hit is listed. It counts that chaos damage takes twice as much energy shield.
 - A damaged Path of Building download is noticed, and the app offers to load it again.
 - Passive tree shows the names and effects that points have for your class. For Witch, Druid, Shadow, Huntress, Duelist and Warrior some were wrong, and good points were not suggested.
 - "What is mine worth?" reads flasks and charms. A tier now counts among all rolls, not only those your item's level allows, and built-in lines have no tier.
@@ -33,6 +33,8 @@ What players notice, newest first.
 - Craft no longer promises that a Greater or Perfect orb only adds high lines. It names the exception and the item level the orb needs.
 - Look for names the gem level you can use now, when it knows your skill, and no longer lists items that are only a base for a recipe this version does not have.
 - The app notices when even one file of Path of Building is missing, and offers to load it again.
+- Gear shows the lines of your flasks and charms instead of an error.
+- Market says what is wrong when you note a price that is not above 0.
 
 ## 0.1.0
 

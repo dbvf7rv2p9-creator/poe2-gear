@@ -1012,8 +1012,12 @@ def death(answers):
 
     whole = hits == "one" and every("only hits")                      # then the total is that one hit
     share = amount / pool if amount and pool else None
-    if whole and share and share >= 1:
-        sure, why = "likely", f"One hit of about {round(amount):,} is more than your whole {round(pool):,} life and energy shield."
+    least = life + shield / 2 if pool and types and "chaos" in types else pool                      # chaos damage takes twice as much energy shield
+    if whole and share and (share >= 1 or types == {"chaos"} and amount >= least):
+        sure, why = "likely", f"One hit of about {round(amount):,} is more than your whole {round(pool):,} life and energy shield." if share >= 1 else \
+            f"Chaos damage takes twice as much energy shield. So one hit of about {round(amount):,} is enough for your {round(life):,} life and {round(shield):,} energy shield."
+    elif whole and share and amount >= least:
+        sure, why = "possible", f"The one hit was about {round(amount):,} and you have {round(pool):,} in all. Its chaos part takes twice as much energy shield, so it may have been enough."
     elif whole and amount and pool:
         sure, why = "possible", f"The one hit was about {round(amount):,} and you have {round(pool):,} in all, so from full it would not have been enough by itself."
     else:
@@ -1082,15 +1086,16 @@ def death(answers):
     names = lambda found: " and ".join(sorted(found))
     lowering, bigger = (mods or set()) & {"lower maximum resistance", "penetration"}, (mods or set()) & {"extra damage", "critical hits"}
     no_hit = hits == "none" or every("only over time")
-    bigger -= {"critical hits"} if no_hit else set()
+    only_hits = (mods or set()) & {"critical hits", "penetration"} if no_hit else set()          # neither does anything to damage over time
+    bigger, lowering = bigger - only_hits, lowering - only_hits
     if place == "campaign":
         sure, why = "ruled out", "Campaign areas have no waystone modifiers."
     elif bigger or lowering and elements:
         sure, why = "likely", f"The waystone had {names(bigger | (lowering if elements else set()))}, which makes such hits bigger."
     elif mods and mods & {"less recovery", "fast or accurate monsters"}:
         sure, why = "possible", f"The waystone had {names(mods & {'less recovery', 'fast or accurate monsters'})}. That makes mistakes cost more."
-    elif mods and "critical hits" in mods and no_hit:
-        sure, why = "possible", "The waystone had critical hits, but they only make hits bigger, and no hit is listed."
+    elif only_hits:
+        sure, why = "possible", f"The waystone had {names(only_hits)}, but that only makes hits bigger, and no hit is listed."
     elif mods == {"more monster life"}:
         sure, why = "possible", "More monster life does not make hits bigger, but fights last longer."
     else:

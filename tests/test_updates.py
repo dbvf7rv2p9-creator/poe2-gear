@@ -212,12 +212,13 @@ class Install(Net):
         self.assertEqual((updates.engine_version(), live.engine_ready(), self.left()), ("9.8.7", True, ["engine"]))
 
     def test_a_damaged_engine_is_offered_again(self):
-        self.run_job(zipped(engine("9.8.7", *REST)))
+        pack = zipped(engine("9.8.7", *REST))                      # once: a ZIP holds the time it was made
+        self.run_job(pack)
         for name in ("Modules", "Data"):
             with self.subTest(name):
                 updates.clear(live.ENGINE / name)
                 self.assertFalse(updates.status()["ready"])
-                self.assertIsNone(self.run_job(zipped(engine("9.8.7", *REST))))          # the button repairs it at once
+                self.assertIsNone(self.run_job(pack))          # the button repairs it at once
                 self.assertTrue(updates.status()["ready"])
 
     def test_what_is_not_put_in_place(self):
