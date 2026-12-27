@@ -1,4 +1,5 @@
 """The passive tree as the class of the character sees it."""
+import json
 import types
 import unittest
 
@@ -11,7 +12,7 @@ NODES = {1: {"name": "Pure Energy", "stats": ["more shield"], "isNotable": True,
 
 class Tree(Case):
     def test_a_passive_has_the_words_of_the_class(self):
-        self.swap(gearplan, "tree_data", lambda: NODES)
+        self.swap(gearplan, "tree_data", lambda _: NODES)
         gearplan.tree_of.cache_clear()
         self.addCleanup(gearplan.tree_of.cache_clear)
         his = lambda cls, asc=None: gearplan.his_tree(types.SimpleNamespace(facts={"class": cls, "ascendancy": asc}))
@@ -25,8 +26,8 @@ class Tree(Case):
 
     def test_drawing_uses_the_forecast_and_saved_attribute_choices(self):
         first = NODES[2] | {"options": [{"name": "Strength", "stats": ["+5 to Strength"]}]}
-        self.swap(gearplan, "his_tree", lambda _: {2: first, 3: first})
-        self.swap(gearplan, "tree_places", lambda: {2: (10, 20), 3: (30, 40)})
+        self.swap(gearplan, "his_tree", lambda *_: {2: first, 3: first})
+        self.swap(gearplan, "tree_places", lambda _: {2: (10, 20), 3: (30, 40)})
         saved = gearplan.live.STATE / "made-up.xml"
         saved.write_text('<PathOfBuilding2><Tree><Spec><Overrides><AttributeOverride strNodes="2"/>'
                          '</Overrides></Spec></Tree></PathOfBuilding2>', encoding="utf-8")
@@ -38,8 +39,10 @@ class Tree(Case):
 
     def test_unusable_main_skill_is_named_before_any_forecast(self):
         why = "Your made-up bow needs 20 more Dexterity."
-        b = types.SimpleNamespace(main="Made-up Shot", facts={}, stats={}, unusable=[], words={"rate": "Attacks per second"},
-                                  fits=lambda: (False, None), head=lambda: {"ok": True})
+        self.tree_file("0_4", "Old name", 10)
+        b = self.saved_old_build()
+        b.main = "Made-up Shot"
+        b.stats, b.words = {}, {"rate": "Attacks per second"}
         self.swap(gearplan, "Build", lambda _: b)
         self.swap(gearplan, "held_back", lambda _: [why])
         self.swap(gearplan, "tree_map", lambda *_: {"nodes": [], "links": []})
@@ -49,6 +52,36 @@ class Tree(Case):
         self.assertEqual(calls, [])
         self.assertIn(why, result["none"])
         self.assertEqual((result["picks"], result["after"]), ([], []))
+
+    def tree_file(self, version, name, x):
+        folder = gearplan.live.ENGINE / "TreeData" / version
+        folder.mkdir(parents=True)
+        tree = {"nodes": {"2": {"name": name, "stats": [name + " line"], "group": 1, "orbit": 0, "orbitIndex": 0}},
+                "groups": [{"x": x, "y": 20}], "constants": {"orbitRadii": [0], "orbitAnglesByOrbit": [[0]]}}
+        (folder / "tree.json").write_text(json.dumps(tree), encoding="utf-8")
+        for cache in (gearplan.tree_of, gearplan.tree_data, gearplan.tree_places, gearplan.raw_tree):
+            cache.cache_clear()
+            self.addCleanup(cache.cache_clear)
+
+    def saved_old_build(self):
+        saved = gearplan.live.STATE / "old.xml"
+        saved.write_text('<PathOfBuilding2><Tree activeSpec="2"><Spec treeVersion="1_0"/>'
+                         '<Spec treeVersion="0_4" nodes="2"/></Tree></PathOfBuilding2>', encoding="utf-8")
+        return types.SimpleNamespace(path=saved, nodes={2}, facts={}, main=None, unusable=["No main skill."],
+                                     fits=lambda: (False, None), head=lambda: {"ok": True})
+
+    def test_an_older_active_spec_has_its_own_tree(self):
+        self.tree_file("1_0", "New name", 60)
+        self.tree_file("0_4", "Old name", 10)
+        node, = gearplan.tree_map(self.saved_old_build(), [])["nodes"]
+        self.assertEqual((node["name"], node["stats"], node["x"]), ("Old name", ["Old name line"], 10))
+
+    def test_a_missing_old_tree_does_not_show_the_newest_one(self):
+        self.tree_file("1_0", "New name", 60)
+        self.swap(gearplan, "Build", lambda _: self.saved_old_build())
+        result = gearplan.tree_next.__wrapped__(None)
+        self.assertEqual(result["nodes"], [])
+        self.assertIn("older passive tree", result["none"])
 
     def test_movement_speed_is_shown_in_percent(self):
         b = types.SimpleNamespace(words={"rate": "Attacks per second"}, enemy="an ordinary monster")

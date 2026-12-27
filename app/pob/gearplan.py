@@ -445,7 +445,7 @@ def variant(path, nodes=(), attribute="dex"):
         spec.set("nodes", ",".join(map(str, sorted(numbers(spec.get("nodes")) | set(nodes)))))
         for url in spec.findall("URL"):
             spec.remove(url)                       # it would still describe the old tree
-        choices = [n for n in nodes if tree_data()[n].get("isAttribute")]
+        choices = [n for n in nodes if tree_data(tree_version(spec))[n].get("isAttribute")]
         override = spec.find("Overrides/AttributeOverride")
         if choices and override is None:
             holder = spec.find("Overrides")
@@ -458,8 +458,19 @@ def variant(path, nodes=(), attribute="dex"):
 
 # ---------------------------------------------------------------- game data and the sources table
 @lru_cache(None)
-def tree_data():
-    raw = json.loads((live.ENGINE / "TreeData/1_0/tree.json").read_text(encoding="utf-8"))["nodes"]
+def raw_tree(version):
+    if not re.fullmatch(r"[0-9]+_[0-9]+", version):
+        raise ValueError("Unknown tree version")
+    return json.loads((live.ENGINE / "TreeData" / version / "tree.json").read_text(encoding="utf-8"))
+
+
+def tree_version(spec):
+    return spec.get("treeVersion") or "0_1"             # PoB's default for older saved specs
+
+
+@lru_cache(None)
+def tree_data(version="1_0"):
+    raw = raw_tree(version)["nodes"]
     nodes = {int(k): v | {"near": set()} for k, v in raw.items() if k.isdigit()}
     for number, node in nodes.items():
         for link_ in node.get("connections") or []:
@@ -471,9 +482,9 @@ def tree_data():
 
 
 @lru_cache(None)
-def tree_of(*names):
+def tree_of(*names, version="1_0"):
     """tree_data() as this class and ascendancy see it: some passives have another name and other lines for them."""
-    out = dict(tree_data())
+    out = dict(tree_data(version))
     for i, node in out.items():
         other = node.get("options")
         if node.get("isSwitchable") and isinstance(other, dict):
@@ -483,14 +494,14 @@ def tree_of(*names):
     return out
 
 
-def his_tree(b):
-    return tree_of(b.facts.get("class"), b.facts.get("ascendancy"))
+def his_tree(b, version="1_0"):
+    return tree_of(b.facts.get("class"), b.facts.get("ascendancy"), version=version)
 
 
 @lru_cache(None)
-def tree_places():
+def tree_places(version="1_0"):
     """{passive: (x, y)}, worked out like Path of Building does in PassiveTree.lua."""
-    raw = json.loads((live.ENGINE / "TreeData/1_0/tree.json").read_text(encoding="utf-8"))
+    raw = raw_tree(version)
     radii, angles, out = raw["constants"]["orbitRadii"], raw["constants"]["orbitAnglesByOrbit"], {}
     for number, node in raw["nodes"].items():
         group = raw["groups"][node["group"] - 1] if number.isdigit() and node.get("group") else None
@@ -502,11 +513,13 @@ def tree_places():
 
 def tree_map(b, picks):
     """{"nodes", "links"} for the page to draw: the next points, his own around them and what lies beside them. Without next points his whole tree."""
-    nodes, places = his_tree(b), tree_places()
+    spec = saved_spec(b.path)
+    version = tree_version(spec)
+    nodes, places = his_tree(b, version), tree_places(version)
     shown = {i for i, n in nodes.items() if i in places and not n.get("ascendancyName") and not n.get("isOnlyImage")}
     path = {p["id"]: p for pick in picks for p in pick["path"]}
     step = {p["id"]: pick["order"] for pick in picks for p in pick["path"]}
-    override = saved_spec(b.path).find("Overrides/AttributeOverride")
+    override = spec.find("Overrides/AttributeOverride")
     chosen = {i: name for key, name in ATTRIBUTES.items()
               for i in numbers(override.get(key.lower() + "Nodes"))} if override is not None else {}
     if override is not None:
@@ -872,9 +885,9 @@ def passive_diff(b, g):
 
 
 # ---------------------------------------------------------------- the tree
-def walk(start, reach):
+def walk(start, reach, nodes):
     """node -> the shortest path to it from the allocated passives, itself last."""
-    nodes, paths, line = tree_data(), {}, deque((i, ()) for i in sorted(start) if i in tree_data() and not tree_data()[i].get("ascendancyName"))
+    paths, line = {}, deque((i, ()) for i in sorted(start) if i in nodes and not nodes[i].get("ascendancyName"))
     seen = set(start)
     while line:
         here, path = line.popleft()
@@ -904,14 +917,19 @@ def trial(b, ids):
 
 def tree_picks(b, points, most=15):
     """(the next passives in order, [skipped ones], the numbers after them)"""
-    nodes, (fits, _) = his_tree(b), b.fits()
+    version = tree_version(saved_spec(b.path))
+    try:
+        nodes = his_tree(b, version)
+    except (OSError, ValueError, KeyError, TypeError):
+        return [], {}, b.stats
+    fits = version == "1_0" and b.fits()[0]
     index = choose_stage(b)[0] if fits else len(STAGES)
     theirs = allocated(guide_file(index))[0] if fits else set()
     later = [(STAGES[n][1], allocated(guide_file(n))[0]) for n in range(index + 1, len(STAGES))]
     around = rows(ask(b.path, "nodes", depth=points, limit=14)["nodes"])
     taken, stats, left, picks, skipped = set(), b.stats, points, [], {}
     while left and len(picks) < most:
-        paths = walk(b.general | taken, left)
+        paths = walk(b.general | taken, left, nodes)
         byname = {}
         for i, path in paths.items():
             if nodes[i].get("isNotable") or nodes[i].get("isKeystone"):
@@ -948,11 +966,22 @@ def tree_picks(b, points, most=15):
 def tree_next(snap, points=6):
     points, b = max(1, min(int(points), 15)), Build(snap)
     fits, reason_ = b.fits()
+    version = tree_version(saved_spec(b.path))
+    if fits and version != "1_0":
+        fits, reason_ = False, "The guide uses another tree version."
     out = b.head() | {"points": points, "fits": fits, "why_not": reason_, "note": "Each step is worked out with the earlier steps already taken. Passives for groups of monsters or for kills are not counted against a single boss.", "source": "engine"}
+    empty = {"used": 0, "left": points, "picks": [], "after": [], "skipped": [], "stage": None, "unused_by_guide": None}
     held = held_back(b.facts) if b.main else []
-    if held or not b.main:
-        why = f"Fix this first: {' '.join(held)}" if held else next(iter(b.unusable), "Choose a main damage skill in Path of Building and export again.")
-        return out | {"used": 0, "left": points, "picks": [], "after": [], "skipped": [], "stage": None, "unused_by_guide": None, "none": why} | tree_map(b, ())
+    why = f"Fix this first: {' '.join(held)}" if held else None
+    try:
+        tree_data(version)
+        tree_places(version)
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        missing = "I can't show this older passive tree." if version != "1_0" else "I can't read this passive tree."
+        return out | empty | {"none": " ".join(filter(None, (why, missing))), "nodes": [], "links": []}
+    if why or not b.main:
+        why = why or next(iter(b.unusable), "Choose a main damage skill in Path of Building and export again.")
+        return out | empty | {"none": why} | tree_map(b, ())
     picks, skipped, stats = tree_picks(b, points)
     used = sum(p["cost"] for p in picks)
     out |= {"used": used, "left": points - used, "picks": picks, "after": effects(b.stats, stats, b), "skipped": [{"name": n, "why": w} for n, w in skipped.items()], "stage": None, "unused_by_guide": None,
