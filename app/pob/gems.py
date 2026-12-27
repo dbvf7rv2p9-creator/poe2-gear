@@ -123,7 +123,7 @@ local function gems_test(a)
 			meet(case[1]); cfg.modList, cfg.enemyModList = case[2], case[3]
 			local out, into = calc({}, false, nil, true), r
 			if i > 1 then into = {}; r.other = into end
-			for _, k in ipairs(i > 1 and { "TotalDPS", "AverageDamage" } or KEEP) do local v = out[k]; if type(v) == "number" and v == v and math.abs(v) < 1e300 then into[k] = v end end
+			for _, k in ipairs(i > 1 and { "TotalDPS", "AverageDamage" } or KEEP) do local v = k == "TotalDPS" and PoEGearSkillDamage(out) or out[k]; if type(v) == "number" and v == v and math.abs(v) < 1e300 then into[k] = v end end
 		end
 		return r
 	end
@@ -1499,8 +1499,9 @@ def advise(path, level, stage, boss):
         me["worn"], (me["stats"], me["unsure"]) = None, truth.usable_stats({}, None)
     out["needs"] = facts["unusable"] + ([me["unsure"]] if me["unsure"] else [])
     out["notes"] = [t for t in (facts["penalty"]["why"], None if facts["area_known"] else facts["area_why"], *facts["warnings"]) if t]
-    me["main"] = next((g for g in me["groups"] if g["skill"] == facts["main_skill"]), None)
-    if me["main"] is None or about(me["main"]["skill"])["persistent"]:
+    main = truth.data_name(facts["main_skill"])
+    me["main"] = next((g for g in me["groups"] if main and truth.data_name(g["skill"]) == main), None)
+    if me["main"] is None:
         return out | {"why_unknown": "This build has no usable main skill, so its gems cannot be ranked. Socket an attack or a spell first."}
     guided = facts["ascendancy"] == "Deadeye" and me["main"]["skill"] in GUIDE_MAIN and any(g["skill"] == "Lightning Arrow" for g in me["groups"]) and GUIDES.is_dir()
     ideas, title, wanted, target = [], None, {}, max(me["level"], {"now": 0, "next": me["level"] + 10, "endgame": 90}[stage])

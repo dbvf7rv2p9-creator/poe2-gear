@@ -477,10 +477,12 @@ def skills(snap, data):
     named = lambda support: {g["name"] for x in me["skills"] for g in x["gems"] if g.get("name") and bool(g.get("support")) == support}
     words, helps, places, rows = gem_words(named(False)), gem_words(named(True), True), gems.sockets(snap.path), []
     for group in sorted((g for g in me["skills"] if g.get("enabled", True)), key=lambda g: not g.get("main")):
-        first = next((g for g in group["gems"] if not g.get("support") and g["name"] not in stage.BASIC), None)
+        selected = stage.main_gem(me) if group.get("main") else None
+        first = selected or next((g for g in group["gems"] if not g.get("support") and g["name"] not in stage.BASIC), None)
         if first:
-            main, stats = bool(group.get("main")), me["stats"]
+            main, stats = bool(selected), me["stats"]
             rows.append({"name": first["name"], "level": first.get("level"), "quality": first.get("quality"), "words": words[first["name"]], "main": main, "sockets": places.get(first["name"]), "next": None,
+                         "dps": stage.skill_damage(stats) if main and stats.get("MainDamageMode") else None,
                          **{k: stats.get(key) if main else None for k, key in (("hit", "AverageDamage"), ("rate", "Speed"), ("mana_cost", "ManaCost"))},
                          "supports": [{"name": g["name"], "words": helps[g["name"]], "why": None, "change": None, "instead": None} for g in group["gems"] if g.get("support")]})
     return {"skills": rows}

@@ -40,7 +40,7 @@ HIGHEST_AREA = 100
 KEEP = 300                # engine answers kept on disk
 IN_MEMORY = 60            # and in memory
 COPIES = 60               # prepared builds kept on disk
-ANSWER = b"7"             # change it when describe() adds something: older saved answers are not used then
+ANSWER = b"8"             # change it when describe() adds something: older saved answers are not used then
 PARALLEL = 3              # engine runs side by side; one while the game is open
 # The attacks every weapon has without a gem: the PlayerDefault gems in the engine's Data/Gems.lua, and bare hands.
 BASIC = {"Punch", "Bow Shot", "Crossbow Shot", "Dagger Stab", "Grenade", "Mace Strike", "Quarterstaff Strike", "Spear Stab", "Spear Throw", "Sword Slash"}
@@ -861,9 +861,15 @@ def unfit(name, gem_level, level, stats=None):
     return ([f"It needs character level {asks}, and you are level {level}."] if asks and asks > level else []) + ([f"It needs {in_words(lacks)}."] if lacks else [])
 
 
+def skill_damage(stats):
+    """Damage per second of the selected skill, never the build's Full DPS."""
+    return stats.get("TotalDPS") or stats.get("CombinedDPS") or stats.get("TotalDotDPS") or stats.get("TotalDPS")
+
+
 def main_gem(summary):
+    name = data_name(summary.get("main_gem") or summary.get("main_skill"))
     return next((g for group in summary.get("skills", []) if group.get("main") and group.get("enabled", True) for g in group["gems"]
-                 if g["name"] == summary.get("main_skill") and not g.get("support")), None)
+                 if data_name(g["name"]) == name and not g.get("support") and not g.get("off")), None)
 
 
 @lru_cache(1)
@@ -970,11 +976,11 @@ def judge(summary):
         if re.search(r"^You do not meet the (Strength|Dexterity|Intelligence) requirement|unreserved Spirit", line):
             continue
         (unusable if re.search(r"do not meet|do not have enough|cannot|too many|exceed", line, re.I) else warnings).append(line + ".")
-    skill, damage = summary.get("main_skill"), s.get("AverageDamage")
-    if not skill or skill in BASIC or main_gem(summary) is None or not damage:
+    gem = main_gem(summary)
+    if not gem or summary.get("main_skill") in BASIC or not (skill_damage(s) or s.get("AverageDamage")):
         unusable.insert(0, "No main attack with damage was found. Choose your main damage skill in Path of Building and export again.")
         return None, unusable, warnings
-    return skill, unusable, warnings
+    return gem["name"], unusable, warnings
 
 
 def problem(exc):

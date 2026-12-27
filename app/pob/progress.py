@@ -204,8 +204,8 @@ def numbers(plain, hard, boss, area, chosen, skill):
     get = plain["stats"].get
     out = {"life": get("Life"), "energy_shield": get("EnergyShield"), "evasion": get("Evasion"), "spirit": get("Spirit"),
            **{e: get(e.title() + "Resist") for e in (*ELEMENTS, "chaos")}, **{"max_hit_" + t: get(t.title() + "MaximumHitTaken") for t in TYPES},
-           "hit": get("AverageDamage"), "dps": get("TotalDPS"), "mana_cost": get("ManaCost"), "gem_level": (stage.main_gem(plain) or {}).get("level"),
-           "dps_hard": hard["stats"].get("TotalDPS") if hard else None, "dps_boss": boss["stats"].get("TotalDPS") if boss else None, "mana_seconds": None}
+           "hit": get("AverageDamage"), "dps": stage.skill_damage(plain["stats"]), "mana_cost": get("ManaCost"), "gem_level": (stage.main_gem(plain) or {}).get("level"),
+           "dps_hard": stage.skill_damage(hard["stats"]) if hard else None, "dps_boss": stage.skill_damage(boss["stats"]) if boss else None, "mana_seconds": None}
     out["pool"] = out["life"] + out["energy_shield"] if None not in (out["life"], out["energy_shield"]) else None
     worked_out = reference.max_hits(plain["stats"]) if any(out["max_hit_" + t] is None for t in TYPES) else {}
     missing = {"max_hit_" + t: worked_out[t] for t in TYPES if out["max_hit_" + t] is None and worked_out.get(t)}
@@ -719,7 +719,7 @@ def report(build, players=(), boss=None, part=None):
                 c["why_unknown"] = far(who, level) or "The monster file is missing, so this could not be corrected for level."
             row["players"].append(c)
         if key in ("hit", "dps"):
-            own = saved["stats"].get("AverageDamage" if key == "hit" else "TotalDPS") if saved and skill else None
+            own = (saved["stats"].get("AverageDamage") if key == "hit" else stage.skill_damage(saved["stats"])) if saved and skill else None
             target = (saved or {}).get("config", {}).get("enemyIsBoss", "the engine's default enemy")
             row["also"] = [cell(key, own, "engine", WAIT if "your own settings" in pending else missing, name="engine number with your own settings", leaves_out=f"It is aimed at: {target}. It is for comparing items, not for kill times."),
                            cell(key, None, "game data", "It is not in the build file. Read it in the game; it does not know the enemy, so do not compare it with these numbers.", name="the game's tooltip")]

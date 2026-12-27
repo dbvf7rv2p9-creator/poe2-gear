@@ -81,10 +81,34 @@ local STATS = { "TotalDPS", "CombinedDPS", "FullDPS", "AverageDamage", "Speed", 
 	"LightningMaximumHitTaken", "ChaosMaximumHitTaken", "FireResist", "ColdResist", "LightningResist", "ChaosResist",
 	"FireResistOverCap", "ColdResistOverCap", "LightningResistOverCap", "ChaosResistOverCap", "FireResistMax", "ColdResistMax", "LightningResistMax", "ChaosResistMax", "Str", "Dex", "Int", "ReqStr", "ReqDex", "ReqInt",
 	"MovementSpeedMod", "EffectiveMovementSpeedMod", "ProjectileCount", "ChainMax" }
+local function damagePerSecond(out)
+	if (out.TotalDPS or 0) > 0 then return out.TotalDPS end
+	if (out.CombinedDPS or 0) > 0 then return out.CombinedDPS end
+	-- With PoB's showAverage, damage over time is not added to CombinedDPS.
+	return out.TotalDotDPS or out.TotalDPS
+end
+-- Selected skill only. FullDPS also counts other sockets, and does not identify the main skill.
+function PoEGearSkillDamage(out)
+	local own = damagePerSecond(out)
+	local summons = out.Minion and damagePerSecond(out.Minion)
+	if (summons or 0) > 0 then
+		local group = build.skillsTab.socketGroupList[build.mainSocketGroup]
+		local count = group and group.groupCount
+		if group and not count then
+			for _, gem in ipairs(group.gemList) do
+				if gem.gemData and not gem.gemData.grantedEffect.support then count = gem.count; break end
+			end
+		end
+		return (own or 0) + summons * (count or 1), "minion"
+	end
+	return own, (out.TotalDPS or 0) == 0 and (own or 0) > 0 and "dot" or nil
+end
 local function pick(out)
 	local r = {}
-	for _, k in ipairs(STATS) do
-		local v = out[k]
+	local dps, mode = PoEGearSkillDamage(out)
+		r.MainDamageMode = mode
+		for _, k in ipairs(STATS) do
+			local v = k == "TotalDPS" and dps or out[k]
 		if type(v) == "number" and v == v and math.abs(v) < 1e300 then r[k] = math.floor(v * 100 + 0.5) / 100 end
 	end
 	return r
@@ -153,6 +177,8 @@ local function gear()
 end
 local function summary()
 	local out = build.calcsTab.mainOutput
+	local skill = build.calcsTab.mainEnv.player.mainSkill
+	local source = skill and skill.activeEffect.srcInstance
 	local warnings = {}
 	for _, w in ipairs(build.controls.warnings and build.controls.warnings.lines or {}) do warnings[#warnings + 1] = plain(w) end
 	local used, asc = build.spec:CountAllocNodes()
@@ -165,7 +191,8 @@ local function summary()
 	end
 	table.sort(notables); table.sort(ascendancy)
 	return { notables = notables, ascendancy_notables = ascendancy, pob_version = launch.versionNumber, level = build.characterLevel, class = build.spec.curClassName, ascendancy = build.spec.curAscendClassName ~= "None" and build.spec.curAscendClassName or nil,
-		main_skill = build.calcsTab.mainEnv.player.mainSkill and build.calcsTab.mainEnv.player.mainSkill.activeEffect.grantedEffect.name,
+		main_skill = skill and skill.activeEffect.grantedEffect.name,
+		main_gem = source and source.gemData and source.gemData.name,
 		main_kind = (function()
 			local skill = build.calcsTab.mainEnv.player.mainSkill
 			local types = skill and skill.skillTypes or {}
@@ -671,7 +698,7 @@ function cmd.plan_damage(a)
 	open(a.xml)
 	for _, e in ipairs(ELEMENTS) do build.configTab.input["enemy" .. e .. "Resist"] = a.resist[e:lower()] or 0 end
 	build.configTab:BuildModList(); recalc()
-	return { dps = build.calcsTab.mainOutput.TotalDPS or 0 }
+	return { dps = PoEGearSkillDamage(build.calcsTab.mainOutput) or 0 }
 end
 end
 -- ==== gearplan.py: end ====
