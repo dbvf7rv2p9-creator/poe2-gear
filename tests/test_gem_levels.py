@@ -454,7 +454,7 @@ class GemLevels(Case):
 
     def test_what_was_not_measured_is_no_waste(self):
         """Another gem's damage did not change, or it is a curse whose reach the engine does not check. Neither makes a level worthless."""
-        self.swap(gems, "about", lambda n: {"curse": n in ("Made-up Curse", "Made-up Leap")})
+        self.swap(gems, "about", lambda n: {"curse": n == "Made-up Curse", "mark": n == "Made-up Leap"})
         def unjudged(gem, of, more, active=("Outer", "Inner"), shows="TotalDPS", kind="level", **rest):
             idea = {"kind": kind, "gem": gem, "have": False, "guided": False, "result": {"TotalDPS": 100 + more} | rest}
             return gems.not_judged(idea, {"skill": active[0], "active": [{"name": a} for a in active]}, {"shows": shows, "of": of, "TotalDPS": 100, "Life": 1000})
@@ -466,6 +466,34 @@ class GemLevels(Case):
         self.assertTrue(unjudged("Made-up Curse", None, 20, ("Made-up Curse",), "none"))
         self.assertFalse(unjudged("Made-up Leap", "Made-up Leap", 10, ("Made-up Leap",)))
         self.assertFalse(unjudged("Outer", "Inner", 0, kind="support"))
+
+        self.assertTrue(unjudged("Alone", "Alone", 0, ("Alone",), kind="quality"))              # quality can add projectiles or area
+        self.assertFalse(unjudged("Alone", "Alone", 12, ("Alone",), kind="quality"))
+
+    def test_a_skill_without_a_name(self):
+        """Thorns arrive as a skill without a name. Skills leaves it out instead of failing."""
+        group = lambda *names: {"enabled": True, "gems": [{"name": n, "level": 5} for n in names]}
+        self.swap(app, "measured", lambda *a: (None, {"skills": [group("Made-up Slam") | {"main": True}, group("")], "stats": {}, "main_skill": "Made-up Slam", "main_gem": "Made-up Slam"}))
+        self.swap(app, "gem_words", lambda names, support=False: {n: "words" for n in names})
+        self.swap(gems, "sockets", lambda path: {})
+        self.assertEqual([r["name"] for r in app.skills(SimpleNamespace(path="x"), {})["skills"]], ["Made-up Slam"])
+
+    def test_quality_goes_to_the_copy_he_chose(self):
+        group = lambda at, quality: {"at": at, "skill": "Made-up Strike", "active": [{"name": "Made-up Strike", "quality": quality, "level": 9, "corrupted": False}], "supports": [], "corrupted": False}
+        first, other = group(1, 20), group(3, 0)
+        for main, have in ((first, True), (other, False)):
+            idea = gems.quality_ideas({"groups": [first, other], "main": main}, False)[0]
+            self.assertEqual((idea["group"], idea["have"]), (main["at"], have))
+        self.swap(gems, "about", lambda n: {"tier": 1, "family": n, "persistent": False, "support": False, "lineage": False})
+        self.swap(stage, "usable_gem_level", lambda *a: 16)
+        self.swap(stage, "gem_level_now", lambda *a: 16)
+        self.swap(gems.rates, "price", lambda n: {"divine": None, "text": ""})
+        names = [i["name"] for i in gems.level_ideas({"level": 70, "stats": {}, "groups": [first, other], "main": first, "spare": []}, "now", 70, {"skills": set(), "guide": False})]
+        self.assertEqual(names, ["Made-up Strike level 16", "Made-up Strike (your other one) level 16"])
+
+    def test_a_support_that_needs_a_minion(self):
+        self.assertTrue(gems.CONDITION.search("Only takes effect if you have a Minion with enough Life to drain the full amount."))
+        self.assertIn('wait.append("with a Fire spell, because only those summon Raging Spirits")', (POB / "gems.py").read_text(encoding="utf-8"))
 
     def test_whose_damage_it_is(self):
         group = {"skill": "Strike", "active": [{"name": "Strike"}, {"name": "Made-up Curse"}]}
@@ -479,6 +507,10 @@ class GemLevels(Case):
         group = lambda n: {"at": 1, "skill": "Strike", "active": [{"name": "Strike"}] * n, "supports": ["A", "B"], "corrupted": False}
         self.assertEqual(gems.row_idea({"spare": [], "groups": []}, group(1), {"name": "C"})["parts"][0][0], "Lesser Jeweller's Orb")
         self.assertIsNone(gems.row_idea({"spare": [], "groups": []}, group(2), {"name": "C"}))
+        idle = group(1) | {"idle": ["C"]}                                    # switched off, and it may still be in its socket
+        self.assertIsNone(gems.row_idea({"spare": [], "groups": []}, idle, {"name": "D"}))
+        free = gems.row_idea({"spare": [{"name": "C", "at": 1, "place": "Strike"}], "groups": []}, idle, {"name": "C"})
+        self.assertEqual((free["parts"], free["kind"]), ([], "support"))      # switching it on costs nothing
         self.assertIsNotNone(gems.row_idea({"spare": [], "groups": []}, group(2), {"name": "C", "replaces": "A"}))
 
     def test_a_gem_too_high_inside_a_granted_skill(self):
