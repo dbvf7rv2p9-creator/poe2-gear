@@ -277,6 +277,19 @@ class Feed(unittest.TestCase):
                 self.assertEqual({k: v for k, v in self.files().items() if k != "Currency"}, {k: v for k, v in old.items() if k != "Currency"})
                 self.check_set()
 
+    def test_first_connection_failure_still_leaves_a_cooldown(self):
+        self.site.special = {"leagues": OSError("offline")}
+        self.assertFalse(self.run_it()[0])
+        self.assertEqual(len(self.site.asked), 1)
+        self.assertFalse((self.out / "index.json").exists())
+        self.site.special = {}
+        self.assertFalse(self.run_it(hours=0)[0])
+        self.assertEqual(self.site.asked, [])
+        self.assertFalse(self.run_it(hours=feed.REST / 7200)[0])
+        self.assertEqual(self.site.asked, [])
+        self.assertTrue(self.run_it(hours=feed.REST / 7200)[0])
+        self.assertEqual(len(self.site.asked), 24)
+
     def test_pause_lasts_over_runs(self):
         self.run_it()
         self.site.special = {"leagues": (429, {"Retry-After": "9000"}, b"")}

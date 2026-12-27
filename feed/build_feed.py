@@ -119,6 +119,7 @@ class Site:
             if isinstance(data, Exception):
                 raise data
         except OSError as exc:
+            self.not_before = max(self.not_before, self.clock() + REST)
             self.stopped = self.stopped or f"no connection ({type(exc).__name__})"
             raise Stopped(self.stopped) from None
         except HTTPException:

@@ -1,7 +1,7 @@
 # Hosting the price feed
 
 poe.ninja asks apps to fetch prices through one place of their own instead of from every user's computer (https://poe.ninja/docs/api).
-`build_feed.py` fetches them once an hour and writes static files; GitHub Pages can serve those files. **Nothing of this is switched on.**
+The example runs `build_feed.py` once an hour to write static files that GitHub Pages can serve. **Nothing of this is switched on.**
 `publish-feed.yml.example` is only an example: GitHub runs nothing outside `.github/workflows/`.
 
 ## By hand
@@ -11,7 +11,7 @@ python feed/build_feed.py --contact https://github.com/OWNER/REPO --out FOLDER
 ```
 
 - `--contact` (or the variable `FEED_CONTACT`) goes into the User-Agent, so poe.ninja can reach the project. There is no default.
-- `--out` is the folder to publish. Beside it stands `FOLDER.state.json` (or `--state FILE`) with ETags and the waiting time. Keep it between runs, do not publish it.
+- `--out` is the folder to publish. Beside it stands `FOLDER.state.json` (or `--state FILE`) with ETags and the waiting time. Keep it between runs, do not publish it. Run one round at a time per folder. Reruns make no requests during the saved cooldown, normally five minutes, even if the first connection failed.
 - `--leagues N` takes the first N leagues of poe.ninja's list, 0 takes all. One league costs 23 requests, plus one for the league list.
 - `--max-requests N` ends a round early (default 100). Lists that were not reached keep their old file and time.
 - Exit code 0: the folder holds a whole set. 1: nothing new came, the folder is as before. 2: wrong use.
