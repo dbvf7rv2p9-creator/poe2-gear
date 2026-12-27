@@ -6,6 +6,8 @@ You choose a saved build or paste a code, and you never sign in anywhere.
 
 **Status: early test version.** Expect mistakes. Please [report them](../../issues/new/choose).
 
+**Written by AI.** AI models wrote this app, its tests and its texts, and AI models reviewed them. No human programmer has read the code yet. If you can program, a look at it is very welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
 *This product isn't affiliated with or endorsed by Grinding Gear Games in any way.*
 
 > **Pictures will go here.** They are missing on purpose. We are still checking which game art may be shown in them.
@@ -56,7 +58,7 @@ A pasted code does not update by itself. Paste a new one when your gear changes.
 ## Limits
 
 - The numbers are estimates by Path of Building. They are not measured in the game.
-- Some advice uses rules and guides written by people. It can be wrong, or out of date after a patch.
+- Some advice comes from fixed rules and guides, not from a calculation. It can be wrong, or out of date after a patch.
 - The app was first made for a bow Deadeye with Lightning Arrow. Other builds get their own numbers, gear slots and searches. **Look for** then shows only what helps every character, and says so.
 - Prices are what others ask or paid. They do not promise what your item will sell for.
 - If Path of Building cannot read an item, the app cannot judge it.
