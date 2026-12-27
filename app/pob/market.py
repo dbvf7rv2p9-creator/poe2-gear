@@ -76,7 +76,7 @@ def opened(build):
 
 def told(text, build, path):
     """Level and league as given, else as the build's own text has them."""
-    level, league = re.search(r'<Build\b[^>]*\blevel="(\d+)"', text), re.search(r'<Import\b[^>]*\blastLeague="([^"]+)"', text)
+    level, league = re.search(r'<Build\b[^<>]*\blevel="(\d+)"', text), re.search(r'<Import\b[^<>]*\blastLeague="([^"]+)"', text)
     return {"level": build["level"] or (int(level[1]) if level else None), "league": build["league"] or (league[1] if league else his_league(path))}
 
 

@@ -500,6 +500,14 @@ def measure(text, inputs=None, config=None, wait=True):
 
 # What the engine's answer says about the build.
 
+def said_level(text):
+    """The level that the text of an item asks for. Line by line and without runs of spaces, which would take the pattern hours."""
+    for line in text.splitlines():
+        if said := re.match(r"(?:Level ?Req|Requires ?:? ?Level|Level) ?:? ?(\d{1,4})(?!\d)", " ".join(line.split()), re.I):
+            return int(said[1])
+    return 0
+
+
 def describe(summary, text, levels=None):
     """Adds what the engine leaves out and the file knows. groups: granted (by an item or the tree, so without a level to reach). Gems: corrupt (levels
     from corruption), off. Gear: required_level, the highest of the engine, the item type and the text; missing when the engine gave none. unread: slots
@@ -529,8 +537,7 @@ def describe(summary, text, levels=None):
     page = in_use(items, "ItemSet", "activeItemSet")
     needs = {}
     for item in items.findall("Item") if items is not None else ():
-        said = re.search(r"^\s*(?:Level\s*Req|Requires\s*:?\s*Level|Level)\s*:?\s*(\d+)", item.text or "", re.M | re.I)
-        needs[item.get("id")] = int(said[1]) if said else 0
+        needs[item.get("id")] = said_level(item.text or "")
     worn = {x.get("name"): needs[x.get("itemId")] for x in page.findall("Slot") if x.get("itemId") in needs} if page is not None else {}
     for item in summary.get("gear") or []:
         if levels.get(item.get("slot")) is not None:

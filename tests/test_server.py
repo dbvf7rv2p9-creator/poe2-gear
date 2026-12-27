@@ -1,8 +1,12 @@
 """The app's server: who may ask, what is refused, and that no odd question breaks it."""
 import http.client
 import json
+import shutil
 import socket
+import subprocess
+import tempfile
 import threading
+from types import SimpleNamespace
 import unittest
 
 from common import Case, app, live
@@ -173,15 +177,23 @@ class Server(Case):
 
 
 class Start(Case):
-    """app.json says where an app already runs. Anyone could have written it."""
-    def start(self, said):
+    """app.json says where an app already runs. Anyone could have written it. Only the lock says that one runs."""
+    def start(self, said, runs=False, status=200, body=b'"poe2-gear"'):
         """([addresses asked], [addresses opened], [where a new server was asked for])"""
-        asked, shown, served = [], [], []
+        asked, shown, served = self.asked, _, _ = [], [], []
 
-        class Reply:
-            __enter__ = lambda self: self
-            __exit__ = lambda *_: None
-            read = lambda self: b'"poe2-gear"'
+        class Asked:
+            def __init__(self, host, port, timeout):
+                self.at = f"{host}:{port}"
+
+            def request(self, method, path):
+                asked.append(self.at + path)
+
+            def getresponse(self):
+                return SimpleNamespace(status=status, read=lambda *_: body)
+
+            def close(self):
+                pass
 
         class Enough(Exception):
             pass
@@ -189,31 +201,79 @@ class Start(Case):
         def serve(address, handler):
             served.append(address)
             raise Enough
-        import urllib.request
-        self.swap(urllib.request, "urlopen", lambda url, **_: (asked.append(url), Reply())[1])
+        self.swap(app.http.client, "HTTPConnection", Asked)
+        self.swap(tempfile, "tempdir", tempfile.tempdir)
         self.swap(app, "show", shown.append)
         self.swap(app, "ThreadingHTTPServer", serve)
         self.swap(app.Handler, "token", "")
         live.write(live.STATE / "app/app.json", said)
+        first = app.alone(live.STATE / "app/app.json")[0] if runs else None
+        self.swap(app.alone, "__defaults__", (0,))
         try:
             app.main()
         except Enough:
             pass
+        finally:
+            if first:
+                first.close()
         return asked, shown, served
 
-    def test_a_right_note_opens_the_running_app(self):
-        key = "A" * 32
-        self.assertEqual(self.start(json.dumps({"port": 5000, "key": key})), (["http://127.0.0.1:5000/ping"], [f"http://127.0.0.1:5000/?k={key}"], []))
+    def test_a_second_start_opens_the_running_app(self):
+        key, kept = "A" * 32, live.STATE / "tmp/kept"
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text("in use")
+        self.assertEqual(self.start(json.dumps({"port": 5000, "key": key}), runs=True), (["127.0.0.1:5000/ping"], [f"http://127.0.0.1:5000/?k={key}"], []))
+        self.assertTrue(kept.is_file())
+
+    def test_a_second_start_never_takes_over(self):
+        """The first one is busy, or something else answers in its place, perhaps with a redirect."""
+        note, kept = json.dumps({"port": 5000, "key": "A" * 32}), live.STATE / "tmp/kept"
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text("in use")
+        for answer in ({"status": 302}, {"status": 500}, {"body": b"other"}):
+            with self.subTest(answer=answer), self.assertRaises(app.Trouble):
+                self.start(note, runs=True, **answer)
+            self.assertTrue(kept.is_file())
+
+    def test_an_old_note_is_not_asked(self):
+        """The app that wrote it has ended, so whatever has its port now is a stranger."""
+        self.assertEqual(self.start(json.dumps({"port": 5000, "key": "A" * 32})), ([], [], [("127.0.0.1", 0)]))
+
+    def test_the_folder_for_temporary_files(self):
+        self.swap(tempfile, "tempdir", tempfile.tempdir)
+        work, other = live.STATE / "tmp", live.STATE / "other"
+        work.parent.mkdir(parents=True, exist_ok=True)
+        shutil.rmtree(work, ignore_errors=True)
+        work.write_text("a file in its place")
+        app.workplace(work)
+        self.assertEqual((work.is_dir(), list(work.iterdir()), tempfile.tempdir), (True, [], str(work)))
+        work.rmdir()
+        other.mkdir()
+        (other / "his.txt").write_text("not ours")
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(work), str(other)], check=True, capture_output=True)
+        app.workplace(work)
+        self.assertFalse(work.is_junction())
+        self.assertEqual((other / "his.txt").read_text(), "not ours")
+
+    def test_a_folder_that_cannot_be_written(self):
+        self.swap(tempfile, "tempdir", tempfile.tempdir)
+        self.swap(app.secrets, "token_hex", lambda *_: "missing/folder")            # any failure to make a folder in it
+        with self.assertRaises(app.Trouble):
+            app.workplace(live.STATE / "tmp")
 
     def test_a_wrong_note_is_not_used(self):
         key = "A" * 32
         for note in ({"port": "1@example.com", "key": key}, {"port": "5000", "key": key}, {"port": True, "key": key}, {"port": 0, "key": key}, {"port": -1, "key": key}, {"port": 65536, "key": key}, {"port": 5000.5, "key": key},
                      {"port": 5000}, {"port": 5000, "key": None}, {"port": 5000, "key": 7}, {"port": 5000, "key": "short"}, {"port": 5000, "key": "x&y=<z> # and more text"}, {"port": 5000, "key": key + "\n"}, {"port": 5000, "key": [key]}, [1], None, "text"):
             with self.subTest(note=note):
-                self.assertEqual(self.start(json.dumps(note)), ([], [], [("127.0.0.1", 0)]))
+                with self.assertRaises(app.Trouble):
+                    self.start(json.dumps(note), runs=True)
+                self.assertEqual(self.asked, [])
         for text in ("", "{", "[" * 100_000):
             with self.subTest(text=text[:5]):
-                self.assertEqual(self.start(text), ([], [], [("127.0.0.1", 0)]))
+                with self.assertRaises(app.Trouble):
+                    self.start(text, runs=True)
+                self.assertEqual(self.asked, [])
 
 
 if __name__ == "__main__":

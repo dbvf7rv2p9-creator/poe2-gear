@@ -142,7 +142,7 @@ def advanced(text):
     """Ctrl+Alt+C adds { Prefix Modifier "Hale" } headers and (40-49) ranges. Returns plain item text and what the headers say."""
     tagged, tag, keep, reminder = [], None, [], False
     for line in text.replace("\r", "").split("\n"):
-        head = re.match(r'\{\s*(.*?)\s*\b(?:(Prefix|Suffix)\s+)?Modifier\b(?:\s+"([^"]*)")?.*\}\s*$', line.strip())
+        head = re.match(r'\{\s*(.*?)\s*\b(?:(Prefix|Suffix)\s+)?Modifier\b(?:\s+"([^"]*)")?.*\}\s*$', " ".join(line.split()))      # long runs of spaces would take this pattern minutes
         if head:
             tag = {"side": head[2].lower(), "name": head[3] or "", "marks": [m for m in MARKS if m in head[1].lower()], "texts": []} if head[2] else None
             if tag:

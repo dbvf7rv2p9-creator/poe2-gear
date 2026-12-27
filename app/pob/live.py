@@ -464,6 +464,8 @@ def sets(tree, name):
 def sound(data):
     """The build, when what names other parts of it can be right. Path of Building puts a default in place of anything else, without a word."""
     tree = whole(data)
+    if any(len(row.get("name") or "") > 80 for row in tree.iter("Slot")):
+        raise Damaged
     known = {"0"} | {item.get("id") for item in tree.iterfind("Items/Item")}
     if not re.fullmatch("[1-9][0-9]?|100", tree.find("Build").get("level") or "") or any(row.get("itemId", "0") not in known for row in tree.iter()):
         raise Damaged

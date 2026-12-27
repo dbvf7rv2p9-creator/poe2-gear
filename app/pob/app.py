@@ -7,8 +7,10 @@ from datetime import datetime
 import hashlib
 import hmac
 import html
+import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import msvcrt
 import os
 from pathlib import Path
 import re
@@ -833,26 +835,80 @@ def forget():
     BENCHES.clear()
 
 
+def running(note):
+    """The address of the app that runs already. It asks this PC only and follows no redirect."""
+    old = live.read(note)
+    if isinstance(old, dict) and type(old.get("port")) is int and 0 < old["port"] < 65536 and re.fullmatch("[A-Za-z0-9_-]{20,64}", str(old.get("key"))):
+        ask = http.client.HTTPConnection("127.0.0.1", old["port"], timeout=2)
+        try:
+            ask.request("GET", "/ping")
+            reply = ask.getresponse()
+            if reply.status == 200 and reply.read(100) == b'"poe2-gear"':
+                return f"http://127.0.0.1:{old['port']}/?k={old['key']}"
+        except (OSError, ValueError, http.client.HTTPException):
+            pass
+        finally:
+            ask.close()
+    return None
+
+
+def alone(note, patience=40):
+    """(the open lock, None) for the only running app, or (None, the address of the one that runs). A busy app may answer late."""
+    file, end = (note.parent / "app.lock").open("a+b"), time.monotonic() + patience
+    while True:
+        try:
+            file.seek(0)
+            msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+            return file, None
+        except OSError:
+            if address := running(note):
+                file.close()
+                return None, address
+            if time.monotonic() > end:
+                file.close()
+                raise Trouble("PoE2 Gear is already running, but it does not answer. Wait a minute and try again. If that does not help, restart your PC.") from None
+            time.sleep(0.5)
+
+
+def workplace(work):
+    """An empty folder for copies of his build while it is measured. It is inside the app's folder, so that they go with it."""
+    try:
+        if work.is_symlink() or work.is_junction():
+            os.rmdir(work)                             # only the link, never what it points to
+        elif work.is_file():
+            work.unlink()
+        shutil.rmtree(work, ignore_errors=True)        # what a run left behind that was cut off
+        work.mkdir(exist_ok=True)
+        probe = work / secrets.token_hex(8)            # without the right to write, tempfile would try for hours
+        probe.mkdir()
+        probe.rmdir()
+    except OSError:
+        raise Trouble(f"PoE2 Gear cannot write into its folder:\n{work}\n\nCheck that the disk is not full and that you may write there.") from None
+    tempfile.tempdir = str(work)
+
+
+class Trouble(Exception):
+    """Why the app can't start, in words for the player."""
+
+
 def main():
     note = live.STATE / "app/app.json"
     live.STATE.mkdir(parents=True, exist_ok=True)
     note.parent.mkdir(mode=0o700, exist_ok=True)       # on Windows too, only he and the system may open what is in here
-    old = live.read(note)
-    if isinstance(old, dict) and type(old.get("port")) is int and 0 < old["port"] < 65536 and re.fullmatch("[A-Za-z0-9_-]{20,64}", str(old.get("key"))):
-        try:
-            import urllib.request
-            with urllib.request.urlopen(f"http://127.0.0.1:{old['port']}/ping", timeout=2) as reply:
-                if reply.read() == b'"poe2-gear"':
-                    return show(f"http://127.0.0.1:{old['port']}/?k={old['key']}")
-        except (OSError, ValueError):
-            pass
+    lock, address = alone(note)
+    if address:
+        return show(address)
+    try:
+        serve(note)
+    finally:
+        lock.close()                                   # Windows opens the lock with it
+
+
+def serve(note):
     with contextlib.suppress(updates.Stop):
         updates.settle()
     updates.JOB.ready = forget
-    work = live.STATE / "tmp"                          # copies of his build while it is measured: here, so that they go with the folder
-    shutil.rmtree(work, ignore_errors=True)            # what a run left behind that was cut off
-    work.mkdir(exist_ok=True)
-    tempfile.tempdir = str(work)
+    workplace(live.STATE / "tmp")
     Handler.token = secrets.token_urlsafe(24)
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.daemon_threads = True
@@ -889,5 +945,5 @@ if __name__ == "__main__":
     except Exception as exc:                  # it was started by a double click, so there is no window that could show this
         live.log("the start", exc)
         if "--no-window" not in sys.argv:
-            ctypes.windll.user32.MessageBoxW(None, f"PoE2 Gear could not start ({type(exc).__name__}).\n\nUnpack the whole zip again and try once more. Details are in\n{live.DATA / 'app-log.txt'}", "PoE2 Gear", 0x10)
+            ctypes.windll.user32.MessageBoxW(None, str(exc) if isinstance(exc, Trouble) else f"PoE2 Gear could not start ({type(exc).__name__}).\n\nUnpack the whole zip again and try once more. Details are in\n{live.DATA / 'app-log.txt'}", "PoE2 Gear", 0x10)
         sys.exit(1)

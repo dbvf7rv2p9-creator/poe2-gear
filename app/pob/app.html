@@ -185,7 +185,7 @@ const head=(t,s,...right)=>div("sh",div("",h2(t),s?soft(s):null),...right);
 // The link to the tree page fits with a drawing and without one.
 const linkText=l=>l.page==="tree"&&/^See it on the tree$/.test(l.text)?"See the next points":l.text;
 const checkGame=l=>l?.length?div("gap",h3("Check in the game"),l.map(x=>soft(typeof x==="string"?x:[x.text,x.means].filter(Boolean).join(" ")))):null;
-const cap=t=>t[0].toUpperCase()+t.slice(1),nice=s=>HANDS[s]?hand(s):NAMES[s]||s,low=s=>nice(s).toLowerCase(),list=l=>l.length<2?l.join(""):l.slice(0,-1).join(", ")+" and "+l.at(-1);
+const cap=t=>t[0].toUpperCase()+t.slice(1),nice=s=>Object.hasOwn(HANDS,s)?hand(s):Object.hasOwn(NAMES,s)?NAMES[s]:s,low=s=>nice(s).toLowerCase(),list=l=>l.length<2?l.join(""):l.slice(0,-1).join(", ")+" and "+l.at(-1);
 function explain(text){const m=TERM.exec(text);if(!m)return[text];const word=TERMS.find(t=>t.toLowerCase()===m[1].toLowerCase()),end=m.index+m[0].length,mid=told.has(word)?m[0]:(told.add(word),term(word,m[0]));return[text.slice(0,m.index),mid,...explain(text.slice(end))]}
 const term=(w,text)=>el("button",{class:"term",card:()=>({title:w,lines:[HELP[w]]})},text||w);
 

@@ -78,7 +78,7 @@ class Help(unittest.TestCase):
         self.assertNotIn("localStorage", PAGE)
         self.assertNotIn("document.cookie", PAGE)
         source = (POB / "app.py").read_text(encoding="utf-8")
-        self.assertIn('work = live.STATE / "tmp"', source)
+        self.assertIn('workplace(live.STATE / "tmp")', source)
         self.assertIn("tempfile.tempdir = str(work)", source)
         for file in POB.glob("*.py"):
             with self.subTest(file=file.name):
