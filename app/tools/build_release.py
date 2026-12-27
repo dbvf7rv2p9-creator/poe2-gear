@@ -50,7 +50,7 @@ Windows may warn you, because this free program has no paid signature. First mak
 Only then: under "Windows protected your PC" click "More info", then "Run anyway".
 If Smart App Control or your virus scanner blocks the app, do not switch them off. Leave it, and tell us on GitHub.
 
-Your data is in the folder "PoE2 Gear" in %LOCALAPPDATA%. To remove everything, close the app, then delete that folder and this one.
+Your data is in the folder "PoE2 Gear" in %LOCALAPPDATA%. To remove the app and its data, close it, wait half a minute, then delete that folder and this one.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 """

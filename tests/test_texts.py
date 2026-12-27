@@ -75,7 +75,7 @@ class Help(unittest.TestCase):
 
     def test_nothing_stays_outside_the_folder(self):
         """Help says that deleting two folders removes everything."""
-        self.assertNotIn("localStorage", PAGE)
+        self.assertNotRegex(PAGE, "localStorage|sessionStorage|indexedDB")
         self.assertNotIn("document.cookie", PAGE)
         source = (POB / "app.py").read_text(encoding="utf-8")
         self.assertIn('workplace(live.STATE / "tmp")', source)
@@ -86,7 +86,7 @@ class Help(unittest.TestCase):
 
     def test_the_licences_of_the_bundled_python(self):
         text = (ROOT / "PYTHON_NOTICES.txt").read_text(encoding="utf-8")
-        for name in ("Expat maintainers", "Stefan Krah", "Meta Platforms", "Jean-loup Gailly", "Apache License", "libffi"):
+        for name in ("Expat maintainers", "Stefan Krah", "Meta Platforms", "Jean-loup Gailly", "Apache License", "libffi", "HACL* Contributors", "INRIA", "mimalloc", "Secret Labs"):
             with self.subTest(name=name):
                 self.assertIn(name, text)
 

@@ -64,7 +64,7 @@ A pasted code does not update by itself. Paste a new one when your gear changes.
 
 ## What it reads
 
-- Builds in Path of Building's "Builds" folder, codes and items you paste, and what you type.
+- Builds in Path of Building's "Builds" folder or another folder you choose, codes and items you paste, and what you type.
 - The names of running programs, to see whether the game is running. The app's own checks and downloads in the background wait until you stop playing. A download that you start with a button begins at once.
 
 It does not read Path of Building's settings file, which can hold a sign-in.
@@ -92,11 +92,11 @@ The official trade site opens only when you click a search. It then gets your le
 
 ## Remove it
 
-1. Close the app.
+1. Close the app and wait half a minute, until it has ended.
 2. Delete the folder you unpacked.
 3. Press the Windows key and R, type `%LOCALAPPDATA%`, press Enter and delete the folder `PoE2 Gear`. This deletes your saved searches and settings, too.
 
-The app opens its window with Chrome or Edge, otherwise in your normal browser. Its history may then still show the app's old address, which leads nowhere once the app is closed.
+The app opens its window with Chrome, otherwise in your default browser. The browser's history may still show the app's old address, which leads nowhere once the app is closed.
 
 Your own Path of Building and your saved builds are not touched.
 
