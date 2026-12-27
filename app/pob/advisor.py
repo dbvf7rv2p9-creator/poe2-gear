@@ -347,6 +347,8 @@ def hit_words(kind, found):
 def dying(b, up, said):
     s, out, by, how = b.stats, [], said.get("killed_by"), said.get("how")
     immune = s.get("ChaosInoculation")
+    by_mana = stage.mana_first(s, [by] if s.get((by or "").title() + "MaximumHitTaken") else None)
+    by_mana = by_mana == "all" or by_mana and not immune
     biggest = None if by == "chaos" and immune else hit_words(by, Outside.max_hits(s).get(by)) if by else None
     recap = link("How to read the Death Summary", "help", "death-summary")
     for e in ELEMENTAL:
@@ -366,7 +368,7 @@ def dying(b, up, said):
     low, high = (1600, 2000) if b.level < 75 else (2000, 2500) if b.level < 85 else (2500, 3000) if b.level < 90 else (2800, 4000)
     pool, one = s["Life"] + s["EnergyShield"], how == "one hit"
     text = f"Life and energy shield together are {number(pool)}. The target in my notes for your level is {number(low)} to {number(high)}."
-    out.append(cause("Too little life and energy shield", "likely" if one and pool < low and not s.get("ManaTakesDamage") else "possible", [text + (" Your mana takes damage before your life, so these two alone do not show what you survive." if s.get("ManaTakesDamage") else "")] + ([biggest] if biggest else []) + (["You said one hit did it. Evasion doesn't help once a hit lands."] if one else []), with_effect(up, "life", "energy_shield")))
+    out.append(cause("Too little life and energy shield", "likely" if one and pool < low and not by_mana else "possible", [text + (" Your mana takes damage before your life, so these two alone do not show what you survive." if by_mana else "")] + ([biggest] if biggest else []) + (["You said one hit did it. Evasion doesn't help once a hit lands."] if one else []), with_effect(up, "life", "energy_shield")))
     area = said.get("area_level")
     evade = Outside.evade(s["Evasion"], max(1, min(100, int(area)))) if area else s.get("EvadeChance")
     text = f"You evade about {evade:.0f}% of hits" + (f" at area level {area:.0f}." if area else " in Path of Building's comparison.") if evade is not None else f"Your evasion is {number(s['Evasion'])}."

@@ -16,7 +16,7 @@ def row(slot, needs=(0, 0, 0), has=(0, 0, 0), **more):
 
 
 def facts(*worn, other=None, **stats):
-    return {"level": 20, "stats": {"Str": 57, "Dex": 31, "Int": 29} | stats, "gear": [], "skills": [], "worn": [*worn, row("Gems", other=other)]}
+    return {"level": 20, "stats": {"Str": 57, "Dex": 31, "Int": 29} | stats, "gear": [], "skills": [], "worn": [*worn, row("Gems", set=1, other=other and [{"set": 2, "worn": other}])]}
 
 
 class Sets(Case):
@@ -53,14 +53,38 @@ class Sets(Case):
         self.assertEqual(gearplan.broken(old, old), [])
         self.assertEqual(gearplan.broken(new, new), [])                              # it did not work before either
 
+    def test_gems_and_spirit_of_the_other_set_count(self):
+        """A ring with Intelligence: the main skill still works with the first set, and not with the second."""
+        self.swap(stage, "judge", lambda f: (None, [], []))
+        self.swap(stage, "too_high", lambda f: ([], []))
+        gem = lambda has, spirit=0: facts(other=[row("Gems", (0, 0, 92), (7, 7, has), spirit_free=spirit)])
+        self.assertIn("your gems with your other weapon set: 92 Intelligence needed, 78", " ".join(gearplan.broken(gem(97), gem(78))))
+        self.assertEqual(gearplan.broken(gem(97), gem(92)), [])
+        self.assertIn("30 Spirit short with your other weapon set", " ".join(gearplan.broken(gem(97), gem(97, -30))))
+        self.assertEqual(gearplan.broken(gem(97, -30), gem(97, -30)), [])
+        old = gem(97)
+        self.assertEqual(gearplan.would_break(SimpleNamespace(facts=old, stats=old["stats"]), "Ring 1", old["stats"] | {"Int": 10}), ["Gems"])
+
+    def test_an_item_that_only_its_own_bonus_lets_him_wear_is_named(self):
+        at = facts(row("Weapon 1", (0, 47, 20), (39, 31, 29), instead=39, off=True, stops=True)) | {"gear": [{"slot": "Weapon 1", "name": "Made-up Staff", "base": "Made-up Quarterstaff"}]}
+        self.assertIn("needs 47 Dexterity, and you have 31 without this item", progress.really(at, at["worn"], [])[0])
+        self.assertEqual(progress.really(at, at["worn"], ["Dexterity: 47 needed (Made-up Quarterstaff)."]), ["Dexterity: 47 needed (Made-up Quarterstaff)."])
+        self.assertEqual(progress.really(facts(), facts()["worn"], []), [])
+        self.assertTrue(progress.really(facts(), None, [])[0].startswith(stage.UNCHECKED))         # no answer is no all-clear
+        gone = facts()
+        gone["worn"][-1]["weapon_off"] = ["Made-up Mace"]
+        self.assertIn("can't use your Made-up Mace yet", progress.really(gone, gone["worn"], [])[0])
+
     def test_only_a_weapon_in_use_stops_damage(self):
-        self.assertEqual(gems.weapons_off([row("Helmet", off=True), row("Weapon 1", off=True, idle=True), row("Weapon 2")]), [])
-        self.assertEqual(len(gems.weapons_off([row("Weapon 1", off=True)])), 1)
+        self.assertEqual(gems.weapons_off([row("Helmet", off=True), row("Weapon 1", off=True, stops=True, idle=True), row("Weapon 2")]), [])
+        self.assertEqual(gems.weapons_off([row("Weapon 2", off=True)]), [])          # a shield that the main skill works without
+        self.assertEqual(len(gems.weapons_off([row("Weapon 1", off=True, stops=True)])), 1)
 
     def test_the_engine_part_keeps_them_apart(self):
         host = (POB / "host.lua").read_text(encoding="utf-8")
-        part = host[host.index("local function judged(set)"):host.index("function cmd.worn_check(a)")]
-        self.assertIn("calc({ weaponSet = set, repSlotName = name }", part)
+        part = host[host.index("local function judged()"):host.index("function cmd.worn_check(a)")]
+        self.assertIn("calc({ repSlotName = name }, false)", part)
+        self.assertNotIn("weaponSet = set }", part)                                  # half a switch forgets gems, passives and minions of that set
         self.assertIn("row.has[key] = item and asks(item, name, a, out) or 0, bare[a] or 0", part)
         self.assertNotIn("RequirementsOn", part)
 
@@ -80,6 +104,24 @@ class Spirit(Case):
         self.assertIn("needs 90, and you have 60 with all the campaign's quests", stage.cannot_summon(self.summary(0)))
         self.assertIsNone(stage.cannot_summon(self.summary(100)))
         self.assertIsNone(stage.cannot_summon(self.summary(0, need=60)))            # the quests may have given it
+
+    def test_what_makes_one_minion_cheaper_counts(self):
+        """69 for one minion with that unique, and another buff or a second minion on top."""
+        at = self.summary(10)
+        gem = at["skills"][0]["gems"][0]
+        gem |= {"booked": 138, "booked_each": 69}
+        at["stats"]["SpiritUnreserved"] = 10 - 138
+        self.assertIsNone(stage.cannot_summon(at))
+        gem["booked_each"] = 71
+        self.assertIn("needs 71, and you have 70", stage.cannot_summon(at))
+
+    def test_a_sceptre_of_the_other_set_gives_nothing_now(self):
+        """60 Spirit from quests in the file. The other set's sceptre has 100: the quests are not missing."""
+        at = self.summary(60)
+        at["gear"] = [{"slot": "Weapon 2 Swap", "base_spirit": 100, "mods": []}]
+        self.assertTrue(stage.campaign_missing(at))
+        at["gear"][0]["idle"] = True
+        self.assertFalse(stage.campaign_missing(at))
 
     def test_the_damage_stays_out_of_the_choice(self):
         at = self.summary(0)
@@ -112,7 +154,7 @@ class Attributes(Case):
                 self.assertEqual(gearplan.tries(state, [{"slot": "Ring 2"}], True)[0]["stats"]["TotalDPS"], damage)
 
     def test_a_new_weapon_that_he_can_use_counts(self):
-        at = facts(row("Weapon 1", (0, 47, 20), (7, 31, 29), off=True), Str=7, TotalDPS=40)
+        at = facts(row("Weapon 1", (0, 47, 20), (7, 31, 29), off=True, stops=True), Str=7, TotalDPS=40)
         at["worn"][-1]["has"] = {"str": 7, "dex": 31, "int": 29}
         self.swap(gearplan, "held_back", lambda f: ["fix it"])
         self.swap(stage, "judge", lambda s: ("Made-up Strike", [], []))
@@ -137,14 +179,26 @@ class Mana(Case):
         got = progress.death({"build": "x", "place": "map", "area_level": 80, "hits": "one", "split": "only hits", "damage_types": ["physical"], "amount": 500})
         return next(c for c in got["causes"] if c["id"] == "pool")
 
+    def share(self, **parts):
+        return {"ManaTakes" + t: parts.get(t.lower(), parts.get("every", 0)) for t in ("Physical", "Fire", "Cold", "Lightning", "Chaos")}
+
     def test_mana_in_front_of_life_counts(self):
-        found = self.death(ManaTakesDamage=True)
+        found = self.death(**self.share(every=100))
         self.assertEqual(found["sure"], "possible")
         self.assertIn("Your mana takes damage before your life", found["because"][0])
-        self.assertNotIn("whole 1 life", found["because"][0])
         self.assertEqual(self.death()["sure"], "likely")
+
+    def test_a_part_of_it_or_another_type_is_not_all_of_it(self):
+        for more, says in ((self.share(every=10), False), (self.share(fire=50, cold=50, lightning=50), False), (self.share(every=10) | {"ChaosInoculation": None, "Life": 900}, True)):
+            with self.subTest(more):
+                self.assertEqual("some of the damage" in self.death(**more)["because"][0], says)
+        self.assertEqual(stage.mana_first(self.share(fire=100), ["fire"]), "all")
+        self.assertEqual(stage.mana_first(self.share(fire=100)), "some")
+        self.assertIsNone(stage.mana_first(self.share(fire=100), ["physical"]))
+        self.assertIsNone(stage.mana_first({}))
 
     def test_look_for_says_what_keeps_him_alive(self):
         text = (POB / "lookout.py").read_text(encoding="utf-8")
         self.assertIn('if facts.get("mana_first") else "Energy shield is what keeps you alive."', text)
+        self.assertIn('mana_first(stats) == "all"', text)
         self.assertTrue(callable(advisor.dying) and callable(lookout.judge))

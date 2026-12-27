@@ -308,6 +308,24 @@ def read_facts(path):
                           Path(path).read_text(encoding="utf-8"), {i["slot"]: i["required_level"] for i in rows(found["gear"])})
 
 
+def why_not_worn(facts, slot, gear):
+    """Why he cannot use the item he wears here, or None. gear: {slot: item}."""
+    found = [f"level {need}, and you are level {have}" if what == "level" else f"{need:.0f} {what}, and you have {have:.0f} without this item" for (s, what), (need, have) in lacking(facts).items() if s == slot]
+    instead = asked(facts, slot).get("instead")
+    return f"Your {called(slot, gear[slot]['base'])} ({gear[slot]['base']}): needs {' and '.join(found)}. You cannot use it until you fix that. An item's own bonus does not count." + (f" Your Strength may stand for it: you have {instead:.0f}." if instead else "") if found else None
+
+
+def also_unusable(facts, known):
+    """What stage.judge() can't see, because it reads the totals: an item that only its own bonus or another unusable item would let him wear.
+    known: the lines of stage.judge(). facts: with the engine's worn_check as "worn"."""
+    gear, open_ = {g["slot"]: g for g in facts.get("gear") or []}, lacking(facts)
+    out = [why_not_worn(facts, s, gear) for s in dict.fromkeys(s for s, _ in open_) if s in gear and not any(str(gear[s].get("base")) in x for x in known)]
+    held = {w.get("name") for w in facts["worn"] if w.get("off")}                      # these have a line of their own
+    names = [n.removeprefix("Guide item, ") for w in facts["worn"] for n in w.get("weapon_off") or () if n not in held]
+    out += [f"You can't use your {n} yet, and your main skill needs it." for n in names if not any(n in x for x in known)]
+    return out + [f"Your gems: need {need:.0f} {what}, and you have {have:.0f} without what you cannot use." for (s, what), (need, have) in open_.items() if s == "Gems" and what not in short(facts["stats"])]
+
+
 class Build:
     """The character: what Path of Building says about the copy, and its passives."""
     measured = True
@@ -325,8 +343,7 @@ class Build:
         self.level, self.stats, self.skills, self.words = found["level"], found["stats"], found["skills"], found["words"]
         self.gear = {g["slot"]: g | {"mods": rows(g.get("mods"))} for g in found["gear"]}
         self.usable, self.unsure = stage.usable_stats(found | {"gear": list(self.gear.values())}, found["worn"])      # for a gem of today
-        self.unusable += [self.cannot_use(s) for s in dict.fromkeys(s for s, _ in lacking(found)) if s in self.gear and not any(self.gear[s]["base"] in x for x in self.unusable)]
-        self.unusable += [f"Your gems: need {need:.0f} {what}, and you have {have:.0f} without what you cannot use." for (s, what), (need, have) in lacking(found).items() if s == "Gems" and what not in short(self.stats)]
+        self.unusable += also_unusable(found, self.unusable)
         self.nodes, self.general = allocated(self.path)
         boss = (self.facts.get("config") or {}).get("enemyIsBoss")
         self.enemy = {"Pinnacle": "Path of Building's pinnacle boss", "Uber": "Path of Building's strongest boss", "Boss": "Path of Building's ordinary boss"}.get(boss, "an ordinary monster")
@@ -349,11 +366,7 @@ class Build:
 
     def cannot_use(self, slot):
         """Why he cannot use the item he wears here, or None."""
-        if slot not in self.gear or not self.measured:
-            return None
-        found = [f"level {need}, and you are level {have}" if what == "level" else f"{need:.0f} {what}, and you have {have:.0f} without this item" for (s, what), (need, have) in lacking(self.facts).items() if s == slot]
-        instead = asked(self.facts, slot).get("instead")
-        return f"Your {called(slot, self.gear[slot]['base'])} ({self.gear[slot]['base']}): needs {' and '.join(found)}. You cannot use it until you fix that. An item's own bonus does not count." + (f" Your Strength may stand for it: you have {instead:.0f}." if instead else "") if found else None
+        return why_not_worn(self.facts, slot, self.gear) if slot in self.gear and self.measured else None
 
     @classmethod
     def sketch(cls, snap):
@@ -662,9 +675,13 @@ def asked(facts, slot):
 
 
 def both_sets(facts):
-    """[facts] and, when he has two weapon sets, the same with the other one in his hands. What he buys has to work with both."""
-    other = next((w.get("other") for w in facts["worn"] if w["slot"] == "Gems"), None)
-    return [facts] + ([facts | {"worn": rows(other)}] if other else [])
+    """[facts] and the same with each other weapon set in his hands, gems and Spirit included; `set` is its number. What he buys has to work with all of them."""
+    gems_ = next((w for w in facts["worn"] if w["slot"] == "Gems"), {})
+    return [facts | {"set": gems_.get("set")}] + [facts | {"worn": rows(o["worn"]), "set": o["set"]} for o in rows(gems_.get("other"))]
+
+
+def spirit_left(facts):
+    return next((w.get("spirit_free") for w in facts["worn"] if w["slot"] == "Gems"), None) or 0
 
 
 def room_for(facts, slot):
@@ -1123,13 +1140,16 @@ def broken(old, new):
     before, now, out = short(old["stats"]), short(new["stats"]), []
     out += [f"You would be {n} {what} short." for what, n in now.items() if n > before.get(what, 0)]
     ids = [{g["slot"]: g.get("id") for g in rows(s["gear"])} for s in (old, new)]
+    held = {f["set"]: f for f in both_sets(old)}
     for n, facts in enumerate(both_sets(new)):
-        before_ = (both_sets(old) + [old])[n]
+        before_, which = held.get(facts["set"], old), " with your other weapon set" if n else ""
         was, near = lacking(before_), [{(w["slot"], ATTRIBUTES[a.title()]): stage.counts(w, a) for w in f["worn"] for a in w["needs"]} for f in (before_, facts)]      # near: with the Strength that may stand for it
         for (slot, what), (need, have) in lacking(facts).items():
             a, b = was.get((slot, what), (0, 0)) if ids[0].get(slot) == ids[1].get(slot) else (0, 0)      # an old item's trouble does not excuse a new one
             if need - near[1].get((slot, what), have) > max(0, a - near[0].get((slot, what), b) if a else 0):
-                out.append(f"You could not use your {called(slot.removesuffix(' Swap'))}{' with your other weapon set' if n else ''}: {need:.0f} {what} needed, {have:.0f} without its own bonus.")
+                out.append(f"You could not use your {called(slot.removesuffix(' Swap'))}{which}: {need:.0f} {what} needed, {have:.0f} without its own bonus.")
+        if n and spirit_left(facts) < min(0, spirit_left(before_)) - 0.5:
+            out.append(f"You would be {-spirit_left(facts):.0f} Spirit short{which}.")
     high = [{name: n for name, n, _ in stage.too_high(s)[0]} for s in (old, new)]
     out += [f"{name} needs a higher character level." for name, n in high[1].items() if n > high[0].get(name, 0)]
     (skill, known, notes), (still, lines, more) = stage.judge(old), stage.judge(new)
@@ -1156,7 +1176,7 @@ def would_break(at, slot, stats, extra=None):
     change = {a: (stats.get(a.title()) or 0) - (at.stats.get(a.title()) or 0) + (extra or {}).get(a, 0) for a in ("str", "dex", "int")}
     room = lambda w, a: stage.counts(w, a) - w["needs"][a]
     after = lambda w, a: max(w["has"][a] + change[a], w["instead"] + change["str"] if w.get("instead") else 0) - w["needs"][a]
-    return [w["slot"] for facts in both_sets(at.facts) for w in facts["worn"] if w["slot"] not in (slot, "Gems") and any(n and after(w, a) < min(room(w, a), 0) for a, n in w["needs"].items())]
+    return [w["slot"] for k, facts in enumerate(both_sets(at.facts)) for w in facts["worn"] if w["slot"] != slot and (k or w["slot"] != "Gems") and any(n and after(w, a) < min(room(w, a), 0) for a, n in w["needs"].items())]
 
 
 def wearable(tried, base, level, has):

@@ -40,7 +40,7 @@ HIGHEST_AREA = 100
 KEEP = 300                # engine answers kept on disk
 IN_MEMORY = 60            # and in memory
 COPIES = 60               # prepared builds kept on disk
-ANSWER = b"10"             # change it when describe() adds something: older saved answers are not used then
+ANSWER = b"11"             # change it when describe() adds something: older saved answers are not used then
 PARALLEL = 3              # engine runs side by side; one while the game is open
 # The attacks every weapon has without a gem: the PlayerDefault gems in the engine's Data/Gems.lua, and bare hands.
 BASIC = {"Punch", "Bow Shot", "Crossbow Shot", "Dagger Stab", "Grenade", "Mace Strike", "Quarterstaff Strike", "Spear Stab", "Spear Throw", "Sword Slash"}
@@ -570,7 +570,7 @@ def campaign_missing(summary):
     """All Spirit comes from what he wears, so the file leaves out what the campaign gave. Path of Building files often do."""
     lines = lambda i: (i.get("mods") or {}).values() if isinstance(i.get("mods") or {}, dict) else i["mods"]
     worn = sum((i.get("base_spirit") or 0) + sum(int(n) for m in lines(i) for n in re.findall(r"^\+(\d+) to Spirit$", m))
-               for i in summary.get("gear") or [])
+               for i in summary.get("gear") or [] if not i.get("idle"))           # a sceptre of the other weapon set gives nothing now
     stats = summary["stats"]
     return bool(campaign_spirit(summary["level"])) and (stats.get("Spirit") or 0) <= worn * stats.get("SpiritScale", 1) + 0.5
 
@@ -622,15 +622,19 @@ def spirit(summary):
     return {"sure": False, "short": need - have, "text": f"Spirit: check it in the game. Your buffs need {need}. Your file shows {have}. With {quests} for Spirit it would be {have + more}. Check your character panel."}
 
 
+def mana_first(stats, types=None):
+    """Whether his mana takes damage before his life: "all" of it, "some", or None. types: of these kinds of damage only."""
+    shares = [stats.get("ManaTakes" + t.title()) or 0 for t in types or ("physical", "fire", "cold", "lightning", "chaos")]
+    return "all" if min(shares) >= 100 else "some" if max(shares) > 0 else None
+
+
 def cannot_summon(summary):
     """Why his main skill can't be used for want of Spirit, or None. Only when it is certain: its own Spirit is more than he has with all the campaign's quests, whatever else he turns off."""
     found, gem = spirit(summary), main_gem(summary)
     cost = gem and gem_spirit(gem)
     if not (found and found["sure"] and cost and cost["spirit"]) or cost["free"] or summary["stats"].get("SpiritUnreserved") is None:
         return None
-    stats = summary["stats"]
-    booked = sum(g.get("booked") or 0 for group in summary.get("skills") or [] if group.get("enabled", True) for g in group["gems"] if not g.get("off"))
-    own = cost["spirit"] * ((stats["Spirit"] - stats["SpiritUnreserved"]) / booked if booked else 1)       # with what makes it cheaper
+    stats, own = summary["stats"], gem.get("booked_each") or cost["spirit"]            # the engine's: for one minion, with everything that makes it cheaper
     have = round(stats["Spirit"]) + campaign_more(summary)
     return f"Spirit: {gem['name']} needs {ceil(own - 0.01)}, and you have {have}" + (" with all the campaign's quests" if campaign_more(summary) else "") + "." if own > have + 0.5 else None
 

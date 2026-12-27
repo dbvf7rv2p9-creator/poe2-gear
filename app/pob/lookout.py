@@ -13,6 +13,7 @@ from economy import PAGES
 import live
 import rates
 import market
+from stage import mana_first
 
 DATA = json.loads((HOST / "lookout.json").read_text(encoding="utf-8"))
 SLOTS = tuple(DATA["slots"])
@@ -186,7 +187,7 @@ def read(build):
              "resist": dict.fromkeys((*ELEMENTS, "chaos")), "doubt": {}, "attributes": {a: (None, None) for a in ATTRIBUTES}, "spirit": None, "area_level": None, "area_known": False, "main_skill": None, "unusable": [], "notes": [], "worn": {}, "weapon": None, "skill": None}
     if not found:
         return facts
-    facts["chaos_immune"], facts["mana_first"] = stats.get("ChaosInoculation", False), stats.get("ManaTakesDamage", False)
+    facts["chaos_immune"], facts["mana_first"] = stats.get("ChaosInoculation", False), mana_first(stats) == "all" and ("both" if stats.get("EnergyShield") else "mana")
     facts |= {"usable": found["usable"], "class": named(found["ascendancy"], found["class"]), "area_level": found["area_level"], "area_known": found["area_known"], "main_skill": found["main_skill"], "skill": found["main_skill"] or (found.get("skill") if market.weapons_for(found.get("skill")) is not None else None), "unusable": list(found["unusable"]), "notes": list(found["warnings"]),
               "attributes": {a: (stats.get(a.title()), stats.get(f"Req{a.title()}")) for a in ATTRIBUTES}, "spirit": found["free_spirit"], "spirit_open": found["spirit_open"]}
     if not found["area_known"]:
@@ -258,7 +259,7 @@ def warnings(facts):
     if facts["why_unknown"]:
         out.append(facts["why_unknown"])
     if facts.get("chaos_immune"):
-        out.append("With Chaos Inoculation, Life does nothing for you. " + ("Your mana takes the damage, so mana and what protects it keep you alive." if facts.get("mana_first") else "Energy shield is what keeps you alive."))
+        out.append("With Chaos Inoculation, Life does nothing for you. " + ({"mana": "Your mana takes the damage, so mana is what keeps you alive.", "both": "Energy shield and mana are what keep you alive."}[facts["mana_first"]] if facts.get("mana_first") else "Energy shield is what keeps you alive."))
     out += facts["unusable"]
     heavy = [f"{w['name']}: {w['why_not']}" for w in facts["worn"].values() if w["why_not"]]
     if heavy:

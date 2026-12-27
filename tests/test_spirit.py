@@ -2,7 +2,7 @@
 The engine files here are made up."""
 from types import SimpleNamespace
 
-from common import Case, POB, app, build, live
+from common import Case, POB, app, build, live, nothing_wrong
 import gearplan
 import gems
 import lookout
@@ -162,6 +162,7 @@ class Spirit(Case):
     def page(self, facts):
         self.swap(stage, "measure", lambda *_: facts)
         self.swap(stage, "confirm", lambda *_: None)
+        self.swap(stage, "worn", nothing_wrong)
         self.swap(stage, "wearing", lambda *_: (facts["stats"], None))
         for name in ("enemy", "pick_guide"):
             self.swap(progress, name, lambda *_: None)

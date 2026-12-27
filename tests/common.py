@@ -59,6 +59,12 @@ def build(level="12", extra="", items="", kind="Ranger", root="PathOfBuilding2")
             f'<Items activeItemSet="1">{items}<ItemSet id="1"/></Items><Skills activeSkillSet="1"><SkillSet id="1"/></Skills><Tree activeSpec="1"><Spec/></Tree>{extra}</{root}>')
 
 
+def nothing_wrong(*_):
+    """The engine's worn_check of a character who can use everything he wears."""
+    none = {"str": 0, "dex": 0, "int": 0}
+    return [{"slot": "Gems", "level": 0, "needs": none, "has": none}]
+
+
 def packed(text):
     """The code that Path of Building would give for this text."""
     raw = text if isinstance(text, bytes) else text.encode()

@@ -79,7 +79,7 @@ class GemLevels(Case):
         self.swap(gems, "weapon_bases", lambda: {"Made-up Bow": {}})
         self.assertEqual(gems.first_fixes(facts)[0], [])
         self.assertEqual(gems.not_usable(facts, facts["stats"], [{"slot": "Weapon 1"}, {"slot": "Gems"}], ROUNDS), [])
-        found = gems.not_usable(facts, {"Str": 11, "Dex": 60, "Int": 7}, [{"slot": "Weapon 1", "off": True}, {"slot": "Weapon 2", "off": True}], ROUNDS)
+        found = gems.not_usable(facts, {"Str": 11, "Dex": 60, "Int": 7}, [{"slot": "Weapon 1", "off": True, "stops": True}, {"slot": "Weapon 2", "off": True}], ROUNDS)
         self.assertEqual(len(found), 2)
         self.assertIn("can't use your Made-up Bow yet", found[0])
         self.assertIn("11 Strength", found[0])
@@ -193,7 +193,7 @@ class GemLevels(Case):
         next(w for w in worn if w["slot"] == "Gems")["more"] = True
         self.assertEqual(stage.gem_level_now(ROUNDS, 48, stage.usable_stats(facts, worn)[0]), 4)
         host = (POB / "host.lua").read_text(encoding="utf-8")
-        self.assertIn("for name, slot in pairs(tab.slots) do", host[host.index("local function judged(set)"):host.index("function cmd.worn_check(a)")])
+        self.assertIn("for name, slot in pairs(tab.slots) do", host[host.index("local function judged()"):host.index("function cmd.worn_check(a)")])
 
     def test_a_build_that_could_not_be_read(self):
         for facts in ({}, {"level": 48}, {"level": 48, "stats": {}}):

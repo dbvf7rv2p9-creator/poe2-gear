@@ -567,6 +567,12 @@ def report(build, players=(), boss=None, part=None):
     others, history = [], []
     if me:
         view = {"me": me, "enemies": enemies, "config": stage.config_of(me["text"]), "area": area, "chosen": chosen, "level": level, "seen": plain}
+        try:
+            more = [x for x in really(plain, stage.worn(me["text"], plain, wait), unusable) if x not in unusable]
+            unusable = unusable + more
+            problems = problems + [{"text": x, "sure": not x.startswith(stage.UNCHECKED), "gems": [], "skills": [], "reach": "all"} for x in more]
+        except Pending:
+            pending.append("what you can use")
         files, levels = guide_files(me) if skill else [], saved_levels(me)
         for path in players:
             try:
@@ -807,6 +813,14 @@ def equivalents(levels=(20, 45, 66)):
 RISK = ("low", "medium", "high")
 
 
+def really(plain, worn, unusable):
+    """The lines of stage.judge() and what only the engine's worn_check knows. worn None: it did not answer, so nothing here may say that all is well."""
+    if worn is None:
+        return unusable + [f"{stage.UNCHECKED}: whether you can use everything you wear could not be checked. Try again in a moment."]
+    import gearplan
+    return unusable + gearplan.also_unusable(plain | {"worn": gearplan.rows(worn)}, unusable)
+
+
 def farming(build, confirmed=()):
     book = json.loads(FARMING.read_text(encoding="utf-8"))
     error, me, skill, unusable, plain = None, None, None, [], None
@@ -816,6 +830,7 @@ def farming(build, confirmed=()):
         plain = stage.measure(me["text"], enemy(me["area_level"]))
         stage.confirm(me, plain)
         skill, unusable, _ = stage.judge(plain)
+        unusable = really(plain, stage.worn(me["text"], plain), unusable)
     except FAILED as exc:
         error, me, reached = problem(exc), None, False
     level = me["level"] if me else 0
@@ -1003,7 +1018,7 @@ def death(answers):
         ask = ["area_level", *(k for k in ask if k != "area_level")]
 
     # His own numbers, at the penalty of the place where he died.
-    resist, life, shield, facts, immune, by_mana = {}, None, None, None, False, None
+    resist, life, shield, facts, immune, by_mana, all_mana = {}, None, None, None, False, None, False
     if given.get("build"):
         try:
             me = stage.prepare(given["build"], int(at) if at else 65 if place == "map" else None)
@@ -1012,7 +1027,10 @@ def death(answers):
             stats = plain["stats"]
             if at or place == "map":                                 # otherwise the penalty is not known, so neither is the resistance
                 resist = {t: stats[t.title() + "Resist"] for t in RESISTS if stats.get(t.title() + "Resist") is not None}
-            life, shield, immune, by_mana = stats.get("Life"), stats.get("EnergyShield"), stats.get("ChaosInoculation"), stats.get("ManaTakesDamage")
+            life, shield, immune = stats.get("Life"), stats.get("EnergyShield"), stats.get("ChaosInoculation")
+            by_mana = stage.mana_first(stats, sorted(types) if types else None)
+            all_mana = by_mana == "all"
+            by_mana = all_mana or by_mana and not immune              # a part of a Life of 1 changes nothing
             facts = {"area_level": me["area_level"], "penalty": me["penalty"], "unusable": stage.judge(plain)[1]}
             if not resist:
                 facts |= {"area_level": None, "penalty": None, "why_unknown": "Your resistance there depends on the area. Give the area level first."}
@@ -1056,19 +1074,19 @@ def death(answers):
     elif whole and amount and pool:
         sure, why = "possible", f"The one hit was about {round(amount):,} and you have {round(pool):,} in all, so from full it would not have been enough by itself."
     elif by_mana:
-        sure, why = "possible", "Your mana takes damage before your life, so life and energy shield alone do not show what you survive."
+        sure, why = "possible", f"Your mana takes {'' if all_mana else 'some of the '}damage before your life, so life and energy shield alone do not show what you survive."
     else:
         sure, why = "possible", "The summary covers several seconds, so its total does not show how big the last hit was."
     cause("pool", "Too little life and energy shield for what hit you", sure, why, "Compare the last hit, not the total, with the biggest hit you survive on this page. Evasion does not make a hit smaller." if by_mana else "Compare the last hit, not the total, with your life plus energy shield. Evasion does not make a hit smaller.",
           "Look at what your biggest hit survived is made of first: your mana counts, too." if by_mana else f"Add {'energy shield' if immune else 'life or energy shield'} on the oldest armour piece, without losing resistance.")
 
     skips = debuffs and debuffs & {"poisoned", "bleeding"}
-    full = "mana" if by_mana else "energy shield" if immune else "life"
+    full = ("energy shield and mana" if shield else "mana") if all_mana else "energy shield" if immune else "life"
     if whole and share and share < 0.7 and "chaos" not in (types or {"chaos"}):
         sure, why = "likely", f"One hit of about {round(amount):,} killed you although you have {round(pool):,} in all, so you were probably hurt already."
     else:
-        sure, why = "possible", "Poison and bleeding go past your energy shield, so only your life counted." if skips and not immune and not by_mana else f"The summary does not say how much {full} you had when the last hit came."
-    cause("not_full", f"You were not at full {full}", sure, why, f"Look at the seconds the summary covers and remember how full your {full} was.", f"Let your {full} refill before the next pack." if immune or by_mana else "Use the life flask earlier, before the next pack.")
+        sure, why = "possible", "Poison and bleeding go past your energy shield, so only your life counted." if skips and not immune and not all_mana else f"The summary does not say how much {full} you had when the last hit came."
+    cause("not_full", f"You were not at full {full}", sure, why, f"Look at the seconds the summary covers and remember how much {full} you had left.", f"Let your {full} refill before the next pack." if immune or all_mana else "Use the life flask earlier, before the next pack.")
 
     if boss == "no":
         sure, why = "ruled out", "You said that no boss was fighting you."

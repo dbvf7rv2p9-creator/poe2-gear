@@ -1,7 +1,7 @@
 """What Farming says about Spirit, and how the gem list speaks of mana. The engine's answers are made up."""
 import unittest
 
-from common import Case, build, live
+from common import Case, build, live, nothing_wrong
 import gems
 import progress
 import stage
@@ -17,6 +17,7 @@ class Farming(Case):
                     "stats": BUFFS | stats}
         self.swap(stage, "measure", lambda *_: measured)
         self.swap(stage, "confirm", lambda *_: None)
+        self.swap(stage, "worn", nothing_wrong)
         self.swap(stage, "usable_gem_level", lambda *_: 20)
         self.swap(progress, "enemy", lambda *_: None)
         path = live.STATE / "made up.xml"
