@@ -934,8 +934,8 @@ def worth_a_look(row, base, group):
     return not CONDITION.search(row["says"]) and causes(row, base, group["supports"])
 
 
-def missing(base, after, level=None):
-    """What a measured change still lacks, from the engine's totals: attributes, Spirit and the mana for one use."""
+def missing(base, after, level=None, open_=()):
+    """What a measured change still lacks, from the engine's totals: attributes, Spirit and the mana for one use. open_: truth.open_spirit(), gems that make the free Spirit unknown."""
     first = [f"from level {level}"] if level else []
     need = after.get("need") or {}
     for short, long in ATTRIBUTES:
@@ -944,7 +944,9 @@ def missing(base, after, level=None):
         if want > have:
             first.append(f"with {want:.0f} {long} (you have {have:.0f})")
     free, was = after.get("SpiritUnreserved") or 0, base.get("SpiritUnreserved") or 0
-    if free < 0 and free < was:
+    if open_ and free < was:
+        first.append(f"once you know how much Spirit {' and '.join(open_)} takes")
+    elif free < 0 and free < was:
         first.append(f"with {-free:.0f} more Spirit")
     cost, pool = after.get("ManaCost") or 0, after.get("ManaUnreserved") or 0
     if cost > pool:
@@ -956,7 +958,7 @@ def verdict(before, after, main, skill):
     """The one rule for 'do now', on two answers of the engine: his build, and the copy with the whole change in it.
     [] when nothing new is unmet and the main skill can be paid for; else the exact missing things."""
     s, was, out = after["stats"], before["stats"], []
-    out += missing(was, s)
+    out += missing(was, s, None, truth.open_spirit(after))
     old = dict((n, l) for n, l, _ in truth.too_high(before)[0])
     out += [f"from level {truth.gem_asks(name, min(l, 20))} ({name})" for name, l, _ in truth.too_high(after)[0] if l > old.get(name, 0)]
     if after.get("unfit"):
@@ -1135,11 +1137,13 @@ def mana_idea(me, found, guided):
 
 def spirit_idea(me, found, guided):
     """The buff to miss first, when his own character reserves more Spirit than it has."""
-    base, rows = found["base"][str(me["main"]["at"])], []
-    short = -(base.get("SpiritUnreserved") or 0)
+    base, rows, open_ = found["base"][str(me["main"]["at"])], [], me.get("open") or {}
+    short = -(base.get("SpiritUnreserved") or 0) - sum(booked for _, booked in open_.values())       # the engine's stand-ins are no shortage
+    if short <= 0:
+        return []
     for group in me["groups"]:
         after = found["trials"].get(f"off {group['at']}") or {"refused": "not a buff"}
-        back = 0 if after.get("refused") else (after.get("SpiritUnreserved") or 0) + short
+        back = 0 if after.get("refused") or group["skill"] in open_ else (after.get("SpiritUnreserved") or 0) - (base.get("SpiritUnreserved") or 0)
         if back > 0:
             rows.append((back < short, -SPIRIT_ORDER.index(group["skill"]) if group["skill"] in SPIRIT_ORDER else 0, back, group, after))
     if not rows:
@@ -1289,7 +1293,7 @@ def finish(ideas, me, found, stage, wanted):
                 after = after | {"need": {s: short_[long][0] for s, long in ATTRIBUTES if long in short_}}
             if kind == "quality":                            # the same gem at the same level asks for nothing new
                 after = after | {"need": None}
-            wait += [t for t in missing(base, after, idea.get("from_level")) if t not in wait]
+            wait += [t for t in missing(base, after, idea.get("from_level"), me.get("open", ())) if t not in wait]
             lost += [f"Costs {base[key] - after[key]:.0f} {word}." for key, word in (("Life", "life"), ("Evasion", "evasion")) if (after.get(key) or 0) < (base.get(key) or 0) - 0.5]
         utility = idea["guided"] and name in CLEAR
         if name in CAREFUL:
@@ -1381,8 +1385,8 @@ def together(items, xml, main, enemies):
             item["either_or"] = {"ids": [*old["ids"], *rest], "text": f"{old['text']} {said}".strip()}
 
 
-def either_or(items, free):
-    """Names the entries of which only one makes sense."""
+def either_or(items, free, open_=()):
+    """Names the entries of which only one makes sense. open_: as in missing()."""
     items = [i for i in items if i["have"] is not True]
 
     def mark(some, why):
@@ -1410,7 +1414,9 @@ def either_or(items, free):
     for some in groups(lambda i: [(i["_gem"], i["_skill"])] if i["_level"] and "from level" in (i["when"] or "") else ()):
         mark(some, "one gem has one level, so buy only the one you want in the end.")
     buffs = [i for i in items if i["_spirit"] > 0]
-    if len(buffs) > 1 and sum(i["_spirit"] for i in buffs) > max(free, 0):
+    if len(buffs) > 1 and open_:
+        mark(buffs, f"together they need {sum(i['_spirit'] for i in buffs):.0f} Spirit, and how much you have free is not known, because of {' and '.join(open_)}.")
+    elif len(buffs) > 1 and sum(i["_spirit"] for i in buffs) > max(free, 0):
         mark(buffs, f"together they need {sum(i['_spirit'] for i in buffs):.0f} Spirit, and your data shows {max(free, 0):.0f} free.")
 
 
@@ -1519,6 +1525,10 @@ def advise(path, level, stage, boss):
         found["resist"] = (enemy["Lightning"], other["Lightning"])
         base = found["base"][str(me["main"]["at"])]
         free, own, notes = base.get("SpiritUnreserved") or 0, his_own(path, me["level"]) and bool(found["quests"]), []
+        whole_build = truth.measure(Path(facts["xml"]).read_text(encoding="utf-8"))
+        me["open"], doubt = truth.open_spirit(whole_build), truth.spirit(whole_build)
+        if doubt and doubt.get("open") and not doubt["sure"]:
+            notes.append(doubt["text"])
         needs = list(out["needs"])                           # Spirit stands here only when it is certain: stage.spirit()
         if problem := low_mana(base):
             needs.append(f"Mana: {problem}")
@@ -1535,10 +1545,10 @@ def advise(path, level, stage, boss):
         fixes = {(i["gem"], i["skill"]) for i in first}
         chosen = choose(ideas, me, found, sockets(path), notes)
         items = finish([*first, *(i for i in chosen if (i["gem"], i["skill"]) not in fixes or i["have"] is True)], me, found, stage, wanted)
-        whole, other_skills = first_fixes(truth.measure(Path(facts["xml"]).read_text(encoding="utf-8")))
+        whole, other_skills = first_fixes(whole_build)
         held = defer(items, whole, other_skills)
         confirm(items, facts["xml"], me["main"]["skill"])
-        either_or(items, free)
+        either_or(items, free, me["open"])
         together(items, facts["xml"], me["main"]["skill"], [enemy, other])
     except (RuntimeError, OSError, ValueError, KeyError, subprocess.SubprocessError):
         return out | {"guide_list": guide_list(wanted, title) if guided else None, "why_unknown": "Path of Building could not test the gems just now, so there is no order and no advice on what to buy."}

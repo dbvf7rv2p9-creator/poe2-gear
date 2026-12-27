@@ -507,7 +507,7 @@ function plan(d){if(d.error)return div("gap",note(d.error),btn("again-plan","Try
       fold_("Jewels",d.jewels,l=>l.map(j=>div("gap",h3(j.name),p(j.why),ul("dots",j.wants.map(t=>LI(t))),tiny(cost(j.cost))))),
       fold_("Bosses worth fighting later",c?.bosses,l=>table(["Boss","Where","How to get there","What it has for you"],l.map(b=>TR(td("",bold(b.name)),td("",b.area),td("",b.how),td("",(b.for_you||[]).join(", ")||"Nothing for you"))),"stk")),
       fold_("Unique items for later",c?.uniques,l=>table(["Item","Is it better for you?"],l.map(u=>TR(td("",div("with",artPic({kind:"item",name:u.name}),span("name UNIQUE",u.name))),td("",u.why||"Not known")))))),
-    d.spirit?.short?div("gap",h2("Spirit"),p(d.spirit.text),fold("Where Spirit comes from",()=>[ul("dots",d.spirit.ways.map(w=>LI(bold(w.name+": "),w.how))),soft(d.spirit.note)])):null,
+    d.spirit?.short||d.spirit?.open?.length?div("gap",h2("Spirit"),p(d.spirit.text),fold("Where Spirit comes from",()=>[ul("dots",d.spirit.ways.map(w=>LI(bold(w.name+": "),w.how))),soft(d.spirit.note)])):null,
     fold("How this was worked out",()=>ul("dots",[...d.notes,...d.weak.map(w=>w.text)].map(t=>LI(t)))))}
 
 

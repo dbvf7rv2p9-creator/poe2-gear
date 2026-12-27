@@ -137,7 +137,7 @@ def needs(b):
         if what == "Spirit":
             found = stage.spirit(b.facts)
             put("spirit", f"Your skills reserve {found['short'] or n} more Spirit than you have." if found["sure"] else "Check your Spirit in the game.",
-                f"{found['text']} " + ("You can't keep all of these buffs on. Choose what to turn off." if found["sure"] else "If it is not, choose what to turn off."), "spirit")
+                f"{found['text']} " + ("You can't keep all of these buffs on. Choose what to turn off." if found["sure"] else "If it is not enough, choose what to turn off."), "spirit")
         else:
             users = [s for s, w in lacking(b.facts) if w == what and s in b.gear]
             put("attribute-" + what[:3], f"You need {n} more {what}.", f"You can't use your {listed(called(s, b.gear[s]['base']) for s in users)} without it. The numbers count them as usable, but the game won't: an item's own bonus doesn't count." if users else "Your gems need it.", what.lower(), users[0] if users else None)

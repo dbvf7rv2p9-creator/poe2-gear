@@ -2,8 +2,11 @@
 The engine files here are made up."""
 from types import SimpleNamespace
 
-from common import Case, POB, app, live
+from common import Case, POB, app, build, live
 import gearplan
+import gems
+import lookout
+import progress
 import stage
 
 SNIPER, BUFF, HERALD = "Made-up Sniper", "Made-up Rune Buff", "Made-up Herald"
@@ -82,6 +85,96 @@ class Spirit(Case):
         for name, text in ((HERALD, "need 30 Spirit"), (SNIPER, "need at least 35 Spirit"), ("Made-up Warrior", "need at least 0 Spirit"), ("Made-up Curse Aura", "need at least 0 Spirit")):
             with self.subTest(name):
                 self.assertIn(text, self.plan(name, measured=False)[1]["text"])
+
+    def facts(self, *gems, have=0, free=0, level=45, gear=()):
+        """A measured build. gems: (name, what the engine set aside, more of the gem)."""
+        return {"level": level, "class": "Witch", "ascendancy": None, "main_skill": "Made-up Bolt", "main_kind": "spell", "gear": list(gear), "warnings": [], "unread": [], "words": stage.words("spell"),
+                "stats": {"Spirit": have, "SpiritUnreserved": free, "AverageDamage": 100, "TotalDPS": 100, "FireResist": 75, "ColdResist": 75, "LightningResist": 75},
+                "skills": [{"main": True, "enabled": True, "gems": [{"name": "Made-up Bolt", "level": 1}]}] + [{"enabled": True, "gems": [{"name": name, "level": 7, "booked": booked, "support": False} | more]} for name, booked, more in gems]}
+
+    UNKNOWN = ("Summon Spectre", 50, {})
+    CHOSEN = ("Summon Spectre", 90, {"spec": "Spectre: Made-up Ghoul", "monster": 90})
+
+    def test_an_unknown_cost_is_never_enough(self):
+        """The engine's stand-in of 50 fits into the 60 of the campaign, and into any Spirit he has. Both prove nothing."""
+        for facts in (self.facts(self.UNKNOWN, free=-50), self.facts(self.UNKNOWN, have=100, free=50), self.facts(("Made-up Curse Aura", None, {"level": 1}), have=100, free=100),
+                      self.facts((HERALD, 30, {}), self.UNKNOWN, free=-80), self.facts(("Summon Spectre", 50, {"spec": "Spectre: Made-up Ghoul"}), have=100, free=50)):
+            found = stage.spirit(facts)
+            with self.subTest(found["text"]):
+                self.assertFalse(found["sure"])
+                self.assertIn(f"{found['open'][0]} takes Spirit.", found["text"])
+                self.assertNotIn("that is enough", found["text"])
+                self.assertEqual((stage.judge(facts)[1], stage.judge(facts)[2]), ([], [found["text"]]))
+        self.assertIn("does not say which one", stage.spirit(self.facts(self.UNKNOWN))["text"])
+        self.assertIn("Your other buffs need 30.", stage.spirit(self.facts((HERALD, 30, {}), self.UNKNOWN, free=-80))["text"])
+
+    def test_what_is_known_can_be_too_much_alone(self):
+        found = stage.spirit(self.facts((HERALD, 90, {}), self.UNKNOWN, free=-140))
+        self.assertEqual((found["sure"], found["short"], found["need"]), (True, 30, 90))
+        self.assertIn("at least 90, and what Summon Spectre takes comes on top", found["text"])
+
+    def test_a_chosen_monster_counts(self):
+        self.assertEqual(stage.spirit(self.facts(self.CHOSEN, free=-90))["short"], 30)
+        self.assertIsNone(stage.spirit(self.facts(self.CHOSEN, have=100, free=10)))
+        twin = {"name": "Summon Spectre", "level": 7, "spec": "Spectre: Made-up Twin", "monster": 60}      # the name alone would not say which of the two
+        self.assertEqual(stage.gem_spirit(twin)["spirit"], 60)
+
+    def test_only_what_is_on_and_his_own(self):
+        off = self.facts(self.UNKNOWN, have=100, free=100)
+        for change in ({"enabled": False}, {"granted": True}):
+            self.assertIsNone(stage.spirit(off | {"skills": [off["skills"][0], off["skills"][1] | change]}))
+        off["skills"][1]["gems"][0]["off"] = True
+        self.assertIsNone(stage.spirit(off))
+
+    def test_the_file_with_the_name_of_the_monster(self):
+        """The engine calls the gem Summon Spectre, whatever the file does."""
+        facts = {"level": 45, "skills": [{"gems": [{"name": "Summon Spectre", "level": 3}]}], "gear": []}
+        file = build().replace('<SkillSet id="1"/></Skills>', '<SkillSet id="1"><Skill><Gem nameSpec="Spectre: Made-up Ghoul" level="3" enabled="false"/></Skill></SkillSet></Skills>')
+        self.assertTrue(stage.describe(facts, file, {})["skills"][0]["gems"][0].get("off"))
+
+    def test_planner_says_the_same(self):
+        for facts, sure, short, said in ((self.facts(self.UNKNOWN, free=-50), False, 0, "not say which one"), (self.facts(self.UNKNOWN, have=100, free=50), False, 0, "You have 100."),
+                                         (self.facts((HERALD, 90, {}), self.UNKNOWN, free=-140), True, 90, "at least 30 are missing"), (self.facts(self.CHOSEN, free=-90), True, 90, "30 are missing")):
+            with self.subTest(said):
+                b = SimpleNamespace(skills=facts["skills"], stats=facts["stats"], facts=facts, measured=True, level=45)
+                got = gearplan.spirit_plan(b, "now", 45, None, False)
+                self.assertEqual((got["sure"], got["short"]), (sure, short))
+                self.assertIn(said, got["text"])
+                self.assertNotIn("is enough", got["text"])
+        self.assertIn("d.spirit?.open?.length", (POB / "app.html").read_text(encoding="utf-8"))
+
+    def page(self, facts):
+        self.swap(stage, "measure", lambda *_: facts)
+        self.swap(stage, "confirm", lambda *_: None)
+        self.swap(stage, "wearing", lambda *_: (facts["stats"], None))
+        for name in ("enemy", "pick_guide"):
+            self.swap(progress, name, lambda *_: None)
+        path = live.STATE / "made up.xml"
+        path.write_text(build(str(facts["level"])), encoding="utf-8")
+        return str(path)
+
+    def test_tracker_farming_and_what_to_look_for(self):
+        path = self.page(self.facts(self.UNKNOWN, have=100, free=50, level=70))
+        row = next(r for r in progress.report(path)["rows"] if r["id"] == "spirit")
+        self.assertEqual((row["need"]["value"], row["status"]), (None, None))
+        self.assertIn("how much your buffs need is not known", row["sentence"])
+        farm = progress.farming(path)
+        self.assertEqual([c["ok"] for c in farm["checks"] if c["what"] in ("build", "spirit")], [True, None])
+        self.assertIsNone(lookout.read(path)["spirit"])
+
+    def test_tracker_when_the_known_part_is_too_much(self):
+        path = self.page(self.facts((HERALD, 130, {}), self.UNKNOWN, free=-180, level=70))
+        got = progress.report(path)
+        row = next(r for r in got["rows"] if r["id"] == "spirit")
+        self.assertEqual((row["need"]["value"], row["status"]), (130, "behind"))
+        self.assertIn("at least 130", got["fix_first"][0]["text"])
+        self.assertEqual(lookout.read(path)["spirit"], -30)
+
+    def test_skills_promises_no_room(self):
+        self.assertEqual(gems.missing({"SpiritUnreserved": 50}, {"SpiritUnreserved": 20}, None, {"Summon Spectre": ("", 50)}), ["once you know how much Spirit Summon Spectre takes"])
+        self.assertEqual(gems.missing({"SpiritUnreserved": 50}, {"SpiritUnreserved": 50}, None, {"Summon Spectre": ("", 50)}), [])
+        me = {"main": {"at": 1}, "groups": [{"at": 2, "skill": "Summon Spectre"}], "open": {"Summon Spectre": ("", 50)}}
+        self.assertEqual(gems.spirit_idea(me, {"base": {"1": {"SpiritUnreserved": -20}}, "trials": {"off 2": {"SpiritUnreserved": 30}}}, False), [])
 
     def test_the_page_shows_it(self):
         self.assertIn("g.spirit_text", (POB / "app.html").read_text(encoding="utf-8"))

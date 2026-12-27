@@ -100,12 +100,28 @@ local function gemRules(r)
 	return r
 end
 
-local function groups()
+-- What the engine set aside of the Spirit for each gem, and for a Spectre what its monster asks for. Without a monster it takes a stand-in; stage.open_spirit() reads both.
+local function reserved()
 	local r = {}
+	for _, skill in ipairs(build.calcsTab.mainEnv.player.activeSkillList) do
+		local effect = skill.activeEffect
+		if effect.srcInstance then
+			local one = r[effect.srcInstance] or {}
+			r[effect.srcInstance] = one
+			if skill.skillData.SpiritReservedBase then one.booked = (one.booked or 0) + skill.skillData.SpiritReservedBase end
+			if effect.grantedEffect.id == "SummonSpectrePlayer" and skill.minion then one.monster = skill.minion.minionData.spectreReservation end
+		end
+	end
+	return r
+end
+
+local function groups()
+	local r, spirit = {}, reserved()
 	for i, g in ipairs(build.skillsTab.socketGroupList) do
 		local gems = {}
 		for _, gem in ipairs(g.gemList) do
-			gems[#gems + 1] = { id = gem.gemData and gem.gemData.gameId, skill = (gem.gemData or gem.grantedEffect) and gem.skillId or nil, spec = gem.nameSpec, name = gem.gemData and gem.gemData.name or gem.nameSpec, level = gem.level, quality = gem.quality,
+			local one = spirit[gem] or {}
+			gems[#gems + 1] = { booked = one.booked, monster = one.monster, id = gem.gemData and gem.gemData.gameId, skill = (gem.gemData or gem.grantedEffect) and gem.skillId or nil, spec = gem.nameSpec, name = gem.gemData and gem.gemData.name or gem.nameSpec, level = gem.level, quality = gem.quality,
 				support = gem.gemData and gem.gemData.grantedEffect and gem.gemData.grantedEffect.support or false }
 		end
 		r[#r + 1] = { index = i, main = i == build.mainSocketGroup, enabled = g.enabled, slot = g.slot, gems = gems }

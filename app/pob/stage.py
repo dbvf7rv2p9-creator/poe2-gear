@@ -40,7 +40,7 @@ HIGHEST_AREA = 100
 KEEP = 300                # engine answers kept on disk
 IN_MEMORY = 60            # and in memory
 COPIES = 60               # prepared builds kept on disk
-ANSWER = b"6"             # change it when describe() adds something: older saved answers are not used then
+ANSWER = b"7"             # change it when describe() adds something: older saved answers are not used then
 PARALLEL = 3              # engine runs side by side; one while the game is open
 # The attacks every weapon has without a gem: the PlayerDefault gems in the engine's Data/Gems.lua, and bare hands.
 BASIC = {"Punch", "Bow Shot", "Crossbow Shot", "Dagger Stab", "Grenade", "Mace Strike", "Quarterstaff Strike", "Spear Stab", "Spear Throw", "Sword Slash"}
@@ -522,8 +522,8 @@ def describe(summary, text, levels=None):
     page = in_use(skills, "SkillSet", "activeSkillSet")
     left = page.findall("Skill") if page is not None else []
     for group in summary.get("skills") or []:
-        names = [g["name"] for g in group["gems"]]
-        same = next((x for x in left if [g.get("nameSpec") for g in x.findall("Gem")] == names), None)
+        names = [data_name(g["name"]) for g in group["gems"]]
+        same = next((x for x in left if [data_name(g.get("nameSpec")) for g in x.findall("Gem")] == names), None)
         if same is None:
             continue
         left.remove(same)
@@ -570,10 +570,35 @@ def campaign_missing(summary):
     return bool(campaign_spirit(summary["level"])) and (summary["stats"].get("Spirit") or 0) <= worn + 0.5
 
 
+def open_spirit(summary):
+    """{gem: (why nobody here knows what it takes, what the engine set aside for it all the same)} of every gem that is on."""
+    out = {}
+    for group in summary.get("skills") or []:
+        for gem in group["gems"] if group.get("enabled", True) and not group.get("granted") else ():
+            cost = None if gem.get("support") or gem.get("off") else gem_spirit(gem)
+            guessed = cost and data_name(gem["name"]) == "Spectre: {0}" and not gem.get("monster")
+            if cost and (cost["why_unknown"] or guessed):
+                out[gem["name"]] = cost["why_unknown"] or "Path of Building counts it without its monster.", out.get(gem["name"], (None, 0))[1] + (gem.get("booked") or 0)
+    return out
+
+
 def spirit(summary):
     """The one verdict on Spirit: None when it is enough, else {"sure", "short", "text"}. Not sure: the file leaves out the campaign, and with it the Spirit
-    can be enough. Then only the game knows, and nothing is graded."""
-    s, free = summary["stats"], summary["stats"].get("SpiritUnreserved")
+    can be enough, or nobody here knows what one of the gems takes. Then only the game knows, and nothing is graded. With such a gem there is also "open", those
+    gems, and "need", what all others take: when that alone is too much, it is certain."""
+    s, free, open_ = summary["stats"], summary["stats"].get("SpiritUnreserved"), open_spirit(summary)
+    if open_:
+        names = " and ".join(open_)
+        told = "Spirit: check it in the game. " + " ".join(f"{name} takes Spirit. {why}" for name, (why, _) in open_.items())
+        if None in (free, s.get("Spirit")):
+            return {"sure": False, "short": None, "text": told, "open": list(open_), "need": None}
+        have, need = round(s["Spirit"]), max(0, round(s["Spirit"] - free - sum(booked for _, booked in open_.values())))
+        more = campaign_spirit(summary["level"]) if campaign_missing(summary) else 0
+        shown = f"Your file shows {have} without the campaign, and with all its quests you have {have + more}" if more else f"You have {have}"
+        if need > have + more:
+            return {"sure": True, "short": need - have - more, "open": list(open_), "need": need,
+                    "text": f"Spirit: your buffs need at least {need}, and what {names} takes comes on top. {shown}, so at least {need - have - more} are missing."}
+        return {"sure": False, "short": None, "open": list(open_), "need": need, "text": f"{told} " + (f"Your other buffs need {need}. " if need else "") + f"{shown}."}
     if not (free is not None and free < 0 or any("unreserved Spirit is negative" in str(w) for w in summary.get("warnings") or [])):
         return None
     if None in (free, s.get("Spirit")):
@@ -654,13 +679,14 @@ def gem_texts():
 
 @lru_cache(1)
 def spectres():
-    """{monster: {the Spirit that one of it takes}}. A few names stand for monsters that differ in it."""
-    file, out = live.ENGINE / "Data/Spectres.lua", {}
-    for body in re.findall(r'^minions\["[^"]+"\] = \{\n(.*?)^\}', file.read_text(encoding="utf-8") if file.is_file() else "", re.S | re.M):
+    """({monster: {the Spirit that one of it takes}}, {the monster's id, as skillMinion in a file: its Spirit}). A few names stand for monsters that differ in it."""
+    file, out, ids = live.ENGINE / "Data/Spectres.lua", {}, {}
+    for key, body in re.findall(r'^minions\["([^"]+)"\] = \{\n(.*?)^\}', file.read_text(encoding="utf-8") if file.is_file() else "", re.S | re.M):
         name, cost = re.search(r'^\tname = "([^"]*)"', body, re.M), re.search(r"^\tspectreReservation = (\d+),", body, re.M)
+        ids[key] = int(cost[1]) if cost else None
         if name:
-            out.setdefault(name[1], set()).add(int(cost[1]) if cost else None)
-    return out
+            out.setdefault(name[1], set()).add(ids[key])
+    return out, ids
 
 
 @lru_cache(1)
@@ -674,17 +700,22 @@ def spirit_gems():
     return out
 
 
-def spirit_cost(name, gem_level=None, spec=None):
+def gem_spirit(gem):
+    """spirit_cost() of a gem of the build."""
+    return spirit_cost(gem["name"], gem.get("level"), gem.get("spec"), gem.get("monster"))
+
+
+def spirit_cost(name, gem_level=None, spec=None, monster=None):
     """What a gem takes at this level, before supports and other bonuses: {"spirit": number or None, "each": for each minion, "free": so many minions cost nothing, "text", "why_unknown"}. None: it takes no Spirit.
-    spec: the gem's name in the file, which can name the monster."""
+    spec: the gem's name in the file, which can name the monster. monster: what the chosen monster of a Spectre asks for, when that is known."""
     gem = spirit_gems().get(data_name(name))
     if not gem:
         return None
     levels, why, more = set(gem["spirit"].values()), None, ""
     cost = gem["spirit"].get(gem_level) or (min(levels) if len(levels) == 1 else None)
     if data_name(name) == "Spectre: {0}":                    # its own number is only a stand-in for that of the monster
-        known = next((spectres()[m] for m in (re.sub("^Spectre: ", "", x or "") for x in (spec, name)) if m in spectres()), ())
-        cost = min(known) if len(known) == 1 and None not in known else None
+        known = next((spectres()[0][m] for m in (re.sub("^Spectre: ", "", x or "") for x in (spec, name)) if m in spectres()[0]), ())
+        cost = monster or (min(known) if len(known) == 1 and None not in known else None)
         why = None if cost else "How much depends on the monster, and your file does not say which one it is."
     elif not cost:
         why = "How much depends on the gem level." if levels else "How much is not known here."
@@ -858,7 +889,8 @@ def fix_first(summary):
     for text in unusable + doubt:
         word, gems, reach = text.split(":")[0], [], None
         if word == "Spirit":
-            gems = [m["name"] for g in groups for m in g["gems"] if known.get(m["name"], {}).get("reserves")]
+            open_ = open_spirit(summary)
+            gems = [m["name"] for g in groups for m in g["gems"] if known.get(m["name"], {}).get("reserves") or m["name"] in open_]
             reach = None if gems else "damage"
         elif word in ("Strength", "Dexterity", "Intelligence"):
             for wanted in [w.split(" requirement of ", 1)[1].rstrip(".") for w in said if w.startswith(f"You do not meet the {word} requirement of ")] or [""]:

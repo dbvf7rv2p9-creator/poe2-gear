@@ -272,7 +272,7 @@ WHY_NO_GOAL = {
     **dict.fromkeys(("life", "energy_shield"), "Monsters do not care which pool you use. See life and energy shield together."),
     **dict.fromkeys(HITS, "No source gives a number that is enough."),
     **dict.fromkeys(ELEMENTS, "No source gives a goal for the campaign. The goal for maps is 75%."), "chaos": "Chaos resistance can wait until maps.",
-    "gem_level": "No monster asks for a gem level. The limit is your character level.",
+    "gem_level": "No monster asks for a gem level. The limit is your character level.", "spirit": "It is not known how much your buffs need.",
     "mana_cost": "The cost alone is not good or bad. See how long your mana lasts.", **dict.fromkeys(("hit", "dps"), "Monster life alone cannot say whether damage is enough. See the kill times."),
     **dict.fromkeys(TIMES, "The game sets no kill time.")}
 LANDS = {"shown": "damage that lands on a plain monster of this area level, worked out by the engine: after armour and misses, average of normal and critical hits, no resistance",
@@ -588,6 +588,10 @@ def report(build, players=(), boss=None, part=None):
     builds_on, no_evasion = reference.builds_on(plain, at) if me else (None, None)
     no_evasion = no_evasion or f"You build on {builds_on}, so there is no evasion goal."
     wanted = goals(mine, level, at, area, plain["stats"], builds_on) if me else {}
+    if me and (asks := stage.spirit(plain) or {}).get("open"):       # the engine's sum has a stand-in in it, so it is no goal
+        wanted.pop("spirit", None)
+        if asks["sure"]:
+            wanted["spirit"] = (asks["need"], f"what your other buffs reserve, without {' and '.join(asks['open'])}", "engine")
     speak, doubt = plain.get("words") or stage.words(None), next((p["text"] for p in problems if not p["sure"]), None)
     allowed = stage.usable_gem_level(skill, level) if skill else None
     today, own, held = stage.gem_level_now(skill, level, usable) if allowed and not unsure else None, mine["gem_level"] or 0, False
@@ -705,7 +709,7 @@ def report(build, players=(), boss=None, part=None):
         spoken = "Time to kill this boss" if key == "boss_seconds" and chosen and len(chosen["name"].split()) > 4 else name      # some boss names are very long
         row["sentence"] = sentence(key, spoken, value, goal, status, compared, "See the message at the top." if error else missing or why, points, coming)
         if key == "spirit" and doubt and value is not None:
-            row["sentence"] = f"Spirit: {show(key, value)} in your file, and your buffs need {show(key, goal[0])}. Check it in the game."
+            row["sentence"] = f"Spirit: {show(key, value)} in your file, and " + (f"your buffs need {show(key, goal[0])}" if goal else "how much your buffs need is not known") + ". Check it in the game."
         if limit(mine):
             row["sentence"] = f"{name}: {limit(mine)['text']}."
         rows.append(row)
@@ -797,6 +801,7 @@ def farming(build, confirmed=()):
     asks = f"Maps ask for {stage.RESIST_GOAL}%." if goal or not me else f"The campaign has no goal yet; maps ask for {stage.RESIST_GOAL}%."
     checks = [{"what": e, "ok": None if None in (n[e], goal) else n[e] >= goal, "text": f"{e.title()} resistance is unknown." if n[e] is None else f"{e.title()} resistance is {math.floor(n[e])}%. {asks}"} for e in ELEMENTS]
     doubt = stage.spirit(plain) if plain else None
+    ask = "Does your character panel show enough Spirit for all of them?" if doubt and doubt.get("open") else "Does your character panel show that much?"
     doubt = doubt["text"] if doubt and not doubt["sure"] else ""
     checks.append({"what": "build", "ok": None if not plain or unusable and all(x.startswith(stage.UNCHECKED) for x in unusable) else not unusable,
                    "text": "Your build could not be checked." if not plain else " ".join(unusable) or ("Every requirement of your gear and gems is met." if doubt else "Every requirement and the Spirit of your buffs are met.")})
@@ -825,7 +830,7 @@ def farming(build, confirmed=()):
         if "reports" in entry:
             out["reports"] = [r | {"warning": "One player's result. It is not what you will make."} for r in entry["reports"]]
         if entry.get("where", "map") == "map":
-            out["confirm"] += [{"kind": "spirit", "text": doubt.removeprefix("Spirit: check it in the game. ") + " Does your character panel show that much?"}] if doubt else []
+            out["confirm"] += [{"kind": "spirit", "text": doubt.removeprefix("Spirit: check it in the game. ") + f" {ask}"}] if doubt else []
             out["confirm"] += [{"kind": "resistance", "text": f"Your chaos resistance is {math.floor(n['chaos'])}%. Is that enough for what this area throws at you?" if n["chaos"] is not None else "Check your chaos resistance."},
                                {"kind": "survival", "text": "You usually finish maps of this tier with revives left."}, {"kind": "clear_speed", "text": "Ordinary rares there die without a long fight."}]
         out["waiting_for"] = []

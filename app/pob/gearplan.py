@@ -371,7 +371,7 @@ class Build:
         main = int(head.get("mainSocketGroup") or 1)
         self.skills = []
         for n, one in enumerate(holder.findall("Skill") if holder is not None else (), 1):
-            gems_ = [{"name": x.get("nameSpec"), "level": int(x.get("level") or 1), "support": data.get(x.get("nameSpec"), {}).get("support", False)} | ({"corrupted": True, "corrupt": stage.number(x.get("corruptLevel"))} if x.get("corrupted") == "true" else {}) for x in one.findall("Gem") if x.get("nameSpec")]
+            gems_ = [{"name": x.get("nameSpec"), "level": int(x.get("level") or 1), "monster": stage.spectres()[1].get(x.get("skillMinion")), "support": data.get(x.get("nameSpec"), {}).get("support", False)} | ({"corrupted": True, "corrupt": stage.number(x.get("corruptLevel"))} if x.get("corrupted") == "true" else {}) for x in one.findall("Gem") if x.get("nameSpec")]
             self.skills.append({"index": n, "main": n == main, "enabled": one.get("enabled") != "false", "gems": gems_})
         self.main = next((x["name"] for g in self.skills if g["main"] and g["enabled"] for x in g["gems"] if not x["support"] and x["name"] not in BASIC), None)
         self.facts, self.gear = {"class": head.get("className"), "ascendancy": head.get("ascendClassName")}, {}
@@ -775,7 +775,7 @@ def gear_diff(b, g):
 def reserved(b):
     """{skill: stage.spirit_cost()} of every aura, herald and lasting minion it has. Skills that come with the ascendancy cost nothing here."""
     first = [g["gems"][0] for g in b.skills if g.get("enabled", True) and g["gems"]]
-    return {gem["name"]: cost for gem in first if gem["name"] not in GRANTED and (cost := stage.spirit_cost(gem["name"], gem.get("level"), gem.get("spec")))}
+    return {gem["name"]: cost for gem in first if gem["name"] not in GRANTED and (cost := stage.gem_spirit(gem))}
 
 
 def in_spirit(cost):
@@ -789,10 +789,11 @@ def too_early(b, name, kind):
 
 def spirit_diff(b, g):
     mine, theirs, out = reserved(b), reserved(g), []
-    free = max(0, b.stats.get("SpiritUnreserved", 0))
+    free, open_ = max(0, b.stats.get("SpiritUnreserved", 0)), stage.open_spirit(b.facts)
     for skill, cost in theirs.items():
         if skill not in mine:
-            missing = [f"It needs {in_spirit(cost)}, and you have {free:.0f} free."] if cost["spirit"] and free < cost["spirit"] else [cost["text"]] if cost["why_unknown"] else []
+            missing = [f"It needs {in_spirit(cost)}. How much you have free is not known, because of {listed(open_)}."] if open_ and cost["spirit"] else \
+                [f"It needs {in_spirit(cost)}, and you have {free:.0f} free."] if cost["spirit"] and free < cost["spirit"] else [cost["text"]] if cost["why_unknown"] else []
             missing += ["It does nothing without energy shield, and you have none."] if skill == "Ghost Dance" and not b.stats.get("EnergyShield") else []
             out.append(entry("spirit", skill, "not used", in_spirit(cost), f"The guide runs {skill} and you do not.", missing + too_early(b, skill, "skill gem"), ("skills", skill)))
     return out + [entry("spirit", skill, in_spirit(cost), "not used", f"You run {skill} and the guide does not.", (), ("skills", skill)) for skill, cost in mine.items() if skill not in theirs]
@@ -1816,7 +1817,7 @@ def gem_plan(b, stage_, level, g, fits):
         ready = (place.get("level") or 1) <= level
         kind = (where(skill, "skill gem") or {}).get("uncut", "Uncut Skill Gem")
         need = f"{kind} (Level {top})" if top and not stuck else None      # without a known level nothing is said about one
-        spirit = stage.spirit_cost(skill, mine["level"] if mine else top, mine.get("spec") if mine else None)
+        spirit = stage.gem_spirit(mine) if mine else stage.spirit_cost(skill, top)
         aim = {"name": skill, "art": {"kind": "gem", "name": skill}, "have": bool(mine), "level_now": mine["level"] if mine else None, "level_aim": mine["level"] if stuck else top, "level": stage.gem_asks(skill, top), "attributes": stage.gem_needs(skill, top),
                "ready": ready, "spirit": spirit and spirit["spirit"], "spirit_text": spirit and spirit["text"], "where": place, "level_from": told(need, "uncut gem") | {"name": need} if need and not held else None, "cost": no_price("Your gem has this level already.") if held else price(need) if need else no_price(stage.CORRUPTED) if stuck else no_price("It is not known which gem level you can use."), "held": held, "unsure": unsure, "corrupted": stage.CORRUPTED if stuck else None,
                "next_aim": None if top == allowed else {"level": allowed, "text": f"{'Your attributes hold you back. ' if held else ''}Next aim: level {allowed}. It needs {stage.in_words(stage.gem_lacks(skill, allowed, stats))}."},
@@ -1864,10 +1865,19 @@ def spirit_plan(b, stage_, level, g, fits):
     costs = reserved(b) if not fits else {s: cost for s, _ in CAMPAIGN_GEMS if (cost := stage.spirit_cost(s))} if level < 65 else reserved(g)
     need = round(have - free) if b.measured and not fits else sum(c["spirit"] or 0 for c in costs.values() if not c["free"])      # his own setup: what the engine reserves, as on every other page
     least = "at least " if any(c["each"] or c["spirit"] is None for c in costs.values()) and (fits or not b.measured) else ""       # more minions, or a gem whose cost is not known, take more
+    said = stage.spirit(b.facts) if b.measured and not fits else None
+    said = said if said and said.get("open") else None         # his own setup with a gem whose cost nobody here knows: the one verdict of every page
+    open_ = {n: c["why_unknown"] or "The number counts one minion." for n, c in costs.items() if c["why_unknown"] or c["each"]} if fits else said["open"] if said else {}
+    need = said["need"] or 0 if said else need
     turn_ = {"quest": 0, "item": 1}
     hidden, whose = b.measured and stage.campaign_missing(b.facts), "This stage" if fits else "Your setup"
     full = (have or 0) + (stage.campaign_spirit(b.level) if hidden else 0)
-    if not b.measured:
+    if said:
+        text = said["text"].removeprefix("Spirit: ")
+        text = text[0].upper() + text[1:]
+    elif open_ and b.measured and full >= need:
+        text = f"{whose}'s auras need at least {need} Spirit and you have {full:.0f}" + (" with all the campaign's quests" if hidden else "") + f". Whether that is enough is not known. {' '.join(f'{n}: {why}' for n, why in open_.items())}"
+    elif not b.measured:
         text = f"{whose}'s auras need {least}{need} Spirit. Yours is still being measured."
     elif have >= need or not hidden:
         text = f"{whose}'s auras need {least}{need} Spirit and you have {have:.0f}." + (" That is enough." if have >= need else f" You need {need - have:.0f} more, or leave one out.")
@@ -1875,7 +1885,7 @@ def spirit_plan(b, stage_, level, g, fits):
         text = f"{whose}'s auras need {least}{need} Spirit. Your file shows {have:.0f}, without what the campaign gives. If you did its quests for Spirit, you have {full:.0f} in the game" + (", and that is enough. Check the number in your character panel." if full >= need else f", so {need - full:.0f} are missing. Get more, or leave one out.")
     ways = sorted((r for r in table()["rows"] if r["kind"] == "spirit"), key=lambda r: (turn_.get(r["where"], 2), (r.get("amount") or 0) < 30, r["level"] or 99, r["name"]))
     return {"have": have, "free": free, "need": need, "skills": [{"name": n, **cost} for n, cost in costs.items()], "short": max(0, need - have) if b.measured else None,
-            "text": text, "sure": None if not b.measured else have >= need or full < need or not hidden,
+            "text": text, "open": list(open_), "sure": None if not b.measured else full < need if open_ else have >= need or full < need or not hidden,
             "campaign_counted": None if not b.measured or b.level < 65 else not hidden,
             "ways": [{"name": r["name"], **told(r["name"], "spirit"), "amount": r.get("amount")} for r in ways],
             "note": "If you skipped one of the three campaign quests, go back for it. The areas are easy at your level." if b.level >= 65 else "The three quest rewards are the first ones to get."}

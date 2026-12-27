@@ -163,7 +163,9 @@ def character(given):
             return None, {}, None, found.get("why_unknown") or "This build could not be checked."
         text = Path(found["xml"]).read_bytes().decode("utf-8")
         summary = stage.measure(text)
-        return found | {"skill": summary.get("main_skill"), "usable": stage.wearing(text, summary)}, summary["stats"], text, None
+        doubt = stage.spirit(summary)
+        free = summary["stats"].get("SpiritUnreserved") if not doubt else -doubt["short"] if doubt["sure"] and doubt["short"] else None       # None: only the game knows
+        return found | {"skill": summary.get("main_skill"), "usable": stage.wearing(text, summary), "free_spirit": free}, summary["stats"], text, None
     except Exception:
         return None, {}, None, "This build could not be checked. Try again in a moment."
 
@@ -185,7 +187,7 @@ def read(build):
     if not found:
         return facts
     facts |= {"usable": found["usable"], "class": named(found["ascendancy"], found["class"]), "area_level": found["area_level"], "area_known": found["area_known"], "main_skill": found["main_skill"], "skill": found["main_skill"] or (found.get("skill") if market.weapons_for(found.get("skill")) is not None else None), "unusable": list(found["unusable"]), "notes": list(found["warnings"]),
-              "attributes": {a: (stats.get(a.title()), stats.get(f"Req{a.title()}")) for a in ATTRIBUTES}, "spirit": stats.get("SpiritUnreserved")}
+              "attributes": {a: (stats.get(a.title()), stats.get(f"Req{a.title()}")) for a in ATTRIBUTES}, "spirit": found["free_spirit"]}
     if not found["area_known"]:
         facts["notes"].append(found.get("area_why") or "Your area is unknown, so this assumes the usual one for your level.")
     root = ET.fromstring(text)
