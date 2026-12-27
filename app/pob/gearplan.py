@@ -1037,10 +1037,35 @@ def hushed(stats, was):
     return stats | {"TotalDPS": was.get("TotalDPS") or 0}
 
 
-def tries(at, items):
-    """trying() on top of a State. While he lacks the Spirit for his main skill, and the item does not give it, the damage stays out."""
-    stuck = stage.cannot_summon(at.facts)
-    return [new if not stuck or "failed" in new or not stage.cannot_summon(at.facts | {"stats": at.facts["stats"] | new["stats"]}) else new | {"stats": hushed(new["stats"], at.stats)} for new in trying(at.path, items)]
+def still_stuck(at, slot, stats):
+    """Whether his weapon or main skill still can't be used after a change in this slot. Estimated from the totals, like would_break(); add() has the last word."""
+    facts, held = at.facts, held_back(at.facts)
+    after = facts | {"stats": facts["stats"] | stats}
+    if not held:
+        return False
+    if stage.cannot_summon(facts) and stage.cannot_summon(after):
+        return True
+    change = {a: (stats.get(a.title()) or 0) - (at.stats.get(a.title()) or 0) for a in ("str", "dex", "int")}
+    has = lambda w, a: max(w["has"][a] + change[a], w["instead"] + change["str"] if w.get("instead") else 0)
+    if any(w["level"] > facts["level"] or any(n > has(w, a) for a, n in w["needs"].items()) for w in gems.weapons_off(facts["worn"]) if w["slot"] != slot):
+        return True
+    if any(w.get("weapon_off") for w in facts["worn"] if w["slot"] == "Gems") and not gems.weapons_off(facts["worn"]):          # the weapon in use is in the other set, where nothing is tried
+        return True
+    main, level = stage.judge(facts)[0], (stage.main_gem(facts) or {}).get("level")
+    if any(name == main and level in (None, n) for name, n, _ in stage.too_high(facts)[0]):
+        return True
+    if not level or not stage.gem_needs(main, level):                     # what the gem needs is not known here: then the engine's own sums decide
+        return any(line.split(":")[0] in short(after["stats"]) for line in held if main in line)
+    now = stage.usable_stats(facts, facts["worn"])[0]
+    return bool(stage.gem_lacks(main, level, now | {a.title(): now[a.title()] + n for a, n in change.items() if now.get(a.title()) is not None}, known_only=True))
+
+
+def tries(at, items, today):
+    """trying() on top of a State. For today, the damage stays out while his weapon or main skill can't be used and the item does not change that."""
+    got = trying(at.path, items)
+    if not today or not held_back(at.facts):
+        return got
+    return [new if "failed" in new or not still_stuck(at, item["slot"], new["stats"]) else new | {"stats": hushed(new["stats"], at.stats)} for item, new in zip(items, got)]
 
 
 def balance(old, new, b=None):
@@ -1295,11 +1320,11 @@ def choices(b, at, slots, stage_, level, extra=None):
     for count, step in GRADES[stage_]:
         pool = {}
         named = [(slot, base) for slot in slots if slot not in out and slot not in b.unread for base in bases_for(b, has[slot], slot, level, today)]
-        for (slot, base), new in zip(named, tries(at, [{"slot": s, "item": rare(n, level, [])} for s, n in named])):
+        for (slot, base), new in zip(named, tries(at, [{"slot": s, "item": rare(n, level, [])} for s, n in named], today)):
             if slot not in pool and "failed" not in new and (not today or wearable(new, base, b.level, has[slot])):
                 pool[slot] = [base, [tiers for group in ladders(base) for tiers in [tier(base, group, level, step)] if tiers]]
         first = [(slot, m) for slot, (_, lines) in pool.items() for m in [None, *lines]]
-        got = dict(zip([(slot, m and m["text"]) for slot, m in first], tries(at, [{"slot": s, "item": rare(pool[s][0], level, [m] if m else [])} for s, m in first])))
+        got = dict(zip([(slot, m and m["text"]) for slot, m in first], tries(at, [{"slot": s, "item": rare(pool[s][0], level, [m] if m else [])} for s, m in first], today)))
         second = []
         for slot, (_, lines) in pool.items():
             blank = got[slot, None]
@@ -1311,7 +1336,7 @@ def choices(b, at, slots, stage_, level, extra=None):
             sets = sorted(((sum(v for v, _ in some), [m for _, m in some]) for n in range(2, most + 1) for some in combinations(best, n) if all([m["side"] for _, m in some].count(s) <= 3 for s in ("Prefix", "Suffix"))), key=lambda x: -x[0])
             blue = [mods for _, mods in sets if len(mods) == 2 and mods[0]["side"] != mods[1]["side"]][:1]
             second += [(slot, mods) for _, mods in sets[:10]] + [(slot, mods) for mods in blue]
-        for (slot, mods), new in zip(second, tries(at, [{"slot": s, "item": rare(pool[s][0], level, mods)} for s, mods in second])):
+        for (slot, mods), new in zip(second, tries(at, [{"slot": s, "item": rare(pool[s][0], level, mods)} for s, mods in second], today)):
             if "failed" in new or today and (not wearable(new, pool[slot][0], b.level, has[slot]) or short_of_mana(new["stats"]) > short_of_mana(at.stats)):
                 continue
             hurt = would_break(at, slot, new["stats"]) if today else []
@@ -1338,11 +1363,11 @@ def nice_text(some, room):
     return some if len(some) <= room else [f"{'one' if room == 1 else 'two'} of these: {'; '.join(some)}"]
 
 
-def nice_lines(at, found, level):
+def nice_lines(at, found, level, today):
     """Up to three more lines that help on top of the must-haves, and how to say which can stand together."""
     sides, groups = [m["side"] for m in found["mods"]], {m["group"] for m in found["mods"]}
     lines = [m for group in ladders(found["base"]) if group not in groups for m in [tier(found["base"], group, level, 1)] if m and sides.count(m["side"]) < 3]
-    got = tries(at, [{"slot": found["slot"], "item": rare(found["base"], level, found["mods"] + [m])} for m in lines])
+    got = tries(at, [{"slot": found["slot"], "item": rare(found["base"], level, found["mods"] + [m])} for m in lines], today)
     value = sorted(((balance(found["stats"], new["stats"])["order"], m["text"], m) for m, new in zip(lines, got) if "failed" not in new), key=lambda x: x[:2], reverse=True)
     best, words = [m for v, _, m in value if v >= 1][:3], []
     for side in ("Prefix", "Suffix"):
@@ -1356,7 +1381,7 @@ def search_for(slot, base, level, must, nice):
 
 
 def aim_of(at, found, stage_, level):
-    best, words = nice_lines(at, found, level)
+    best, words = nice_lines(at, found, level, stage_ == "now")
     must, nice = [ask_for(m) for m in found["mods"]], [ask_for(m) for m in best]
     search = search_for(found["slot"], found["base"], level, must, nice)
     return {"name": f"Rare {found['base']}", "base": found["base"], "rarity": "Rare", "must": must, "nice": nice, "nice_text": words, "wants": [m["text"] for m in found["mods"]], "item_level": search["item_level"], "search": search, "how_rare": RARITY[stage_]}
@@ -1703,8 +1728,8 @@ def kept_because(todo, slot):
     """The rest of 'Keep your bow': the true reason why the list has no new one."""
     if slot in todo.waits:
         return f" for now. A better one is possible, but more damage does nothing until this is fixed: {todo.waits[slot]}"
-    if short_ := stage.cannot_summon(todo.at.facts):
-        return f" for now. Damage was left out of the comparison, because it does nothing until this is fixed: {short_}"
+    if held := held_back(todo.at.facts):
+        return f" for now. Damage was left out of the comparison, because it does nothing until this is fixed: {held[0]}"
     return " for now. A better one is possible, but the steps of the list help more." if slot in todo.later else ". Nothing we tried at its lowest rolls clearly beats it."
 
 

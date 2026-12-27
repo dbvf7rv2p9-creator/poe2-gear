@@ -70,7 +70,10 @@ class Spirit(Case):
         gem = {"name": "Made-up Minion", "level": 7, "support": False, "booked": need}
         self.swap(stage, "gem_spirit", lambda g: {"spirit": need, "each": True, "free": 0, "text": "", "why_unknown": None})
         self.swap(stage, "main_gem", lambda s: gem)
-        return {"level": level, "stats": {"Spirit": spirit, "SpiritUnreserved": spirit - need, "TotalDPS": 40, "Life": 400}, "skills": [{"main": True, "enabled": on, "gems": [gem]}],
+        self.swap(stage, "judge", lambda s: ("Made-up Minion", [], []))
+        self.swap(stage, "too_high", lambda s: ([], []))
+        self.swap(stage, "gem_needs", lambda *a: {})
+        return {"level": level, "worn": [row("Gems")], "stats": {"Spirit": spirit, "SpiritUnreserved": spirit - need, "TotalDPS": 40, "Life": 400}, "skills": [{"main": True, "enabled": on, "gems": [gem]}],
                 "gear": [{"slot": "Weapon 2", "base_spirit": spirit, "mods": []}] if spirit else []}
 
     def test_no_damage_for_minions_that_cannot_be_summoned(self):
@@ -84,12 +87,44 @@ class Spirit(Case):
         for spirit, damage in ((0, 40), (100, 80)):
             self.swap(gearplan, "trying", lambda path, items: [{"stats": at["stats"] | {"TotalDPS": 80, "Spirit": spirit, "SpiritUnreserved": spirit - 90}}, {"failed": "x"}])
             with self.subTest(spirit=spirit):
-                got = gearplan.tries(state, [1, 2])
+                got = gearplan.tries(state, [{"slot": "Amulet"}, {"slot": "Amulet"}], True)
                 self.assertEqual(got[0]["stats"]["TotalDPS"], damage)
                 self.assertEqual(got[1], {"failed": "x"})
+                self.assertEqual(gearplan.tries(state, [{"slot": "Amulet"}] * 2, False)[0]["stats"]["TotalDPS"], 80)          # an aim for later may count it
         said = gearplan.kept_because(SimpleNamespace(waits={}, later=set(), at=state), "Amulet")
         self.assertIn("Damage was left out of the comparison", said)
         self.assertNotIn("Nothing we tried", said)
+
+
+class Attributes(Case):
+    def test_a_line_for_damage_waits_for_the_attribute_too(self):
+        """49 Intelligence, and the main skill needs 74: a ring with spell levels does nothing yet, one that closes the gap does."""
+        at = facts(Int=49, TotalDPS=40) | {"main_skill": "Made-up Bolt"}
+        self.swap(stage, "judge", lambda s: ("Made-up Bolt", ["Intelligence: 74 needed, you have 49 (Made-up Bolt)."], []))
+        self.swap(stage, "too_high", lambda s: ([], []))
+        self.swap(stage, "main_gem", lambda s: {"name": "Made-up Bolt", "level": 9})
+        self.swap(stage, "cannot_summon", lambda s: None)
+        self.swap(stage, "gem_needs", lambda *a: {"Intelligence": 74})
+        state = SimpleNamespace(path="x", facts=at, stats=at["stats"])
+        for more, damage in ((0, 40), (24, 40), (25, 80)):
+            self.swap(gearplan, "trying", lambda path, items: [{"stats": at["stats"] | {"TotalDPS": 80, "Int": 49 + more}}])
+            with self.subTest(more=more):
+                self.assertEqual(gearplan.tries(state, [{"slot": "Ring 2"}], True)[0]["stats"]["TotalDPS"], damage)
+
+    def test_a_new_weapon_that_he_can_use_counts(self):
+        at = facts(row("Weapon 1", (0, 47, 20), (7, 31, 29), off=True), Str=7, TotalDPS=40)
+        at["worn"][-1]["has"] = {"str": 7, "dex": 31, "int": 29}
+        self.swap(gearplan, "held_back", lambda f: ["fix it"])
+        self.swap(stage, "judge", lambda s: ("Made-up Strike", [], []))
+        self.swap(stage, "too_high", lambda s: ([], []))
+        self.swap(stage, "main_gem", lambda s: {"name": "Made-up Strike", "level": 3})
+        self.swap(stage, "cannot_summon", lambda s: None)
+        self.swap(stage, "gem_needs", lambda *a: {"Dexterity": 10})
+        state = SimpleNamespace(path="x", facts=at, stats=at["stats"])
+        self.assertFalse(gearplan.still_stuck(state, "Weapon 1", at["stats"]))
+        self.assertTrue(gearplan.still_stuck(state, "Ring 1", at["stats"]))
+        self.assertTrue(gearplan.still_stuck(state, "Ring 1", at["stats"] | {"Dex": 46}))
+        self.assertFalse(gearplan.still_stuck(state, "Ring 1", at["stats"] | {"Dex": 47}))
 
 
 class Mana(Case):

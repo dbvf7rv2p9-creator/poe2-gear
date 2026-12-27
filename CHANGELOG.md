@@ -49,6 +49,7 @@ What players notice, newest first.
 - Planner no longer names a crafting recipe as a way to its item. The recipes made another item, often one your character can't use. You find all five on the Craft page.
 - Gear with "reduced Attribute Requirements" is no longer called unusable when you meet the lower requirement. The same goes for Jarngreipr, with which Strength counts for melee weapons, and each weapon set is judged by its own weapon.
 - With two weapon sets, Planner suggests only purchases that leave both sets usable. It names the set your file has in use and says that the other one was not measured.
+- While you can't use your weapon or main skill, Planner no longer asks for lines that only raise damage on the items you should buy now. They cost more and do nothing yet.
 - Planner and Skills no longer suggest more minion damage while you lack the Spirit to summon the minion of your main skill at all.
 - An item you can't use, such as a helmet, no longer counts as a reason why more damage does nothing. Only a weapon in use or your main skill does.
 - The aims for later stages respect items that remove attribute requirements, such as Treefingers and The Vertex.
