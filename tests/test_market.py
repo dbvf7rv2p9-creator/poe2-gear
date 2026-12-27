@@ -44,6 +44,8 @@ class Game(Case):
         for name in ("ModItemExclusive", "ModRunes", "ModCorrupted", "ModVeiled", "ModJewel", "ModFlask", "ModCharm", "StatDescriptions/stat_descriptions", "RenamedBases_1_0"):
             (data / f"{name}.lua").write_text("return {}\n")
         (data / "FlavourText.lua").write_text('return {\n{ ["name"] = "Mossbrow", },\n{ ["name"] = "Nobase", },\n}\n')
+        (data / "CurrencyNames.lua").write_text("return {\n" + "".join(f'\t["Made/{n}"] = "{name}",\n' for n, name in enumerate(("Divine Orb", "Chaos Orb", "Iron Rune", "Liquid Envy"))) + "}\n")
+        (data / "Gems.lua").write_text('return {\n\t["Made/Gem"] = {\n\t\tname = "Spark",\n\t},\n}\n')
         (data / "Uniques/made-up.lua").write_text(UNIQUES)
         (data / "TradeSiteStats.lua").write_text("return {\n" + "".join(lua(kind, f"stat_{n}", words) for n, words, *_ in LINES for kind in KINDS) + "".join(lua(kind, "stat_18", "# to maximum Mana") for kind in KINDS)
                                                  + lua("pseudo", "pseudo_total_lightning_resistance", "+#% total to Lightning Resistance") + lua("pseudo", "pseudo_total_life", "+# total maximum Life") + "}\n")
@@ -241,6 +243,55 @@ class Worth(Game):
         for bad in ("Stack Size: 20/", "Stack Size: 20/0", "Stack Size: 0/10", "Stack Size: 2//10", "Stack Size: x/10"):
             with self.subTest(bad), self.assertRaisesRegex(market.Problem, self.AGAIN):
                 self.worth(stack(size=bad))
+
+    def refused(self, *texts):
+        for text in texts:
+            with self.subTest(text), self.assertRaisesRegex(market.Problem, self.AGAIN):
+                self.worth(text)
+
+    def test_the_header_has_one_order(self):
+        for good in (stack(), stack("Spark", "Level: 10", "Skill Gems", "Gem")):
+            first, second, rest = good.split("\n", 2)
+            self.assertTrue(self.worth(good))
+            self.refused("\n".join((second, first, rest)), "\n".join((second, second, rest)))
+
+    def test_an_item_class_that_cannot_be(self):
+        self.refused(stack(cls="Skill Gems"), stack(cls="Uncut Skill Gems"), stack(cls="Rings"), stack(rarity="Gem"), stack(cls="Skill Gems", rarity="Gem"),
+                     stack("Spark", "Level: 10"), stack("Spark", "Level: 10", "Skill Gems"), stack("Spark", "Level: 10", rarity="Gem"))
+        for text in (stack("Spark", "Level: 10", "Skill Gems", "Gem"), stack("Iron Rune", cls="Runes"), stack("Iron Rune", cls="Some New Class"), stack("Uncut Skill Gem", "Level: 15", "Skill Gems", "Gem"), stack("Uncut Skill Gem", "Level: 15", "Uncut Skill Gems")):
+            with self.subTest(text):
+                self.assertTrue(self.worth(text)["name"])
+
+    def test_a_name_that_is_certainly_broken(self):
+        """Two words that no name has, each one letter from the same known name: no new item looks like that."""
+        self.refused(stack("Divne Or"), stack("Chaoss Orv"), stack("Irn Rne", cls="Runes"))
+
+    def test_a_name_nobody_knows_is_not_called_damaged(self):
+        for name, near in (("Orb of Tomorrow", None), ("Greater Divine Orb", None), ("Divne Orb", "Divine Orb"), ("Liquid Envoy", "Liquid Envy"), ("Iron Tune", "Iron Rune"), ("Chaos Rune", None), ("Sparc", "Spark")):
+            with self.subTest(name):
+                got = self.worth(stack(name))
+                self.assertEqual((got["name"], got["count"], got["price"]), (name, 2, None))
+                self.assertIn(f'I don\'t know the name "{name}"', got["why_unknown"])
+                self.assertEqual(near is not None, "closest" in got["why_unknown"])
+                self.assertIn(near or "", got["why_unknown"])
+
+    def test_a_known_name_is_not_doubted(self):
+        for name in ("Divine Orb", "Omen of Whittling", "Uncut Spirit Gem (Level 3)"):
+            with self.subTest(name):
+                self.assertNotIn("know the name", self.worth(stack(name))["why_unknown"])
+        priced = {"amount": 3, "currency": "Exalted Orb", "choices": [], "why_unknown": None}         # the list can be newer than the game data here
+        self.swap(market, "rate", lambda *_, **__: priced)
+        self.swap(market, "worth", lambda *_: None)
+        got = self.worth(stack("Divne Or"))
+        self.assertEqual((got["price"], got["why_unknown"]), (priced, None))
+
+    def test_without_the_lists_no_name_is_judged(self):
+        for name in ("CurrencyNames", "Gems"):
+            (live.ENGINE / f"Data/{name}.lua").unlink()
+        self.forget()
+        got = self.worth(stack("Divne Or"))
+        self.assertEqual(got["name"], "Divne Or")
+        self.assertNotIn("know the name", got["why_unknown"])
 
     def test_without_a_price_the_count_is_still_told(self):
         got = self.worth(stack())

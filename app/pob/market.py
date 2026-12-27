@@ -1511,6 +1511,43 @@ SIZE = re.compile(f"Stack Size: ({COUNT})/({COUNT})")
 UNCUT = r"(?:[1-9]|1\d|20)"                            # the levels an uncut gem can have
 
 
+@lru_cache(1)
+def stack_names():
+    """(the names of stacks, the names of gems) that the game data here and the crafting rules know. Never complete: a new league brings new ones, and a few old ones are missing."""
+    def listed(file, form):
+        try:
+            return set(re.findall(form, read(file).replace("\r", ""), re.M))
+        except OSError:
+            return set()
+    known, cut = listed("CurrencyNames.lua", r'^\s*\["[^"]+"\] = "([^"]+)"'), listed("Gems.lua", r'^\t\tname = "([^"]+)"')
+    if not known or not cut:                            # half a list would doubt good names
+        return frozenset(), frozenset()
+    known |= listed("ModRunes.lua", r'^\t\["([^"]+)"\] = ') | {omen["name"] for omen in craft.rules.BOOK["omens"]}
+    return frozenset(re.sub(r" \(Level \d+\)$", "", name) for name in known), frozenset(cut)
+
+
+def one_off(a, b):
+    """Whether one letter that is lost, added or wrong makes the one word out of the other."""
+    a, b = sorted((a, b), key=len)
+    same = next((i for i, x in enumerate(a) if x != b[i]), len(a))
+    return a != b and (a[same:] == b[same + 1:] or len(a) == len(b) and a[same + 1:] == b[same + 1:])
+
+
+def misread(name):
+    """(is this name certainly broken, the closest known name) for a name that no list has.
+    Certain only when two or more of its words are in no known name and each is one letter off the same word of one known name: "Divne Or". One such word can be a new item ("Liquid Envoy"), so that is only said."""
+    names = frozenset().union(*stack_names())
+    words, used = name.split(), {word for known in names for word in known.split()}
+    for known in sorted(names):
+        pairs = [(a, b) for a, b in zip(words, known.split()) if a != b] if len(known.split()) == len(words) else []
+        if pairs and all(one_off(a, b) for a, b in pairs):
+            if len(pairs) > 1 and not used & {a for a, _ in pairs}:
+                return True, known
+            if len(pairs) == 1:
+                return False, known
+    return False, None
+
+
 def is_stack(text):
     """Whether a copy is currency, a gem, a rune or another thing that is not worn. Everything else is for parse()."""
     text = clean(text)
@@ -1529,21 +1566,31 @@ def stack(text, build):
     head, lines = parts[0], [line for part in parts[1:] for line in part]
     sizes = [line for line in lines if line.startswith("Stack")]
     size = SIZE.fullmatch(sizes[0]) if len(sizes) == 1 else None
-    if len(text) > 8000 or len(head) != 3 or [sort_of(line) for line in head[:2]] != ["head", "head"] or not re.fullmatch(r"[^\W\d_][\w' ,\u2019-]*(?: \(Level [1-9]\d?\))?", head[2]) or sizes and not size:
+    if len(text) > 8000 or len(head) != 3 or not head[0].startswith("Item Class: ") or not head[1].startswith("Rarity: ") or {sort_of(line) for line in head[:2]} != {"head"} or not re.fullmatch(r"[^\W\d_][\w' ,\u2019-]*(?: \(Level [1-9]\d?\))?", head[2]) or sizes and not size:
         raise Problem("I can't trust this copy: its name or its stack size is not whole. Copy the item again in the game.")
     levels = [line for line in lines if re.match(r"(?:Item )?Level\b", line)]
     if head[2].startswith("Uncut ") and not (re.fullmatch(rf"[^()]+(?: \(Level {UNCUT}\))?", head[2]) and len(levels) < 2 and all(re.fullmatch(rf"(?:Item )?Level: {UNCUT}", line) for line in levels)):
         raise Problem("I can't trust this copy: the level of this gem is not whole. Copy the item again in the game.")
     name, rarity, single = head[2], head[1].split(": ")[1], re.search(r"\bGems?$", head[0])
+    (stacks, gems), plain, cls = stack_names(), re.sub(r" \(Level \d+\)$", "", name), head[0].split(": ")[1]
+    gear = set().union(*CLASSES.values(), (b["kind"] + "s" for b in bases().values()))
+    if rarity == "Gem" and not single or plain in stacks and (single or rarity == "Gem" or cls in gear) or plain in gems and not (single and rarity == "Gem"):
+        raise Problem(f"I can't trust this copy: {name} can't have this item class and rarity. Copy the item again in the game.")
     level = next((m[1] for line in lines if (m := re.fullmatch(r"(?:Item )?Level: ([1-9]\d?)", line))), None)
     if name.startswith("Uncut ") and "(" not in name and level:           # the list has one price for each level
         name += f" (Level {level})"
     league = opened(build)["league"]
     found = rate(name, league)
     price = found if found["amount"] is not None else None
+    why = None if price else unlisted(found["why_unknown"], name)
+    if stacks and not price and not found["choices"] and plain not in stacks | gems and not re.fullmatch("Uncut (?:Skill|Support|Spirit) Gem", plain):
+        broken, near = misread(plain)
+        if broken:
+            raise Problem(f"I can't trust this copy: its name is not whole. It looks like {near}. Copy the item again in the game.")
+        why = f'I don\'t know the name "{name}". It may be new, or a letter is wrong.' + (f" The closest name I know is {near}." if near else "")
     count, holds = (int(re.sub(r"\D", "", n)) for n in size.groups()) if size else (None, None)
     note = f"This is more than one stack holds ({holds}). That is right for a copy from a currency stash tab. From anywhere else, copy it again." if size and count > holds else None
-    return {"kind": "stack", "name": name, "rarity": rarity, "wanted": [], "wanted_source": None, "search": None, "price": price, "why_unknown": None if price else unlisted(found["why_unknown"], name), "choices": found["choices"],
+    return {"kind": "stack", "name": name, "rarity": rarity, "wanted": [], "wanted_source": None, "search": None, "price": price, "why_unknown": why, "choices": found["choices"],
             "count": count, "total": worth(count, name, league or his_league()) if price and count else None,
             "count_note": note or ("This copy does not say how many you have, so this is the price of one." if price and not count and not single else None),
             "not_covered": ["Yours is corrupted, and the list does not price that apart."] if price and "Corrupted" in lines else []}
