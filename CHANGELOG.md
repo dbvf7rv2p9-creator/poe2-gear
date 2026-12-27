@@ -2,6 +2,10 @@
 
 What players notice, newest first.
 
+## Not released yet
+
+- Planner shows how much Spirit a gem takes, now also for skeletal minions, Spectre and the buffs that work with runes. For minions it is the cost of one minion at your gem's level. If the cost can't be known, for example because your file doesn't name the Spectre's monster, it says so.
+
 ## 0.1.0
 
 First public test version.

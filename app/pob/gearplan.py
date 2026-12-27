@@ -529,17 +529,6 @@ def gem_data():
 
 
 @lru_cache(None)
-def spirit_costs():
-    out = {}
-    for path in (DATA / "Skills").glob("act_*.lua"):
-        for block in re.split(r"\nskills\[", path.read_text(encoding="utf-8"))[1:]:
-            name, cost = re.search(r'\tname = "([^"]*)"', block), re.search(r"spiritReservationFlat = (\d+)", block)
-            if name and cost:
-                out.setdefault(name[1], int(cost[1]))
-    return out
-
-
-@lru_cache(None)
 def modifiers():
     """Every ordinary modifier: {text, lines, side, level, group, on}."""
     out = []
@@ -782,9 +771,13 @@ def gear_diff(b, g):
 
 
 def reserved(b):
-    """{skill: Spirit} of every aura and herald it has. Skills that come with the ascendancy cost nothing here."""
-    costs = spirit_costs()
-    return {g["gems"][0]["name"]: costs[g["gems"][0]["name"]] for g in b.skills if g.get("enabled", True) and g["gems"] and g["gems"][0]["name"] in costs and g["gems"][0]["name"] not in GRANTED}
+    """{skill: stage.spirit_cost()} of every aura, herald and lasting minion it has. Skills that come with the ascendancy cost nothing here."""
+    first = [g["gems"][0] for g in b.skills if g.get("enabled", True) and g["gems"]]
+    return {gem["name"]: cost for gem in first if gem["name"] not in GRANTED and (cost := stage.spirit_cost(gem["name"], gem.get("level"), gem.get("spec")))}
+
+
+def in_spirit(cost):
+    return "Spirit" if cost["spirit"] is None else f"{cost['spirit']} Spirit" + (" for each minion" if cost["each"] else "")
 
 
 def too_early(b, name, kind):
@@ -797,10 +790,10 @@ def spirit_diff(b, g):
     free = max(0, b.stats.get("SpiritUnreserved", 0))
     for skill, cost in theirs.items():
         if skill not in mine:
-            missing = [f"It needs {cost} Spirit, and you have {free:.0f} free."] if free < cost else []
+            missing = [f"It needs {in_spirit(cost)}, and you have {free:.0f} free."] if cost["spirit"] and free < cost["spirit"] else [cost["text"]] if cost["why_unknown"] else []
             missing += ["It does nothing without energy shield, and you have none."] if skill == "Ghost Dance" and not b.stats.get("EnergyShield") else []
-            out.append(entry("spirit", skill, "not used", f"{cost} Spirit", f"The guide runs {skill} and you do not.", missing + too_early(b, skill, "skill gem"), ("skills", skill)))
-    return out + [entry("spirit", skill, f"{cost} Spirit", "not used", f"You run {skill} and the guide does not.", (), ("skills", skill)) for skill, cost in mine.items() if skill not in theirs]
+            out.append(entry("spirit", skill, "not used", in_spirit(cost), f"The guide runs {skill} and you do not.", missing + too_early(b, skill, "skill gem"), ("skills", skill)))
+    return out + [entry("spirit", skill, in_spirit(cost), "not used", f"You run {skill} and the guide does not.", (), ("skills", skill)) for skill, cost in mine.items() if skill not in theirs]
 
 
 def gem_diff(b, g):
@@ -1817,11 +1810,12 @@ def gem_plan(b, stage_, level, g, fits):
         ready = (place.get("level") or 1) <= level
         kind = (where(skill, "skill gem") or {}).get("uncut", "Uncut Skill Gem")
         need = f"{kind} (Level {top})" if top else None      # without a known level nothing is said about one
+        spirit = stage.spirit_cost(skill, mine["level"] if mine else top, mine.get("spec") if mine else None)
         aim = {"name": skill, "art": {"kind": "gem", "name": skill}, "have": bool(mine), "level_now": mine["level"] if mine else None, "level_aim": top, "level": stage.gem_asks(skill, top), "attributes": stage.gem_needs(skill, top),
-               "ready": ready, "spirit": spirit_costs().get(skill), "where": place, "level_from": told(need, "uncut gem") | {"name": need} if need and not held else None, "cost": no_price("Your gem has this level already.") if held else price(need) if need else no_price("It is not known which gem level you can use."), "held": held, "unsure": unsure,
+               "ready": ready, "spirit": spirit and spirit["spirit"], "spirit_text": spirit and spirit["text"], "where": place, "level_from": told(need, "uncut gem") | {"name": need} if need and not held else None, "cost": no_price("Your gem has this level already.") if held else price(need) if need else no_price("It is not known which gem level you can use."), "held": held, "unsure": unsure,
                "next_aim": None if top == allowed else {"level": allowed, "text": f"{'Your attributes hold you back. ' if held else ''}Next aim: level {allowed}. It needs {stage.in_words(stage.gem_lacks(skill, allowed, stats))}."},
                "stand_in": f"Level {max(1, top - 2)} is enough to start. Its uncut gem is easier to find, and the skill is weaker until you raise it." if top and top > 2 else None, "links": [link("See your skills", "skills", skill)],
-               "why": "Its gem level raises its damage, and it costs nothing to use the gems you find." if skill not in spirit_costs() else f"It works on its own once you set aside {spirit_costs()[skill]} Spirit."}
+               "why": "Its gem level raises its damage, and it costs nothing to use the gems you find." if not spirit else f"It works on its own once you set aside {in_spirit(spirit)}." + (f" {spirit['why_unknown']}" if spirit["why_unknown"] else "")}
         aim["missing"] = [f"You have {stats.get(a, 0):.0f} {n}. Level {top} needs {aim['attributes'][n]}." for a, n in ATTRIBUTES.items() if aim["attributes"].get(n, 0) > stats.get(a, 0)] if b.measured else None
         if mine and top and mine["level"] > top:
             aim["note"] = f"Your file shows level {mine['level']}, which your character level cannot use yet."
@@ -1861,20 +1855,20 @@ def jewel_plan(b, stage, level):
 
 def spirit_plan(b, stage_, level, g, fits):
     have, free = (b.stats.get("Spirit", 0), b.stats.get("SpiritUnreserved", 0)) if b.measured else (None, None)
-    costs = spirit_costs()
-    names = list(reserved(b)) if not fits else [s for s, _ in CAMPAIGN_GEMS if s in costs] if level < 65 else list(reserved(g))
-    need = round(have - free) if b.measured and not fits else sum(costs[n] for n in names)      # his own setup: what the engine reserves, as on every other page
+    costs = reserved(b) if not fits else {s: cost for s, _ in CAMPAIGN_GEMS if (cost := stage.spirit_cost(s))} if level < 65 else reserved(g)
+    need = round(have - free) if b.measured and not fits else sum(c["spirit"] or 0 for c in costs.values() if not c["free"])      # his own setup: what the engine reserves, as on every other page
+    least = "at least " if any(c["each"] or c["spirit"] is None for c in costs.values()) and (fits or not b.measured) else ""       # more minions, or a gem whose cost is not known, take more
     turn_ = {"quest": 0, "item": 1}
     hidden, whose = b.measured and stage.campaign_missing(b.facts), "This stage" if fits else "Your setup"
     full = (have or 0) + (stage.campaign_spirit(b.level) if hidden else 0)
     if not b.measured:
-        text = f"{whose}'s auras need {need} Spirit. Yours is still being measured."
+        text = f"{whose}'s auras need {least}{need} Spirit. Yours is still being measured."
     elif have >= need or not hidden:
-        text = f"{whose}'s auras need {need} Spirit and you have {have:.0f}." + (" That is enough." if have >= need else f" You need {need - have:.0f} more, or leave one out.")
+        text = f"{whose}'s auras need {least}{need} Spirit and you have {have:.0f}." + (" That is enough." if have >= need else f" You need {need - have:.0f} more, or leave one out.")
     else:
-        text = f"{whose}'s auras need {need} Spirit. Your file shows {have:.0f}, without what the campaign gives. If you did its quests for Spirit, you have {full:.0f} in the game" + (", and that is enough. Check the number in your character panel." if full >= need else f", so {need - full:.0f} are missing. Get more, or leave one out.")
+        text = f"{whose}'s auras need {least}{need} Spirit. Your file shows {have:.0f}, without what the campaign gives. If you did its quests for Spirit, you have {full:.0f} in the game" + (", and that is enough. Check the number in your character panel." if full >= need else f", so {need - full:.0f} are missing. Get more, or leave one out.")
     ways = sorted((r for r in table()["rows"] if r["kind"] == "spirit"), key=lambda r: (turn_.get(r["where"], 2), (r.get("amount") or 0) < 30, r["level"] or 99, r["name"]))
-    return {"have": have, "free": free, "need": need, "skills": [{"name": n, "spirit": costs[n]} for n in names], "short": max(0, need - have) if b.measured else None,
+    return {"have": have, "free": free, "need": need, "skills": [{"name": n, **cost} for n, cost in costs.items()], "short": max(0, need - have) if b.measured else None,
             "text": text, "sure": None if not b.measured else have >= need or full < need or not hidden,
             "campaign_counted": None if not b.measured or b.level < 65 else not hidden,
             "ways": [{"name": r["name"], **told(r["name"], "spirit"), "amount": r.get("amount")} for r in ways],

@@ -608,19 +608,84 @@ def unchecked(summary):
 
 
 @lru_cache(1)
+def effects():
+    """{id: {"name", "asks": {gem level: the character level it needs}, "spirit": {gem level: Spirit}, "each": that is for each minion, "free": so many
+    minions cost nothing, "unsaid": it takes Spirit and the data does not say how much}} of every effect in the engine's own files."""
+    out = {}
+    for path in sorted((live.ENGINE / "Data/Skills").glob("*.lua")):
+        for key, body in re.findall(r'^skills\["([^"]+)"\] = \{\n(.*?)^\}', path.read_text(encoding="utf-8"), re.S | re.M):
+            text = lambda word: (re.search(rf'^\t{word} = "((?:[^"\\\n]|\\.)*)"', body, re.M) or ("", None))[1]
+            by_level = lambda word: {int(n): int(value) for n, value in re.findall(rf"^\t\t\[(\d+)\] = \{{.*?\b{word} = (\d+)", body, re.M)}
+            spirit, free = by_level("spiritReservationFlat"), re.search(r'"first_X_minions_have_0_base_spirit_reservation", (\d+)', body)
+            out[key] = {"name": text("name"), "asks": by_level("levelRequirement"), "spirit": spirit, "each": "[SkillType.MultipleReservation] = true" in body,
+                        "free": int(free[1]) if free else 0, "unsaid": not spirit and "[SkillType.HasReservation] = true" in body and not re.search(r"^\tfrom(?:Item|Tree) = true", body, re.M)}
+    return out
+
+
+@lru_cache(1)
+def gem_rows():
+    """[(what Gems.lua says about a gem in words, all of its text)]. "grantedEffectId" names the gem's own effect."""
+    gems = live.ENGINE / "Data/Gems.lua"
+    return [(dict(re.findall(r'^\t\t(\w+) = "?([^"\n]*?)"?,$', body, re.M)), body)
+            for body in re.findall(r'^\t\["[^"]+"\] = \{\n(.*?)^\t\}', gems.read_text(encoding="utf-8") if gems.is_file() else "", re.S | re.M)]
+
+
+def data_name(name):
+    """The name in Gems.lua. A file names the monster behind the gem, and the engine calls the gem Summon Spectre or Tamed Companion."""
+    return {"Summon Spectre": "Spectre: {0}", "Tamed Companion": "Companion: {0}"}.get(name) or re.sub(r"^(Spectre|Companion): .*", r"\1: {0}", name or "")
+
+
+@lru_cache(1)
+def spectres():
+    """{monster: {the Spirit that one of it takes}}. A few names stand for monsters that differ in it."""
+    file, out = live.ENGINE / "Data/Spectres.lua", {}
+    for body in re.findall(r'^minions\["[^"]+"\] = \{\n(.*?)^\}', file.read_text(encoding="utf-8") if file.is_file() else "", re.S | re.M):
+        name, cost = re.search(r'^\tname = "([^"]*)"', body, re.M), re.search(r"^\tspectreReservation = (\d+),", body, re.M)
+        if name:
+            out.setdefault(name[1], set()).add(int(cost[1]) if cost else None)
+    return out
+
+
+@lru_cache(1)
+def spirit_gems():
+    """{gem: its effect} of every gem that takes Spirit. A gem is found by its own effect, because the effect can have another name: Skeletal Sniper Minion."""
+    out = {}
+    for word, _ in gem_rows():
+        effect = effects().get(word.get("grantedEffectId"))
+        if effect and word.get("gemType") != "Support" and (effect["spirit"] or effect["unsaid"]):
+            out.setdefault(word["name"], effect)
+    return out
+
+
+def spirit_cost(name, gem_level=None, spec=None):
+    """What a gem takes at this level, before supports and other bonuses: {"spirit": number or None, "each": for each minion, "free": so many minions cost nothing, "text", "why_unknown"}. None: it takes no Spirit.
+    spec: the gem's name in the file, which can name the monster."""
+    gem = spirit_gems().get(data_name(name))
+    if not gem:
+        return None
+    levels, why, more = set(gem["spirit"].values()), None, ""
+    cost = gem["spirit"].get(gem_level) or (min(levels) if len(levels) == 1 else None)
+    if data_name(name) == "Spectre: {0}":                    # its own number is only a stand-in for that of the monster
+        known = next((spectres()[m] for m in (re.sub("^Spectre: ", "", x or "") for x in (spec, name)) if m in spectres()), ())
+        cost = min(known) if len(known) == 1 and None not in known else None
+        why = None if cost else "How much depends on the monster, and your file does not say which one it is."
+    elif not cost:
+        why = "How much depends on the gem level." if levels else "How much is not known here."
+    elif len(levels) > 1:
+        more = f" at gem level {gem_level}"
+    text = f"{cost} Spirit" + (" for each minion" if gem["each"] else "") + more + (f". The first {gem['free']} are free" if gem["free"] else "") if cost else f"Spirit. {why}"
+    return {"spirit": cost, "each": gem["each"], "free": gem["free"], "text": f"Takes {text.rstrip('.')}.", "why_unknown": why}
+
+
+@lru_cache(1)
 def skill_gems():
     """{skill gem: {"asks": {gem level: the character level it needs}, "Str", "Dex", "Int": the shares of its attribute formula, "melee"}} from the engine's own files.
     A gem is found by its name in Gems.lua, and its levels by the effect it names there, never by the name of an effect: crossbow ammunition has a second
     effect with the gem's name, the shot, which asks for nothing. Left out, so nothing is said about them: gems with one fixed level, and a name whose gems ask for different levels."""
-    asks, out, unsure = {}, {}, set()
-    for path in sorted((live.ENGINE / "Data/Skills").glob("*.lua")):
-        for effect, body in re.findall(r'^skills\["([^"]+)"\] = \{\n(.*?)^\}', path.read_text(encoding="utf-8"), re.S | re.M):
-            asks[effect] = {int(n): int(need) for n, need in re.findall(r"^\t\t\[(\d+)\] = \{.*?\blevelRequirement = (\d+)", body, re.M)}
-    gems = live.ENGINE / "Data/Gems.lua"
-    for body in re.findall(r'^\t\["[^"]+"\] = \{\n(.*?)^\t\}', gems.read_text(encoding="utf-8") if gems.is_file() else "", re.S | re.M):
-        word = dict(re.findall(r'^\t\t(\w+) = "?([^"\n]*?)"?,$', body, re.M))
+    out, unsure = {}, set()
+    for word, body in gem_rows():
         most = int(word.get("naturalMaxLevel") or 0)
-        levels = {n: need for n, need in asks.get(word.get("grantedEffectId"), {}).items() if n <= most}
+        levels = {n: need for n, need in effects().get(word.get("grantedEffectId"), {"asks": {}})["asks"].items() if n <= most}
         if word.get("gemType") == "Support" or most < 2 or not levels:
             continue
         gem = out.setdefault(word["name"], {"asks": levels} | {a: int(word.get("req" + a) or 0) for a in ("Str", "Dex", "Int")} | {"melee": bool(re.search(r"^\t\t\tmelee = true", body, re.M))})
