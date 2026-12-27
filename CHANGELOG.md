@@ -26,6 +26,9 @@ What players notice, newest first.
 - Passive tree shows the names and effects that points have for your class. For Witch, Druid, Shadow, Huntress, Duelist and Warrior some were wrong, and good points were not suggested.
 - "What is mine worth?" reads flasks and charms. A tier now counts among all rolls, not only those your item's level allows, and built-in lines have no tier.
 - "What is mine worth?" refuses an uncut gem whose name, level and item class contradict each other.
+- On smaller windows or with a larger zoom, the pictures of your gear no longer cover the details of the item you opened. Long item names stay inside the page, and the search shows the names of what it found.
+- With the keyboard, the page you are on in the list at the side stays visible, and opening a recipe keeps your place.
+- Prices no longer promises today's prices in a version that has no price data.
 
 ## 0.1.0
 
