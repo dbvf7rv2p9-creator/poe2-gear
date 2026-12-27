@@ -337,16 +337,28 @@ def listed(manifest, changed):
     return tuple(name[1] for file in files if re.search(r'\bpart="(?:program|tree)"', file) and (name := re.search(r'\bname="([^"]+)"', file)))
 
 
+@lru_cache(4)
+def zeroed(root, files):
+    """Does one of these start with a zero byte? No text file does. When the power fails, files can keep their size but hold only zeros. The times are part of the question, so files are read again only after a change."""
+    for name, _ in files:
+        with Path(root, name).open("rb") as file:
+            if file.read(1) in (b"", b"\0"):
+                return True
+    return False
+
+
 def engine_ready():
     """Is there a whole engine? updates.py moves it into place in one step, but a cleaner or a virus scanner can take files out later."""
     manifest = ENGINE / "manifest.xml"
     try:
-        if not all((ENGINE / name).stat().st_size for name in listed(str(manifest), manifest.stat().st_mtime_ns)):          # an empty one is damaged, too
+        with manifest.open("rb") as file:
+            if file.read(1) in (b"", b"\0"):                    # before its list is read, so that an empty list is never remembered
+                return False
+        found = {name: (ENGINE / name).stat() for name in ("manifest.xml", "Launch.lua", *listed(str(manifest), manifest.stat().st_mtime_ns))}
+        if not all(file.st_size for file in found.values()):
             return False
-        for name in ("manifest.xml", "Launch.lua"):
-            with (ENGINE / name).open("rb") as file:                  # when the power fails right after the download, files keep their size but hold only zeros
-                if file.read(1) in (b"", b"\0"):
-                    return False
+        if zeroed(str(ENGINE), tuple((name, file.st_mtime_ns) for name, file in found.items() if name.endswith((".lua", ".xml", ".json")))):
+            return False
     except OSError:
         return False
     return all((ENGINE / name).exists() for name in ("manifest.xml", "Launch.lua", "lua51.dll", "Classes", "Modules", "Data/Bases", "Data/Gems.lua"))       # a half deleted one is offered again

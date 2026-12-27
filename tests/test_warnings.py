@@ -1,4 +1,5 @@
 """What can cost an item is said before he uses it, and an engine with a missing file is not called ready."""
+import os
 import re
 import unittest
 
@@ -66,13 +67,16 @@ class Said(Case):
 
 
 class Whole(Case):
-    def test_one_missing_file_is_noticed(self):
+    def whole(self):
         for name in ("Classes", "Modules", "Data/Bases", "TreeData", "runtime"):
             (live.ENGINE / name).mkdir(parents=True, exist_ok=True)
         for name in ("Launch.lua", "lua51.dll", "Data/Gems.lua", "Modules/Main.lua", "TreeData/tree.json"):
             (live.ENGINE / name).write_text("made up")
         (live.ENGINE / "manifest.xml").write_text('<PoBVersion>\n<File name="Modules/Main.lua" part="program" sha1="1" />\n<File part="tree" name="TreeData/tree.json" sha1="1" />\n<File name="only its window.dll" part="runtime" sha1="1" />\n</PoBVersion>')
         self.assertTrue(live.engine_ready())
+
+    def test_one_missing_file_is_noticed(self):
+        self.whole()
         for name in ("Modules/Main.lua", "TreeData/tree.json", "manifest.xml", "lua51.dll"):
             with self.subTest(name):
                 kept = (live.ENGINE / name).read_bytes()
@@ -80,6 +84,23 @@ class Whole(Case):
                 self.assertFalse(live.engine_ready())
                 (live.ENGINE / name).write_bytes(kept)
                 self.assertTrue(live.engine_ready())
+
+    def test_a_file_of_zeros_is_noticed(self):
+        """After a power failure files can keep their size and hold only zeros."""
+        self.whole()
+        for name in ("Modules/Main.lua", "Launch.lua", "TreeData/tree.json", "manifest.xml"):
+            for damaged in (bytes(7), b""):
+                with self.subTest(name, size=len(damaged)):
+                    file = live.ENGINE / name
+                    kept, made = file.read_bytes(), file.stat().st_mtime_ns
+                    file.write_bytes(damaged)
+                    os.utime(file, ns=(made + 10**9, made + 10**9))
+                    self.assertFalse(live.engine_ready())
+                    file.write_bytes(kept)
+                    os.utime(file, ns=(made + 2 * 10**9, made + 2 * 10**9))
+                    self.assertTrue(live.engine_ready())
+        (live.ENGINE / "Modules/Main.lua").unlink()
+        self.assertFalse(live.engine_ready())                       # the list is still the whole one
 
 
 if __name__ == "__main__":
