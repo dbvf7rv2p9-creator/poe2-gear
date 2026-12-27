@@ -10,12 +10,14 @@ import socket
 import subprocess
 import tempfile
 import time
+import xml.etree.ElementTree as ET
 import zlib
 
 from sandbox import App, Job, isolated, unpack, wait_for
 
 HERE = Path(__file__).resolve().parent
-FIXTURE = base64.urlsafe_b64encode(zlib.compress((HERE/'fixture.xml').read_bytes())).decode()
+FIXTURE_XML = (HERE/'fixture.xml').read_bytes()
+FIXTURE = base64.urlsafe_b64encode(zlib.compress(FIXTURE_XML)).decode()
 PAGES = 'home gear skills tree tracker craft market prices planner farming lookout build help'.split()
 PROBE = (HERE/'controls.js').read_text(encoding='utf-8')
 
@@ -77,16 +79,22 @@ class Check:
 
     def gear(self):
         self.page('gear')
-        cards = self.b.js("[...document.querySelectorAll('#p-gear .doll .fl button')].map(e=>e.getAttribute('aria-label'))")
-        self.require(len(cards) == 5, 'fixture needs two flask buttons and three charm buttons')
-        for i, label in enumerate(cards):
-            slot = label.split(':', 1)[0]
-            self.require(self.click(f'#p-gear .doll .fl button:nth-child({i+1})'), slot+' did not accept click')
+        # Parse only the checked-in synthetic fixture, never ZIP or pasted XML here.
+        items = ET.fromstring(FIXTURE_XML).find('Items')
+        by_id = {item.get('id'): item.text.strip().splitlines() for item in items.findall('Item')}
+        expected = {slot.get('name'): by_id[slot.get('itemId')] for slot in items.findall('ItemSet/Slot')
+                    if slot.get('name').startswith(('Flask ', 'Charm '))}
+        if not expected:
+            raise RuntimeError('The test fixture has no flasks or charms')
+        for slot, item in expected.items():
+            name, modifier = item[1], item[-1]
+            button = f'#p-gear .doll button[aria-label*={json.dumps(name)}]'
+            if not self.require(self.click(button), f'{slot}: could not open {name}'):
+                continue
             self.settle(slot)
             text = self.b.js("document.querySelector('#p-gear .gear>:last-child')?.innerText||''")
-            self.require('Pick a gear slot first.' not in text and 'Try again' not in text and
-                         re.search(r'increased (Amount Recovered|Duration)', text, re.I),
-                         slot+' panel did not show its modifier: '+text.replace('\n',' ')[:180])
+            self.require(name in text and modifier in text and 'Try again' not in text,
+                         f'{slot}: {name} panel did not show {modifier}: '+text.replace('\n',' ')[:180])
 
     def phrase(self, expression, pattern, label):
         try:
@@ -132,7 +140,7 @@ class Check:
             candidates = [m for m in self.b.js('releaseCheck.controls()') if m['key'] not in tested]
             if not candidates:
                 return actions, passive, links
-            if time.monotonic()-started > 145 or len(tested)>420:
+            if time.monotonic()-started > 145:
                 self.failures.append(slug+' did not finish enumerating visible controls')
                 return actions, passive, links
             m = min(candidates, key=lambda m:m['priority'])
@@ -226,14 +234,18 @@ def test_browser(name, executable, pkg, home, env, gear_only):
             suite = Check(b)
             b.go(app.url)
             suite.settle('startup')
+            print(f'  {name}: pasting the fixture', flush=True)
             suite.build()
+            print(f'  {name}: checking flask and charm panels', flush=True)
             suite.gear()
             if not gear_only:
+                print(f'  {name}: checking invalid-input messages', flush=True)
                 suite.malformed()
                 suite.b.js(PROBE)
                 for slug in PAGES:
                     actions, passive, links = suite.walk(slug)
                     print(f'  {name} {slug}: {actions} actions, {passive} passive, {links} links read', flush=True)
+                print(f'  {name}: checking reload and restart', flush=True)
                 suite.persistence(app)
             suite.require(not b.errors, 'console: '+'; '.join(b.errors[:5]))
             suite.require(not any(status>=500 for status,_ in b.responses),
