@@ -45,6 +45,11 @@ What players notice, newest first.
 - Farming shows what each big goal needs, instead of waiting for goals that you had no way to tick off.
 - "Why am I dying?" points out more answers that can't both be right.
 - Market checks a minimum that you change the same way as one that you add. It says when a search for a rare item also includes other bases.
+- Builds whose main skill is a minion or damage over time get their damage shown, instead of "no main attack".
+- A sceptre's own Spirit no longer counts as proof that the campaign's Spirit rewards are in your file. When that is unclear, the app asks you to check.
+- With Chaos Inoculation there is no chaos resistance goal, no biggest chaos hit and no advice to buy chaos resistance.
+- The app names the quarterstaff when a quarterstaff skill is used with a wand.
+- If the PC goes down right after Path of Building was downloaded, the app notices the damaged copy and offers the download again.
 
 ## 0.1.0
 

@@ -1005,7 +1005,7 @@ def death(answers):
         ask = ["area_level", *(k for k in ask if k != "area_level")]
 
     # His own numbers, at the penalty of the place where he died.
-    resist, life, shield, facts = {}, None, None, None
+    resist, life, shield, facts, immune = {}, None, None, None, False
     if given.get("build"):
         try:
             me = stage.prepare(given["build"], int(at) if at else 65 if place == "map" else None)
@@ -1014,13 +1014,18 @@ def death(answers):
             stats = plain["stats"]
             if at or place == "map":                                 # otherwise the penalty is not known, so neither is the resistance
                 resist = {t: stats[t.title() + "Resist"] for t in RESISTS if stats.get(t.title() + "Resist") is not None}
-            life, shield = stats.get("Life"), stats.get("EnergyShield")
+            life, shield, immune = stats.get("Life"), stats.get("EnergyShield"), stats.get("ChaosInoculation")
             facts = {"area_level": me["area_level"], "penalty": me["penalty"], "unusable": stage.judge(plain)[1]}
             if not resist:
                 facts |= {"area_level": None, "penalty": None, "why_unknown": "Your resistance there depends on the area. Give the area level first."}
         except FAILED as exc:
             facts = {"error": problem(exc)}
     pool = life + shield if None not in (life, shield) else None
+    if immune and types and "chaos" in types:                                               # it can't have been chaos: its bar proves nothing
+        odd.append(("damage_types", "damage_types", stage.CHAOS_IMMUNE + " Look at the damage types again, or import the build you had when you died."))
+        types = types - {"chaos"} or None
+        hits = split = amount = None
+        parts = dict.fromkeys(parts)
     causes = []
 
     def cause(id, title, sure, because, check, step):

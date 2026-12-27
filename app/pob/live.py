@@ -343,6 +343,10 @@ def engine_ready():
     try:
         if not all((ENGINE / name).is_file() for name in listed(str(manifest), manifest.stat().st_mtime_ns)):
             return False
+        for name in ("manifest.xml", "Launch.lua"):
+            with (ENGINE / name).open("rb") as file:                  # when the power fails right after the download, files keep their size but hold only zeros
+                if file.read(1) == b"\0":
+                    return False
     except OSError:
         return False
     return all((ENGINE / name).exists() for name in ("manifest.xml", "Launch.lua", "lua51.dll", "Classes", "Modules", "Data/Bases", "Data/Gems.lua"))       # a half deleted one is offered again

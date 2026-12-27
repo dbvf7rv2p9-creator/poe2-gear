@@ -42,6 +42,21 @@ class Death(Case):
         for more in ({}, {"damage_types": ["fire"]}, {"hits": "not sure"}):
             self.assertEqual(cause("map_modifiers", place="map", map_tier=7, map_modifiers=["critical hits"], split="only over time", **more)["sure"], "possible", more)
 
+    def test_chaos_can_not_have_killed_who_is_immune(self):
+        self.swap(progress.stage, "prepare", lambda path, area=None: {"text": "", "area_level": 80, "penalty": -60})
+        self.swap(progress.stage, "confirm", lambda *a: None)
+        self.swap(progress.stage, "judge", lambda facts: (None, []))
+        self.swap(progress, "enemy", lambda level: None)
+        for immune in (True, False):
+            self.swap(progress.stage, "measure", lambda *a, **k: {"stats": {"Life": 1, "EnergyShield": 5000, "ChaosResist": 0, "FireResist": 75} | ({"ChaosInoculation": True} if immune else {})})
+            for types in (["chaos"], ["chaos", "fire"]):
+                got = progress.death({"build": "made up", "damage_types": types, "hits": "one", "split": "only hits", "place": "map", "area_level": 80, "amount": 4000})
+                sure = {c["id"]: c["sure"] for c in got["causes"]}
+                with self.subTest(immune=immune, types=types):
+                    self.assertEqual(any("immune to chaos" in c["text"] for c in got["conflicts"]), immune)
+                    self.assertEqual(sure["resistance"], "possible" if immune else "likely")
+        self.assertFalse(progress.death({"damage_types": ["chaos"]})["conflicts"])            # without a build nobody knows
+
     def test_a_knockdown_needs_a_hit(self):
         for hits, sure in ((None, "possible"), ("not sure", "possible"), ("none", "possible"), ("one", "likely"), ("several", "likely")):
             with self.subTest(hits):

@@ -619,7 +619,7 @@ def spirit(summary):
     quests = {30: "the quest in Act 1", 60: "the quests in Act 1 and Act 3", 100: "the three quests"}[campaign_spirit(summary["level"])]
     if have + more < need:
         return {"sure": True, "short": need - have - more, "text": f"Spirit: your buffs need {need}. Your file shows {have} without the campaign. Even with {quests} for it you have {have + more}, so {need - have - more} are missing."}
-    return {"sure": False, "short": need - have, "text": f"Spirit: check it in the game. Your buffs need {need}. Your file shows {have}. Check your character panel and whether you did {quests} for Spirit."}
+    return {"sure": False, "short": need - have, "text": f"Spirit: check it in the game. Your buffs need {need}. Your file shows {have}. With {quests} for Spirit it would be {have + more}. Check your character panel."}
 
 
 def too_high(summary):

@@ -221,6 +221,17 @@ class Install(Net):
                 self.assertIsNone(self.run_job(pack))          # the button repairs it at once
                 self.assertTrue(updates.status()["ready"])
 
+    def test_an_engine_of_zeros_is_offered_again(self):
+        pack = zipped(engine("9.8.7", *REST))
+        self.run_job(pack)
+        for name in ("manifest.xml", "Launch.lua"):
+            with self.subTest(name):
+                file = live.ENGINE / name
+                file.write_bytes(bytes(file.stat().st_size or 9))
+                self.assertFalse(updates.status()["ready"])
+                self.assertIsNone(self.run_job(pack))
+                self.assertTrue(updates.status()["ready"])
+
     def test_what_is_not_put_in_place(self):
         good = zipped(engine())
         for name, raw, said, works, words in (("another version than the page says", zipped(engine("1.0.0")), None, True, "another version"), ("one that does not start", good, None, False, "did not start"), ("no checksum", good, release(good, asset={"digest": None}), True, "checksum"),

@@ -117,7 +117,7 @@ class Spirit(Case):
         gear = ({"base": "Made-up Sceptre", "base_spirit": 100, "mods": ["+30 to Spirit"]},)
         facts = self.facts(self.CHOSEN, have=130, free=-80, level=61, gear=gear)
         self.assertFalse(stage.spirit(facts)["sure"])
-        self.assertIn("Check your character panel", stage.spirit(facts)["text"])
+        self.assertIn("With the three quests for Spirit it would be 230. Check your character panel", stage.spirit(facts)["text"])
         self.assertNotIn("is enough", stage.spirit(facts)["text"])
         b = SimpleNamespace(skills=facts["skills"], stats=facts["stats"], facts=facts, measured=True, level=61)
         plan = gearplan.spirit_plan(b, "now", 61, None, False)
