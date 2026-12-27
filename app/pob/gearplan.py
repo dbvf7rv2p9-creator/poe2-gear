@@ -425,9 +425,13 @@ def numbers(text):
     return {int(x) for x in re.findall(r"\d+", text or "")}
 
 
+def saved_spec(path):
+    return spec_of(ET.parse(path).getroot())
+
+
 def allocated(path):
     """(all passives, those active with both weapon sets)."""
-    spec = spec_of(ET.parse(path).getroot())
+    spec = saved_spec(path)
     nodes = numbers(spec.get("nodes"))
     return nodes, nodes - {n for one in spec if one.tag.startswith("WeaponSet") for n in numbers(one.get("nodes"))}
 
@@ -500,7 +504,13 @@ def tree_map(b, picks):
     """{"nodes", "links"} for the page to draw: the next points, his own around them and what lies beside them. Without next points his whole tree."""
     nodes, places = his_tree(b), tree_places()
     shown = {i for i, n in nodes.items() if i in places and not n.get("ascendancyName") and not n.get("isOnlyImage")}
+    path = {p["id"]: p for pick in picks for p in pick["path"]}
     step = {p["id"]: pick["order"] for pick in picks for p in pick["path"]}
+    override = saved_spec(b.path).find("Overrides/AttributeOverride")
+    chosen = {i: name for key, name in ATTRIBUTES.items()
+              for i in numbers(override.get(key.lower() + "Nodes"))} if override is not None else {}
+    if override is not None:
+        chosen.update({int(n.get("id")): n.get("dn") for n in override.findall("other") if (n.get("id") or "").isdigit()})
     have, other = (b.nodes & shown) - step.keys(), set()
     if step:
         ends = [(min(places[i][n] for i in step), max(places[i][n] for i in step)) for n in (0, 1)]
@@ -508,8 +518,18 @@ def tree_map(b, picks):
         have, other = {i for i in have if near(i, AROUND)} | {x for i in step for x in nodes[i]["near"] if x in have}, {i for i in shown - have - step.keys() if near(i, AROUND / 3)}
     seen = have | other | step.keys()
     kind = lambda n: "keystone" if n.get("isKeystone") else "notable" if n.get("isNotable") else "socket" if n.get("isJewelSocket") else "small"
-    return {"nodes": [{"id": i, "name": "Start" if nodes[i].get("classesStart") else nodes[i].get("name") or "", "x": places[i][0], "y": places[i][1], "kind": kind(nodes[i]), "state": "next" if i in step else "have" if i in have else "other", "step": step.get(i),
-                       "stats": list(nodes[i].get("stats") or [])} for i in sorted(seen)],
+    def words(i):
+        node = nodes[i]
+        if i in path:
+            return path[i]["name"], path[i]["gives"]
+        if i in have and i in chosen and node.get("isAttribute"):
+            option = next((o for o in node.get("options") or [] if o.get("name") == chosen[i]), None)
+            if option:
+                return option["name"], option.get("stats") or []
+        return "Start" if node.get("classesStart") else node.get("name") or "", list(node.get("stats") or [])
+
+    return {"nodes": [{"id": i, "name": name, "x": places[i][0], "y": places[i][1], "kind": kind(nodes[i]), "state": "next" if i in step else "have" if i in have else "other", "step": step.get(i),
+                       "stats": stats} for i in sorted(seen) for name, stats in (words(i),)],
             "links": [[i, x] for i in sorted(seen) for x in sorted(nodes[i]["near"]) if i < x and x in seen]}
 
 

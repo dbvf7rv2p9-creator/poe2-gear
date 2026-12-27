@@ -23,6 +23,19 @@ class Tree(Case):
         self.assertEqual(his("Witch")[2], NODES[2])
         self.assertEqual(NODES[1]["name"], "Pure Energy")                       # the general tree stays as it is
 
+    def test_drawing_uses_the_forecast_and_saved_attribute_choices(self):
+        first = NODES[2] | {"options": [{"name": "Strength", "stats": ["+5 to Strength"]}]}
+        self.swap(gearplan, "his_tree", lambda _: {2: first, 3: first})
+        self.swap(gearplan, "tree_places", lambda: {2: (10, 20), 3: (30, 40)})
+        saved = gearplan.live.STATE / "made-up.xml"
+        saved.write_text('<PathOfBuilding2><Tree><Spec><Overrides><AttributeOverride strNodes="2"/>'
+                         '</Overrides></Spec></Tree></PathOfBuilding2>', encoding="utf-8")
+        character = types.SimpleNamespace(path=saved, nodes={2})
+        pick = {"order": 1, "path": [{"id": 3, "name": "Attribute: choose Dexterity", "gives": ["+5 to Dexterity"]}]}
+        found = gearplan.tree_map(character, [pick])["nodes"]
+        self.assertEqual([(x["name"], x["stats"]) for x in found],
+                         [("Strength", ["+5 to Strength"]), ("Attribute: choose Dexterity", ["+5 to Dexterity"])])
+
     def test_movement_speed_is_shown_in_percent(self):
         b = types.SimpleNamespace(words={"rate": "Attacks per second"}, enemy="an ordinary monster")
         found = gearplan.effects({"EffectiveMovementSpeedMod": 1.31}, {"EffectiveMovementSpeedMod": 1.35}, b)
