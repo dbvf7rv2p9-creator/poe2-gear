@@ -273,6 +273,11 @@ class NoSuggestion(Game):
                 self.assertEqual(asked(got["tiers"][0])["stats"][0]["filters"][0], {"id": "explicit.stat_19", "value": {"max": -15}})
         for text in ("15% increased Attribute Requirements", "-15% reduced Attribute Requirements"):
             self.refused("other way round: Reduced Attribute Requirements", add={"text": text})
+        row = got["must"][0]
+        self.refused("from 0 to 1,000,000", must=[row | {"min": -15}])
+        edited = market.draft(CLUB | {"must": [row | {"min": 25}], "nice": []}, build=self.BUILD)
+        for tier in edited["tiers"]:
+            self.assertEqual(asked(tier)["stats"][0]["filters"][0]["value"], {"max": -25})
 
     def test_he_never_gets_the_opposite(self):
         for text in ("55% reduced Physical Damage", "#% reduced Physical Damage", "-55% increased Physical Damage", "-55 physical damage", "  55% REDUCED physical damage"):
@@ -295,9 +300,23 @@ class NoSuggestion(Game):
     def test_a_changed_minimum_is_checked(self):
         rows = market.draft(CLUB, build=self.BUILD)["must"]
         for bad in (-8, 2e6):
-            self.refused("from 0 on", must=[rows[0] | {"min": bad}])
+            self.refused("from 0 to 1,000,000", must=[rows[0] | {"min": bad}])
         got = market.draft(CLUB | {"must": [rows[0] | {"min": 0}], "nice": []}, build=self.BUILD)
         self.assertEqual(got["must"][0]["min"], 0)
+
+    def test_added_and_edited_minimums_refuse_the_same_bad_values(self):
+        line = "Increased Physical Damage"
+        seed = market.draft(CLUB | {"must": [], "nice": [], "add": {"text": line, "min": 40}}, build=self.BUILD)["must"][0]
+        for bad in (-0.1, 1_000_001, True, float("inf"), 10**400):
+            with self.subTest(value=bad):
+                with self.assertRaises(market.Problem) as added:
+                    market.added({"text": line, "min": bad}, "Oak Club", 30, [])
+                with self.assertRaises(market.Problem) as edited:
+                    market.wants_rows([seed | {"min": bad}], "Oak Club", 30)
+                self.assertEqual(str(added.exception), str(edited.exception))
+        for good in (0, 0.5, 1_000_000):
+            with self.subTest(value=good):
+                self.assertEqual(market.wants_rows([seed | {"min": good}], "Oak Club", 30)[0]["min"], good)
 
     def test_the_true_reason(self):
         def why(base, listed):

@@ -1032,7 +1032,12 @@ def known_ids():
     return frozenset(re.findall(r'\["id"\] = "([^"]+)"', read("TradeSiteStats.lua")))
 
 
-MOST = 1e6               # no line of an item reaches this
+MOST = 1_000_000          # no line of an item reaches this
+
+
+def minimum(value, signed=False):
+    if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or not (-MOST if signed else 0) <= value <= MOST):
+        raise Problem("Type a minimum from 0 to 1,000,000, or leave it blank.")
 
 
 def wants_rows(wants, base, level, measured=False):
@@ -1041,11 +1046,9 @@ def wants_rows(wants, base, level, measured=False):
         if isinstance(want, dict) and "ids" in want and "tier_min" in want:      # a row of an earlier draft, perhaps changed on the page
             safe = [i for i in want["ids"] if isinstance(i, str) and i in known_ids()]
             least = want.get("min")
-            if least is not None and (isinstance(least, bool) or not isinstance(least, (int, float)) or not math.isfinite(least)):
-                raise Problem("A minimum must be a number.")
             before = want["tier_min"].get("good") if isinstance(want["tier_min"], dict) else None
-            if least is not None and least != before and not (-MOST if isinstance(before, (int, float)) and before < 0 else 0) <= least <= MOST:
-                raise Problem("The minimum must be a number from 0 on, such as 50." + (" This line lowers something, so type how much less you want at least." if want.get("turned") else ""))
+            # Keep an unchanged signed stat from the app, but never turn a reduction around.
+            minimum(least, signed=least == before and not want.get("turned"))
             row_ = want | {"ids": safe, "on": bool(want.get("on") and want.get("matched") and safe)}
             if row_["on"] and least is None and want.get("numbered", True):
                 row_ |= {"on": False, "note": "Type a minimum to switch this on."}
@@ -1166,8 +1169,7 @@ def added(want, base, level, rows):
         raise Problem("Type the line you want, or pick one from the list.")
     if len(text) > LONGEST:
         raise Problem("This is too long to be one line of an item.")
-    if least is not None and (isinstance(least, bool) or not isinstance(least, (int, float)) or not 0 <= least <= MOST):
-        raise Problem("The minimum must be a number, such as 50. You can also leave it out.")
+    minimum(least)
     if base not in bases():
         raise Problem("I don't know the item type yet, so I can't add a line.")
     name, words, number = named(text, base)
