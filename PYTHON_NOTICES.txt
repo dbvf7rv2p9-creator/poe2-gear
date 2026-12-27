@@ -8719,3 +8719,52 @@ This is free software; you can redistribute it and/or modify it under the
 terms of the MIT license. A copy of the license can be found in the file
 "LICENSE" at the root of this distribution.
 -----------------------------------------------------------------------------*/
+
+------------------------------------------------------------------------------
+Include/internal/mimalloc/mimalloc/prim.h, Include/internal/mimalloc/mimalloc/types.h, Objects/mimalloc/alloc.c, Objects/mimalloc/free.c, Objects/mimalloc/page-queue.c, Objects/mimalloc/page.c, Objects/mimalloc/segment.c
+
+/* ----------------------------------------------------------------------------
+Copyright (c) 2018-2024, Microsoft Research, Daan Leijen
+This is free software; you can redistribute it and/or modify it under the
+terms of the MIT license. A copy of the license can be found in the file
+"LICENSE" at the root of this distribution.
+-----------------------------------------------------------------------------*/
+
+------------------------------------------------------------------------------
+Modules/_decimal/docstrings.h
+
+/*
+ * Copyright (c) 2001 Python Software Foundation. All Rights Reserved.
+ * Modified and extended by Stefan Krah.
+ */
+
+------------------------------------------------------------------------------
+Modules/_functoolsmodule.c
+
+/* _functools module written and maintained
+   by Hye-Shik Chang <perky@FreeBSD.org>
+   with adaptations by Raymond Hettinger <python@rcn.com>
+   Copyright (c) 2004 Python Software Foundation.
+   All rights reserved.
+*/
+
+------------------------------------------------------------------------------
+Modules/atexitmodule.c
+
+/*
+ *  atexit - allow programmer to define multiple exit functions to be executed
+ *  upon normal program termination.
+ *
+ *   Translated from atexit.py by Collin Winter.
+ +   Copyright 2007 Python Software Foundation.
+ */
+
+------------------------------------------------------------------------------
+Objects/mimalloc/segment-map.c
+
+/* ----------------------------------------------------------------------------
+Copyright (c) 2019-2023, Microsoft Research, Daan Leijen
+This is free software; you can redistribute it and/or modify it under the
+terms of the MIT license. A copy of the license can be found in the file
+"LICENSE" at the root of this distribution.
+-----------------------------------------------------------------------------*/
