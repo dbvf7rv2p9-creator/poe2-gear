@@ -49,6 +49,22 @@ craft.advanced("{ " + " " * 7900 + "x")
 print(craft.advanced('{ Prefix  Modifier "Hale" (Tier: 1) }' + chr(10) + "+20 to maximum Life")[1][0]["name"])
 """), ["Hale"])
 
+    def test_long_names_in_a_pasted_stack(self):
+        self.assertEqual(self.quick("""
+import market
+data = live.ENGINE / "Data"
+data.mkdir(parents=True)
+market.sort_of, market.bases = lambda line: "head", dict
+(data / "CurrencyNames.lua").write_text('return {' + chr(10) + '["Metadata/Items/Currency/1"] = "' + "Orb " * 1800 + 'Orb",' + chr(10) + '}')
+(data / "Gems.lua").write_text(chr(10) + chr(9) + '["1"] = {' + chr(10) + chr(9) * 2 + 'name = "Spark",' + chr(10) + chr(9) + '},')
+for name in ("Orb " * 1800 + "Orc", "A" + " " * 7000 + "(", "A" + ":" * 7800, "Orb" + " (Level" * 900, "Uncut Skill Gem" + " x" * 3500):
+    try:
+        market.stack("Item Class: Runes" + chr(10) + "Rarity: Currency" + chr(10) + name, {"path": None, "level": 30, "league": "Standard"})
+        print("read")
+    except market.Problem:
+        print("refused")
+"""), ["read", "refused", "read", "refused", "read"])
+
     def test_a_slot_name_without_end(self):
         self.assertEqual(self.quick("""
 for size in (20, 100000):

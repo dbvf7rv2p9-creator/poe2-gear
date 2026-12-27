@@ -1528,6 +1528,34 @@ def stack_names():
     return frozenset(re.sub(r" \(Level \d+\)$", "", name) for name in known), frozenset(cut)
 
 
+# Classes that no currency has. A class that is not here can be a new one, so nothing is concluded from it.
+NOT_CURRENCY = {"Runes", "Soul Cores", "Idols", "Omen", "Omens", "Waystones", "Tablet", "Tablets", "Relics"}
+
+
+@lru_cache(1)
+def stack_sorts():
+    """(the names of currency, {gem: {"Support", "Skill"}}), as far as the game data here says it. A few supports have the name of a skill."""
+    currency = set(re.findall(r'^\s*\["Metadata/Items/Currency/[^"]+"\] = "([^"]+)"', read("CurrencyNames.lua").replace("\r", ""), re.M))
+    gems = {}
+    for block in re.split(r'\n\t\["', read("Gems.lua").replace("\r", "")):
+        name, sort = re.search(r'\n\t\tname = "([^"]+)"', block), re.search(r'\n\t\tgemType = "([^"]+)"', block)
+        if name and sort:
+            gems.setdefault(name[1], set()).add("Support" if sort[1] == "Support" else "Skill")
+    return currency, gems
+
+
+def cannot_be(name, cls, rarity):
+    """Whether this known name never has such an item class or rarity. A name that is not known can have any."""
+    stacks, gems = stack_names()
+    gear, gem = set().union(*CLASSES.values(), (b["kind"] + "s" for b in bases().values())), re.search(r"\bGems?$", cls)
+    if name in gems:
+        sorts = stack_sorts()[1].get(name)
+        return not gem or rarity != "Gem" or cls.startswith("Uncut ") or bool(sorts) and cls in ("Support Gems", "Skill Gems") and cls.split()[0] not in sorts
+    if name in stacks:
+        return bool(gem) or rarity == "Gem" or cls in gear or name in stack_sorts()[0] and (rarity != "Currency" or cls in NOT_CURRENCY)
+    return False
+
+
 def one_off(a, b):
     """Whether one letter that is lost, added or wrong makes the one word out of the other."""
     a, b = sorted((a, b), key=len)
@@ -1535,19 +1563,16 @@ def one_off(a, b):
     return a != b and (a[same:] == b[same + 1:] or len(a) == len(b) and a[same + 1:] == b[same + 1:])
 
 
-def misread(name):
-    """(is this name certainly broken, the closest known name) for a name that no list has.
-    Certain only when two or more of its words are in no known name and each is one letter off the same word of one known name: "Divne Or". One such word can be a new item ("Liquid Envoy"), so that is only said."""
+def nearest(name):
+    """The known name that is one letter off in one word, or in several words that no known name has, or None. It is only a hint and never a reason to refuse a copy:
+    "Divne Or" is a damaged Divine Orb, but a new league could just as well bring a "Sivine Oru"."""
     names = frozenset().union(*stack_names())
     words, used = name.split(), {word for known in names for word in known.split()}
     for known in sorted(names):
         pairs = [(a, b) for a, b in zip(words, known.split()) if a != b] if len(known.split()) == len(words) else []
-        if pairs and all(one_off(a, b) for a, b in pairs):
-            if len(pairs) > 1 and not used & {a for a, _ in pairs}:
-                return True, known
-            if len(pairs) == 1:
-                return False, known
-    return False, None
+        if pairs and all(one_off(a, b) for a, b in pairs) and (len(pairs) == 1 or not used & {a for a, _ in pairs}):
+            return known
+    return None
 
 
 def is_stack(text):
@@ -1568,15 +1593,14 @@ def stack(text, build):
     head, lines = parts[0], [line for part in parts[1:] for line in part]
     sizes = [line for line in lines if line.startswith("Stack")]
     size = SIZE.fullmatch(sizes[0]) if len(sizes) == 1 else None
-    if len(text) > 8000 or len(head) != 3 or not head[0].startswith("Item Class: ") or not head[1].startswith("Rarity: ") or {sort_of(line) for line in head[:2]} != {"head"} or not re.fullmatch(r"[^\W\d_][\w' ,\u2019-]*(?: \(Level [1-9]\d?\))?", head[2]) or sizes and not size:
+    if len(text) > 8000 or len(head) != 3 or not head[0].startswith("Item Class: ") or not head[1].startswith("Rarity: ") or {sort_of(line) for line in head[:2]} != {"head"} or not re.fullmatch(r"[^\W\d_][\w' ,:.!?&\u2019-]*(?: \((?:Level|Tier) [1-9]\d?\))?", head[2]) or sizes and not size:
         raise Problem("I can't trust this copy: its name or its stack size is not whole. Copy the item again in the game.")
     levels = [line for line in lines if re.match(r"(?:Item )?Level\b", line)]
-    if head[2].startswith("Uncut ") and not (re.fullmatch(rf"[^()]+(?: \(Level {UNCUT}\))?", head[2]) and len(levels) < 2 and all(re.fullmatch(rf"(?:Item )?Level: {UNCUT}", line) for line in levels)):
+    if re.match(r"Uncut (?:Skill|Support|Spirit) Gem\b", head[2]) and not (re.fullmatch(rf"[^()]+(?: \(Level {UNCUT}\))?", head[2]) and len(levels) < 2 and all(re.fullmatch(rf"(?:Item )?Level: {UNCUT}", line) for line in levels)):
         raise Problem("I can't trust this copy: the level of this gem is not whole. Copy the item again in the game.")
     name, rarity, single = head[2], head[1].split(": ")[1], re.search(r"\bGems?$", head[0])
     (stacks, gems), plain, cls = stack_names(), re.sub(r" \(Level \d+\)$", "", name), head[0].split(": ")[1]
-    gear = set().union(*CLASSES.values(), (b["kind"] + "s" for b in bases().values()))
-    if rarity == "Gem" and not single or plain in stacks and (single or rarity == "Gem" or cls in gear) or plain in gems and not (single and rarity == "Gem"):
+    if cannot_be(plain, cls, rarity):
         raise Problem(f"I can't trust this copy: {name} can't have this item class and rarity. Copy the item again in the game.")
     level = next((m[1] for line in lines if (m := re.fullmatch(r"(?:Item )?Level: ([1-9]\d?)", line))), None)
     if name.startswith("Uncut ") and "(" not in name and level:           # the list has one price for each level
@@ -1586,9 +1610,7 @@ def stack(text, build):
     price = found if found["amount"] is not None else None
     why = None if price else unlisted(found["why_unknown"], name)
     if stacks and not price and not found["choices"] and plain not in stacks | gems and not re.fullmatch("Uncut (?:Skill|Support|Spirit) Gem", plain):
-        broken, near = misread(plain)
-        if broken:
-            raise Problem(f"I can't trust this copy: its name is not whole. It looks like {near}. Copy the item again in the game.")
+        near = nearest(plain)
         why = f'I don\'t know the name "{name}". It may be new, or a letter is wrong.' + (f" The closest name I know is {near}." if near else "")
     count, holds = (int(re.sub(r"\D", "", n)) for n in size.groups()) if size else (None, None)
     note = f"This is more than one stack holds ({holds}). That is right for a copy from a currency stash tab. From anywhere else, copy it again." if size and count > holds else None

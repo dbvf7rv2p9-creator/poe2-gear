@@ -44,8 +44,8 @@ class Game(Case):
         for name in ("ModItemExclusive", "ModRunes", "ModCorrupted", "ModVeiled", "ModJewel", "ModFlask", "ModCharm", "StatDescriptions/stat_descriptions", "RenamedBases_1_0"):
             (data / f"{name}.lua").write_text("return {}\n")
         (data / "FlavourText.lua").write_text('return {\n{ ["name"] = "Mossbrow", },\n{ ["name"] = "Nobase", },\n}\n')
-        (data / "CurrencyNames.lua").write_text("return {\n" + "".join(f'\t["Made/{n}"] = "{name}",\n' for n, name in enumerate(("Divine Orb", "Chaos Orb", "Iron Rune", "Liquid Envy"))) + "}\n")
-        (data / "Gems.lua").write_text('return {\n\t["Made/Gem"] = {\n\t\tname = "Spark",\n\t},\n}\n')
+        (data / "CurrencyNames.lua").write_text("return {\n" + "".join(f'\t["Metadata/Items/{place}/{n}"] = "{name}",\n' for n, (place, name) in enumerate((("Currency", "Divine Orb"), ("Currency", "Chaos Orb"), ("SoulCores", "Iron Rune"), ("Currency", "Liquid Envy")))) + "}\n")
+        (data / "Gems.lua").write_text("return {\n" + "".join(f'\t["Made/{n}"] = {{\n\t\tname = "{name}",\n\t\tgemType = "{sort}",\n\t}},\n' for n, (name, sort) in enumerate((("Spark", "Spell"), ("Made-up Link", "Support"), ("Made-up Echo", "Support"), ("Made-up Echo", "Spell")))) + "}\n")
         (data / "Uniques/made-up.lua").write_text(UNIQUES)
         (data / "TradeSiteStats.lua").write_text("return {\n" + "".join(lua(kind, f"stat_{n}", words) for n, words, *_ in LINES for kind in KINDS) + "".join(lua(kind, "stat_18", "# to maximum Mana") for kind in KINDS)
                                                  + lua("pseudo", "pseudo_total_lightning_resistance", "+#% total to Lightning Resistance") + lua("pseudo", "pseudo_total_life", "+# total maximum Life") + "}\n")
@@ -282,18 +282,33 @@ class Worth(Game):
             with self.subTest(text):
                 self.assertTrue(self.worth(text)["name"])
 
-    def test_a_name_that_is_certainly_broken(self):
-        """Two words that no name has, each one letter from the same known name: no new item looks like that."""
-        self.refused(stack("Divne Or"), stack("Chaoss Orv"), stack("Irn Rne", cls="Runes"))
+    def test_currency_under_another_known_class_or_rarity(self):
+        self.refused(stack(cls="Runes"), stack(cls="Omen"), stack(rarity="Normal"), stack("Chaos Orb", cls="Soul Cores"))
+        for text in (stack(cls="Some New Class"), stack("Iron Rune", cls="Runes", rarity="Normal")):
+            with self.subTest(text):
+                self.assertTrue(self.worth(text)["name"])
+
+    def test_a_skill_is_no_support(self):
+        gem = lambda name, cls: stack(name, "Level: 1", cls, "Gem")
+        self.refused(gem("Spark", "Support Gems"), gem("Spark", "Uncut Skill Gems"), gem("Made-up Link", "Skill Gems"))
+        for text in (gem("Spark", "Skill Gems"), gem("Spark", "Some New Gems"), gem("Made-up Link", "Support Gems"), gem("Made-up Echo", "Support Gems"), gem("Made-up Echo", "Skill Gems")):
+            with self.subTest(text):
+                self.assertTrue(self.worth(text)["name"])
 
     def test_a_name_nobody_knows_is_not_called_damaged(self):
-        for name, near in (("Orb of Tomorrow", None), ("Greater Divine Orb", None), ("Divne Orb", "Divine Orb"), ("Liquid Envoy", "Liquid Envy"), ("Iron Tune", "Iron Rune"), ("Chaos Rune", None), ("Sparc", "Spark")):
+        for name, near in (("Orb of Tomorrow", None), ("Greater Divine Orb", None), ("Divne Orb", "Divine Orb"), ("Liquid Envoy", "Liquid Envy"), ("Iron Tune", "Iron Rune"), ("Chaos Rune", None), ("Sparc", "Spark"),
+                           ("Sivine Oru", "Divine Orb"), ("Divne Or", "Divine Orb"), ("Chaoss Orv", "Chaos Orb"), ("Irn Rne", "Iron Rune"), ("Made-up Map (Tier 15)", None), ("Uncut Made-up Gem (Level 25)", None), ("Seal: Part 2", None)):
             with self.subTest(name):
                 got = self.worth(stack(name))
                 self.assertEqual((got["name"], got["count"], got["price"]), (name, 2, None))
                 self.assertIn(f'I don\'t know the name "{name}"', got["why_unknown"])
                 self.assertEqual(near is not None, "closest" in got["why_unknown"])
                 self.assertIn(near or "", got["why_unknown"])
+
+    def test_a_new_item_can_have_any_class_and_rarity(self):
+        for cls, rarity in (("Runes", "Currency"), ("Runes", "Normal"), ("Support Gems", "Gem"), ("Some New Class", "Gem"), ("Stackable Currency", "Normal")):
+            with self.subTest(cls=cls, rarity=rarity):
+                self.assertIn("I don't know the name", self.worth(stack("Sivine Oru", cls=cls, rarity=rarity))["why_unknown"])
 
     def test_a_known_name_is_not_doubted(self):
         for name in ("Divine Orb", "Omen of Whittling", "Uncut Spirit Gem (Level 3)"):
