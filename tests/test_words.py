@@ -1,7 +1,8 @@
-"""What Farming says about Spirit. The engine's answers are made up."""
+"""What Farming says about Spirit, and how the gem list speaks of mana. The engine's answers are made up."""
 import unittest
 
 from common import Case, build, live
+import gems
 import progress
 import stage
 
@@ -45,6 +46,14 @@ class Farming(Case):
 
     def test_enough_spirit_asks_nothing(self):
         self.assertEqual(self.checks(Spirit=30, SpiritUnreserved=0)[0], {"build": (True, "Every requirement and the Spirit of your buffs are met.")})
+
+
+class Mana(unittest.TestCase):
+    def test_the_words_follow_the_measured_skill(self):
+        for kind, words in (("attack", "Mana per attack"), ("spell", "Mana per cast"), ("other", "Mana per use"), (None, "Mana per use")):
+            with self.subTest(kind=kind):
+                got = gems.effects({"shows": "TotalDPS", "kind": kind, "ManaCost": 10}, {"ManaCost": 12}, "Spark")
+                self.assertEqual([(e["name"], e["before"], e["after"], e["good"]) for e in got], [(f"{words} of Spark", 10, 12, False)])
 
 
 if __name__ == "__main__":

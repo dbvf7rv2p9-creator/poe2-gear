@@ -163,6 +163,10 @@ local function gems_test(a)
 			base[tostring(i)] = run(hit and i or home)
 		end
 		base[tostring(i)].shows = view[i]
+		local shown = list[view[i] ~= "none" and i or home]           -- the skill that was measured, which can be another than the main skill
+		local skills = shown.displaySkillList or {}
+		local types = (skills[math.min(shown.mainActiveSkill or 1, #skills)] or {}).skillTypes or {}
+		base[tostring(i)].kind = types[SkillType.Attack] and "attack" or types[SkillType.Spell] and "spell" or "other"
 	end
 	local function measure(i) return run(view[i] ~= "none" and i or home) end
 	local function fresh(name) return { nameSpec = name, level = 1, quality = 0, enabled = true, enableGlobal1 = true, enableGlobal2 = true, count = 1, statSet = {}, statSetCalcs = {} } end
@@ -806,7 +810,7 @@ def quality_ideas(me, guided):
 
 # ---------------------------------------------------------------- what the engine said
 LABELS = (("life", "Life", "Life"), ("energy_shield", "EnergyShield", "Energy shield"), ("evasion", "Evasion", "Evasion"), ("dps", "TotalDPS", "{} damage per second"),
-          ("hit", "AverageDamage", "{} damage per hit"), ("mana_cost", "ManaCost", "Mana per use of {}"), ("spirit", "SpiritUnreserved", "Free Spirit"))
+          ("hit", "AverageDamage", "{} damage per hit"), ("mana_cost", "ManaCost", "{mana} of {}"), ("spirit", "SpiritUnreserved", "Free Spirit"))
 ATTRIBUTES = (("Str", "Strength"), ("Dex", "Dexterity"), ("Int", "Intelligence"))
 
 
@@ -826,7 +830,7 @@ def effects(base, after, skill):
         x, y = base.get(key), after.get(key)
         if x is None or y is None or (abs(x - y) < 0.005 and stat not in ("dps", "hit")):
             continue
-        out.append({"stat": stat, "name": label.format(skill), "before": round(x), "after": round(y), "good": None if abs(x - y) < 0.005 else (y < x) if stat == "mana_cost" else y > x, "source": "engine"})
+        out.append({"stat": stat, "name": label.format(skill, mana=truth.words(base.get("kind"))["mana"]), "before": round(x), "after": round(y), "good": None if abs(x - y) < 0.005 else (y < x) if stat == "mana_cost" else y > x, "source": "engine"})
     return out
 
 
@@ -1235,7 +1239,7 @@ def left_out(idea, group, base, after, found):
         plain, full, swap = (found["trials"].get(f"{key} {idea['group']} {name}") or {"refused": "not asked"} for key in ("plain", "bonus", "bonus swap"))
         if idea["gem"] != HEAVY or old == name or any(x.get("refused") for x in (plain, full, swap)):
             continue
-        full = full | {"shows": base.get("shows")}
+        full = full | {"shows": base.get("shows"), "kind": base.get("kind")}
         looks, really = gain(base, plain), gain(full, swap)
         rise = gain(base, full)
         words = f"{name} stays. Path of Building only counts it after killing a shocked enemy; in the game Electrocuting the enemy also counts. Its bonus: {bonus}. Without a kill, taking {name} out instead of {old} looks like {looks:+.0f}% damage, on the enemy this list is ranked for. With the bonus running that swap is {really:+.0f}%."
@@ -1256,7 +1260,7 @@ def finish(ideas, me, found, stage, wanted):
     for idea in ideas:
         base, after, kind, have, group = found["base"].get(str(idea["group"])) or home, idea.get("result"), idea["kind"], idea["have"], by_at.get(idea["group"])
         if idea.get("start"):
-            base = idea["start"] | {"shows": base.get("shows")}
+            base = idea["start"] | {"shows": base.get("shows"), "kind": base.get("kind")}
         if group is None:
             base = home
         name, skill, lost, wait = idea["name"], whose(me, group, base), list(idea["breaks"]), []

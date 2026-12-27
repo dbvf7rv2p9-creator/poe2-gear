@@ -61,8 +61,7 @@ A pasted code does not update by itself. Paste a new one when your gear changes.
 - If Path of Building cannot read an item, the app cannot judge it.
 - The app checks that the Path of Building download is the file that GitHub lists. It cannot check who made that file.
 - Not tested yet: Windows 10, a PC without Chrome, and the searches on the live trade site.
-- Known mistakes in this version:
-  - Skills says "Mana per use" where it should say per attack or per cast.
+- Known mistakes are on the [issue list](../../issues).
 
 ## What it reads
 
