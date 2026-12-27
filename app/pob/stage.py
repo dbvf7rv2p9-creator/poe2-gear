@@ -607,19 +607,53 @@ def unchecked(summary):
         + [(f"the item in {slot}", slot) for slot in summary.get("unread") or []]
 
 
-@lru_cache(256)
-def usable_gem_level(skill, level):
-    """Highest natural level of this gem at a character level, from the engine's own skill files."""
+@lru_cache(1)
+def skill_gems():
+    """{skill gem: {"asks": {gem level: the character level it needs}, "Str", "Dex", "Int": the shares of its attribute formula}} from the engine's own files.
+    A gem is found by its name in Gems.lua, and its levels by the effect it names there, never by the name of an effect: crossbow ammunition has a second
+    effect with the gem's name, the shot, which asks for nothing. Left out, so nothing is said about them: gems with one fixed level, and a name whose gems ask for different levels."""
+    asks, out, unsure = {}, {}, set()
     for path in sorted((live.ENGINE / "Data/Skills").glob("*.lua")):
-        text = path.read_text(encoding="utf-8")
-        if f'name = "{skill}",' not in text:
+        for effect, body in re.findall(r'^skills\["([^"]+)"\] = \{\n(.*?)^\}', path.read_text(encoding="utf-8"), re.S | re.M):
+            asks[effect] = {int(n): int(need) for n, need in re.findall(r"^\t\t\[(\d+)\] = \{.*?\blevelRequirement = (\d+)", body, re.M)}
+    gems = live.ENGINE / "Data/Gems.lua"
+    for body in re.findall(r'^\t\["[^"]+"\] = \{\n(.*?)^\t\}', gems.read_text(encoding="utf-8") if gems.is_file() else "", re.S | re.M):
+        word = dict(re.findall(r'^\t\t(\w+) = "?([^"\n]*?)"?,$', body, re.M))
+        most = int(word.get("naturalMaxLevel") or 0)
+        levels = {n: need for n, need in asks.get(word.get("grantedEffectId"), {}).items() if n <= most}
+        if word.get("gemType") == "Support" or most < 2 or not levels:
             continue
-        for body in re.findall(r'^skills\["[^"]+"\] = \{\n(.*?)^\}', text, re.S | re.M):
-            if re.search(r'^\tname = "%s",' % re.escape(skill), body, re.M):
-                found = [int(n) for n, need in re.findall(r"^\t\t\[(\d+)\] = \{.*?\blevelRequirement = (\d+)", body, re.M) if int(need) <= level and int(n) <= 20]
-                if found:
-                    return max(found)
-    return None
+        gem = out.setdefault(word["name"], {"asks": levels} | {a: int(word.get("req" + a) or 0) for a in ("Str", "Dex", "Int")})
+        if gem["asks"] != levels:
+            unsure.add(word["name"])
+    return {name: gem for name, gem in out.items() if name not in unsure}
+
+
+def skill_gem(name):
+    return skill_gems().get(re.sub(r"^(Spectre|Companion): .*", r"\1: {0}", name or ""))        # a file names the monster behind it
+
+
+def usable_gem_level(name, level):
+    """The highest natural level of this skill gem that a character level allows, or None when that is not known. Every page asks here.
+    Attributes are named beside it, not counted in: gem_needs() says what that gem level asks for."""
+    gem = skill_gem(name)
+    return max((n for n, need in gem["asks"].items() if need <= level), default=None) if gem else None
+
+
+def gem_asks(name, gem_level):
+    """The character level that a natural level of this skill gem needs, or None."""
+    gem = skill_gem(name)
+    return gem["asks"].get(gem_level) if gem else None
+
+
+def gem_needs(name, gem_level):
+    """{attribute: how much a skill gem of this gem level needs}. Path of Building's own formula, which counts with the character level the gem asks for."""
+    gem, asks, out = skill_gem(name), gem_asks(name, gem_level), {}
+    for a, word in (("Str", "Strength"), ("Dex", "Dexterity"), ("Int", "Intelligence")) if asks is not None else ():
+        need = int((5 + (asks - 3) * 1.7) * (gem[a] / 100) ** 0.9 + 0.5) + 4 if gem[a] else 0
+        if need >= 8:
+            out[word] = need
+    return out
 
 
 def main_gem(summary):

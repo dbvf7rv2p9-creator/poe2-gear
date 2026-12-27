@@ -54,7 +54,6 @@ ATTRIBUTES = {"Str": "Strength", "Dex": "Dexterity", "Int": "Intelligence"}
 SLOTS = ("Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt")
 WORDS = {"Gems": "gems", "Weapon 1": "weapon", "Weapon 2": "off hand", "Ring 1": "first ring", "Ring 2": "second ring"}
 CAP = 75
-LEVELS = (1, 3, 6, 10, 14, 18, 22, 26, 31, 36, 41, 46, 52, 58, 64, 66, 72, 78, 84, 90)       # character level a skill gem of level 1 to 20 needs, PoE2DB
 REFERENCE = "Don't buy it from this list. Your steps are on Home."
 CAMPAIGN_SPIRIT = stage.campaign_spirit(100)
 AROUND = 1500                        # how much of the tree is sent around the next points, in the tree's own units
@@ -519,12 +518,11 @@ def bases():
 
 @lru_cache(None)
 def gem_data():
-    """name -> {tier, str, dex, int, family, support}"""
+    """name -> {tier, family, support}"""
     out = {}
     for block in re.findall(r'\n\t\["[^"]+"\] = \{(.*?)\n\t\},', (DATA / "Gems.lua").read_text(encoding="utf-8"), re.S):
         get = lambda key: (re.search(rf'\b{key} = "?([^",\n]*)', block) or (None, ""))[1]
-        out.setdefault(get("name"), {"tier": int(get("Tier") or 0), "family": get("gemFamily"), "support": "support = true" in block,
-                                     **{a: int(get("req" + a.title()) or 0) for a in ("str", "dex", "int")}})
+        out.setdefault(get("name"), {"tier": int(get("Tier") or 0), "family": get("gemFamily"), "support": "support = true" in block})
     return out
 
 
@@ -730,22 +728,6 @@ def weak_points(g, index):
     if any(gem["level"] >= 20 for group in g.skills for gem in group["gems"]) and g.level < 90:
         out.append({"what": "gem levels", "text": f"The file shows level 20 gems on a level {g.level} character. Level 20 gems need character level 90."})
     return out
-
-
-def gem_need(name, level):
-    """Attributes a skill gem of this gem level needs. Path of Building's own formula, which counts with the character level the gem asks for."""
-    out, asks = {}, LEVELS[max(1, min(level, 20)) - 1]
-    for a, word in (("str", "Strength"), ("dex", "Dexterity"), ("int", "Intelligence")):
-        share = gem_data().get(name, {}).get(a, 0)
-        need = int((5 + (asks - 3) * 1.7) * (share / 100) ** 0.9 + 0.5) + 4 if share else 0
-        if need >= 8:
-            out[word] = need
-    return out
-
-
-def gem_level(level):
-    """The highest skill gem level this character level can use."""
-    return sum(1 for need in LEVELS if need <= level)
 
 
 def lower(name):
@@ -1797,22 +1779,23 @@ def flask_plan(b, level, stage, fits):
     return out
 
 
-def gem_plan(b, stage, level, g, fits):
+def gem_plan(b, stage_, level, g, fits):
     """The skills and supports of this stage, in the order of the guide or note. gems.py ranks them."""
     own = [(x["gems"][0]["name"], []) for x in b.skills if x["gems"] and not x["gems"][0]["support"] and x["gems"][0]["name"] not in GRANTED | BASIC]
     wanted = list(dict(own).items()) if not fits else CAMPAIGN_GEMS if level < 65 else [(x["gems"][0]["name"], [s["name"] for s in x["gems"][1:] if s["support"]]) for x in g.skills if x["gems"] and x["gems"][0]["name"] not in GRANTED]
-    top, skills, supports = gem_level(level), [], []
+    skills, supports = [], []
     for skill, links in wanted:
+        top = stage.usable_gem_level(skill, level)
         place, mine, group = told(skill, "skill gem"), b.gem(skill), b.group(skill)
         ready = (place.get("level") or 1) <= level
         kind = (where(skill, "skill gem") or {}).get("uncut", "Uncut Skill Gem")
-        uncut = told(f"{kind} (Level {top})", "uncut gem")
-        aim = {"name": skill, "art": {"kind": "gem", "name": skill}, "have": bool(mine), "level_now": mine["level"] if mine else None, "level_aim": top, "level": LEVELS[top - 1], "attributes": gem_need(skill, top),
-               "ready": ready, "spirit": spirit_costs().get(skill), "where": place, "level_from": uncut | {"name": f"{kind} (Level {top})"}, "cost": price(f"{kind} (Level {top})"),
-               "stand_in": f"Level {max(1, top - 2)} is enough to start. Its uncut gem is easier to find, and the skill is weaker until you raise it." if top > 2 else None, "links": [link("See your skills", "skills", skill)],
+        need = f"{kind} (Level {top})" if top else None      # without a known level nothing is said about one
+        aim = {"name": skill, "art": {"kind": "gem", "name": skill}, "have": bool(mine), "level_now": mine["level"] if mine else None, "level_aim": top, "level": stage.gem_asks(skill, top), "attributes": stage.gem_needs(skill, top),
+               "ready": ready, "spirit": spirit_costs().get(skill), "where": place, "level_from": told(need, "uncut gem") | {"name": need} if need else None, "cost": price(need) if need else no_price("It is not known which gem level you can use."),
+               "stand_in": f"Level {max(1, top - 2)} is enough to start. Its uncut gem is easier to find, and the skill is weaker until you raise it." if top and top > 2 else None, "links": [link("See your skills", "skills", skill)],
                "why": "Its gem level raises its damage, and it costs nothing to use the gems you find." if skill not in spirit_costs() else f"It works on its own once you set aside {spirit_costs()[skill]} Spirit."}
         aim["missing"] = [f"You have {b.stats.get(a, 0):.0f} {n}. Level {top} needs {aim['attributes'][n]}." for a, n in ATTRIBUTES.items() if aim["attributes"].get(n, 0) > b.stats.get(a, 0)] if b.measured else None
-        if mine and mine["level"] > top:
+        if mine and top and mine["level"] > top:
             aim["note"] = f"Your file shows level {mine['level']}, which your character level cannot use yet."
         skills.append(aim)
         have = {x["name"] for x in (group or {"gems": []})["gems"]}

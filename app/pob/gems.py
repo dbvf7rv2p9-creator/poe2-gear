@@ -31,7 +31,6 @@ import stage as truth
 
 GUIDES = HERE.parent / "guides"      # empty in this version
 STAGES = (("Early.xml", 75, "Early"), ("midgame.xml", 85, "midgame"), ("Hybrid Endgame.xml", 90, "Hybrid"))
-LEVELS = (1, 3, 6, 10, 14, 18, 22, 26, 31, 36, 41, 46, 52, 58, 64, 66, 72, 78, 84, 90)     # character level each skill gem level needs (PoE2DB)
 ORBS = {3: "Lesser Jeweller's Orb", 4: "Greater Jeweller's Orb", 5: "Perfect Jeweller's Orb"}  # they set this many support sockets; a new gem has 2
 SLOTS = 5
 FULL_LEVEL = 65                                              # from here on a real character has quest rewards
@@ -597,10 +596,6 @@ def stage_of(level, stage):
     return {"now": now, "next": min(now + 1, 2), "endgame": 2}[stage]
 
 
-def usable(level):
-    return sum(need <= level for need in LEVELS)
-
-
 # ---------------------------------------------------------------- prices
 def bill(parts):
     """The price of the whole change. One unknown part makes the whole unknown; the known rest is named beside it."""
@@ -637,12 +632,15 @@ def cut_from(name):
 # ---------------------------------------------------------------- what could change
 def level_ideas(me, stage, target_level, main_two):
     ideas = []
-    top = {"now": usable(me["level"]), "next": usable(max(target_level, me["level"])), "endgame": 20}[stage]
     for group in me["groups"]:
         for gem in group["active"]:
-            now = min(gem["level"], usable(me["level"]))     # a guide file can show levels this character cannot use yet
-            if about(gem["name"])["tier"] == 0 or gem["level"] > now >= top or gem["corrupted"]:
-                continue                                     # an ascendancy skill grows by itself, a corrupted gem cannot be changed
+            today = truth.usable_gem_level(gem["name"], me["level"])
+            if today is None or about(gem["name"])["tier"] == 0:
+                continue                                     # an ascendancy skill grows by itself
+            top = {"now": today, "next": truth.usable_gem_level(gem["name"], max(target_level, me["level"])), "endgame": truth.usable_gem_level(gem["name"], 100)}[stage]
+            now = min(gem["level"], today)                   # a guide file can show levels this character cannot use yet
+            if gem["level"] > now >= top or gem["corrupted"]:
+                continue                                     # a corrupted gem cannot be changed
             inside = gem["name"] != group["skill"]
             label = f"{gem['name']} inside {group['skill']}" if inside else gem["name"]
             weight = WEIGHT.get(group["skill"], .3) if main_two["guide"] else 1 if group is me["main"] else .3
@@ -653,8 +651,8 @@ def level_ideas(me, stage, target_level, main_two):
                 if dear:
                     goals = [top - 1] + ([top] if not inside and group["skill"] in main_two["skills"] else [])
                     spare = f"Level {top} costs {last['text']}; for this skill that one level is a waste." if len(goals) == 1 else None
-            if now < usable(me["level"]) < goals[0] and not inside:
-                goals.insert(0, usable(me["level"]))         # the step he can take today
+            if now < today < goals[0] and not inside:
+                goals.insert(0, today)                       # the step he can take today
             for goal in goals:
                 have = now >= goal
                 idea = {"kind": "level", "name": f"{label} level {goal}", "gem": gem["name"], "skill": group["skill"], "group": group["at"], "weight": weight, "have": have, "level": goal,
@@ -666,14 +664,14 @@ def level_ideas(me, stage, target_level, main_two):
                 if gem["level"] > now:
                     idea["from"] = {"group": group["at"], "gem": gem["name"], "level": now}
                     idea["why"] += f" Compared with level {now}, the highest for your character level."
-                if goal > usable(me["level"]):
-                    idea["from_level"] = LEVELS[goal - 1]
+                if goal > today:
+                    idea["from_level"] = truth.gem_asks(gem["name"], goal)
                 if spare and goal == goals[-1]:
                     idea["why"] += " " + spare
                 price = None if have else rates.price(uncut(gem["name"], goal))["divine"]
                 later = [(p["divine"], t, p["text"]) for t in range(goal + 1, 21) if price and (p := rates.price(uncut(gem["name"], t)))["divine"] and p["divine"] < price / 2]
                 if later:
-                    idea["cheaper"] = {"name": uncut(gem["name"], min(later)[1]), "text": f"Level {min(later)[1]} costs only {min(later)[2]}. You can use it from character level {LEVELS[min(later)[1] - 1]}."}
+                    idea["cheaper"] = {"name": uncut(gem["name"], min(later)[1]), "text": f"Level {min(later)[1]} costs only {min(later)[2]}. You can use it from character level {truth.gem_asks(gem['name'], min(later)[1])}."}
                 if goal == top and dear and top - 1 in goals:
                     idea["cheaper_level"] = top - 1
                 ideas.append(idea)
@@ -725,9 +723,10 @@ def skill_ideas(me, wanted, title):
     # What goes first when every place is taken: skills the guide does not use, then the least important ones of the guide.
     leave = sorted((g for g in me["groups"] if not g["granted"] and g is not me["main"] and g["skill"] not in GUIDE_MAIN), key=lambda g: (g["skill"] in wanted, g["skill"] in DEFENCE, any(g["skill"] in x for x in NEEDS.values()), WEIGHT.get(g["skill"], .3), -g["at"]))
     for name, setup in wanted.items():
-        if name in mine or about(name)["tier"] == 0:
+        level = truth.usable_gem_level(name, me["level"])
+        if name in mine or about(name)["tier"] == 0 or level is None:
             continue
-        links, level, tier = [n for n in setup["links"] if n not in NEVER.get(name, ())], usable(me["level"]), about(name)["tier"]
+        links, tier = [n for n in setup["links"] if n not in NEVER.get(name, ())], about(name)["tier"]
         last, near = rates.price(uncut(name, level))["divine"], rates.price(uncut(name, level - 1))["divine"]
         if last and near and last > 10 * near and level > tier:
             level -= 1                                       # the dear last level can wait
@@ -766,8 +765,8 @@ def skill_ideas(me, wanted, title):
                 "package": {"gem": name, "level": level, "inside": list(setup["inside"]), "supports": links, "remove": None},
                 "alone": {"new": name, "level": level, "inside": [{"name": n, "level": level} for n in setup["inside"]], "supports": links, "remove": [g["at"] for g in leave if g["skill"] not in NEEDS.get(name, ())]},
                 "change": {"new": name, "level": level, "inside": [(n, level) for n in setup["inside"]], "links": links, "on": own["gem"]["at"] if own else None}}
-        if level > usable(me["level"]):
-            idea["from_level"] = LEVELS[level - 1]
+        if level > truth.usable_gem_level(name, me["level"]):
+            idea["from_level"] = truth.gem_asks(name, level)
         ideas.append(idea)
     return ideas
 
@@ -938,7 +937,7 @@ def verdict(before, after, main, skill):
     s, was, out = after["stats"], before["stats"], []
     out += missing(was, s)
     old = dict((n, l) for n, l, _ in truth.too_high(before)[0])
-    out += [f"from level {LEVELS[min(l, 20) - 1]} ({name})" for name, l, _ in truth.too_high(after)[0] if l > old.get(name, 0)]
+    out += [f"from level {truth.gem_asks(name, min(l, 20))} ({name})" for name, l, _ in truth.too_high(after)[0] if l > old.get(name, 0)]
     if after.get("unfit"):
         out.append(f"with a skill that {' and '.join(after['unfit'])} can support")
     found, known = truth.judge(after), truth.judge(before)[1]

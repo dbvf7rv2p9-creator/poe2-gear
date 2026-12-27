@@ -583,7 +583,8 @@ def report(build, players=(), boss=None, part=None):
     speak, doubt = plain.get("words") or stage.words(None), next((p["text"] for p in problems if not p["sure"]), None)
     allowed = stage.usable_gem_level(skill, level) if skill else None
     if allowed:
-        wanted["gem_level"] = (allowed, "the highest your character level allows", "game data")
+        lacks = [f"{n} {word} (you have {have:.0f})" for word, n in stage.gem_needs(skill, allowed).items() if (have := plain["stats"].get(word[:3])) is not None and have < n]
+        wanted["gem_level"] = (allowed, "the highest your character level allows" + (f". Level {allowed} also needs {' and '.join(lacks)}" if lacks else ""), "game data")
     example = reference.example(at) if me else None
     if later:
         no_guide = WAIT
