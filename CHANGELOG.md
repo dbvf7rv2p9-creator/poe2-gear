@@ -44,6 +44,7 @@ What players notice, newest first.
 - Tracker says which version of a boss fight its times are for. If there is a quest and a repeat version, you choose.
 - Farming shows what each big goal needs, instead of waiting for goals that you had no way to tick off.
 - "Why am I dying?" points out more answers that can't both be right.
+- Market checks a minimum that you change the same way as one that you add. It says when a search for a rare item also includes other bases.
 
 ## 0.1.0
 
