@@ -990,6 +990,11 @@ def judge(summary):
         (unusable if re.search(r"do not meet|do not have enough|cannot|too many|exceed", line, re.I) else warnings).append(line + ".")
     gem = main_gem(summary)
     if not gem or summary.get("main_skill") in BASIC or not (skill_damage(s) or s.get("AverageDamage")):
+        if gem:
+            import market
+            weapon = next((i.get("base") for i in summary.get("gear") or [] if i.get("slot") == "Weapon 1"), None)
+            if weapon and (market.base_of(weapon) or {}).get("kind") == "Wand" and market.weapons_for(gem["name"]) == ["Quarterstaff"]:
+                return None, [f"{gem['name']} needs a quarterstaff.", *unusable], warnings
         unusable.insert(0, "No main attack with damage was found. Choose your main damage skill in Path of Building and export again.")
         return None, unusable, warnings
     return gem["name"], unusable, warnings

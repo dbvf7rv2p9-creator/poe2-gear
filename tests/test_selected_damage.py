@@ -34,6 +34,16 @@ class SelectedDamage(Case):
         found = summary(AverageDamage=8, TotalDPS=17, CombinedDPS=22)
         self.assertEqual(progress.numbers(found, None, None, None, None, stage.judge(found)[0])['dps'], 17)
 
+    def test_an_incompatible_weapon_names_the_requirement(self):
+        import market
+        self.swap(market, "weapons_for", lambda _: ["Quarterstaff"])
+        self.swap(market, "base_of", lambda _: {"kind": "Wand"})
+        found = summary(AverageDamage=0, TotalDPS=0)
+        found["gear"] = [{"name": "Made-up Wand", "slot": "Weapon 1", "base": "Made-up Wand", "required_level": 1}]
+        skill, warnings, _ = stage.judge(found)
+        self.assertIsNone(skill)
+        self.assertEqual(warnings, ["Made-up volley needs a quarterstaff."])
+
     def test_disabled_gem_cannot_be_the_main_damage_skill(self):
         found = summary(AverageDamage=8, TotalDPS=17)
         found['skills'][0]['gems'][0]['off'] = True
