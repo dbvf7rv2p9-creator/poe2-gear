@@ -177,4 +177,12 @@ class Spirit(Case):
         self.assertEqual(gems.spirit_idea(me, {"base": {"1": {"SpiritUnreserved": -20}}, "trials": {"off 2": {"SpiritUnreserved": 30}}}, False), [])
 
     def test_the_page_shows_it(self):
-        self.assertIn("g.spirit_text", (POB / "app.html").read_text(encoding="utf-8"))
+        """Also for a gem he has and that is not raised now. Such a row names no place and no price."""
+        page = (POB / "app.html").read_text(encoding="utf-8")
+        self.assertIn('g.spirit_text?div("small",g.spirit_text)', page)
+        kept = page[page.index("gems:[...(d.gems||[]),...(d.supports||[])].filter("):]
+        self.assertIn("g.spirit_text||", kept[:kept.index("jewels:")])
+        self.assertIn("(!g.have||g.level_aim>g.level_now)", page)
+        self.assertIn("buy(g)?cost(g.cost):null", page)
+        gem_, _ = self.plan(SNIPER, 20)                      # a gem that is as high as his level allows, or higher, still says it
+        self.assertTrue(gem_["have"] and gem_["level_aim"] <= gem_["level_now"] and gem_["spirit_text"])
