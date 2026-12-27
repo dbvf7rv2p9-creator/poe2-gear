@@ -41,6 +41,9 @@ What players notice, newest first.
 - "Look at finished ones" in Craft no longer compares with items that are weaker than what the recipe always gives. For the evasion chest it asks for evasion.
 - Passive tree names the attribute to choose on the way and lists every point in order. It names what to fix first when you can't use your weapon or skill yet.
 - Passive tree uses the tree version your build was saved with. It marks points of only one weapon set, and says when a jewel opens points that it can't count.
+- Tracker says which version of a boss fight its times are for. If there is a quest and a repeat version, you choose.
+- Farming shows what each big goal needs, instead of waiting for goals that you had no way to tick off.
+- "Why am I dying?" points out more answers that can't both be right.
 
 ## 0.1.0
 
