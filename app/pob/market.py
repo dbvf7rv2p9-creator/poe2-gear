@@ -1322,6 +1322,8 @@ def draft(what, mode="flexible", build=None, item_level=None, item=None):
         level = item_level or need.get("item_level") or build["level"] or 100
         aim = advice(need)
         only = aim["base"] if aim and base == aim["base"] and need.get("only_base") is not False else None
+        if not category and base in bases():
+            only = base                             # the site has no category for a few item types, such as traps: then only the exact one is asked for
         try:
             first, second = (need.get("must"), need.get("nice")) if "must" in need or "nice" in need or not slot else slot_wants(slot, build, base, level)
         except NoLines as why:

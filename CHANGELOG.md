@@ -37,6 +37,7 @@ What players notice, newest first.
 - Market says what is wrong when you note a price that is not above 0.
 - The button at the top says "Build and league", because the league is chosen there, too. After you choose another saved build, the app suggests the league you used last.
 - Prices leads on to Market, where you can compare your item yourself.
+- A search for an item type without its own category on the trade site, such as a trap, asks for exactly that item type.
 
 ## 0.1.0
 

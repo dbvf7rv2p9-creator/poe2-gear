@@ -38,6 +38,10 @@ class Death(Case):
         self.assertEqual(hit(930, "fire")["sure"], "likely")
         self.assertIn("may have been enough", hit(880, "chaos", "fire", split_chaos="only hits", split_fire="only hits")["because"][0])
 
+    def test_only_damage_over_time_is_no_hit(self):
+        for more in ({}, {"damage_types": ["fire"]}, {"hits": "not sure"}):
+            self.assertEqual(cause("map_modifiers", place="map", map_tier=7, map_modifiers=["critical hits"], split="only over time", **more)["sure"], "possible", more)
+
     def test_a_knockdown_needs_a_hit(self):
         for hits, sure in ((None, "possible"), ("not sure", "possible"), ("none", "possible"), ("one", "likely"), ("several", "likely")):
             with self.subTest(hits):

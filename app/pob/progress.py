@@ -1085,7 +1085,7 @@ def death(answers):
 
     names = lambda found: " and ".join(sorted(found))
     lowering, bigger = (mods or set()) & {"lower maximum resistance", "penetration"}, (mods or set()) & {"extra damage", "critical hits"}
-    no_hit = hits == "none" or every("only over time")
+    no_hit = hits == "none" or split == "only over time" or every("only over time")
     only_hits = (mods or set()) & {"critical hits", "penetration"} if no_hit else set()          # neither does anything to damage over time
     bigger, lowering = bigger - only_hits, lowering - only_hits
     if place == "campaign":

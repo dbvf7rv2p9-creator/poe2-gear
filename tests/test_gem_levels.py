@@ -95,7 +95,38 @@ class GemLevels(Case):
         amulet = {"slot": "Amulet", "level": 52, "needs": {"str": 0, "dex": 0, "int": 0}, "has": {"str": 0, "dex": 0, "int": 0}, "off": True}
         found = gearplan.held_back(facts | {"worn": [amulet, less]})
         self.assertIn("level 12 needs 46 Dexterity (you have 15)", found[0])
-        self.assertGreater(gearplan.shortage(facts | {"worn": [less]}), gearplan.shortage(facts | {"worn": [row]}))
+
+    def test_the_list_refuses_damage_that_does_nothing_yet(self):
+        """List.add() itself: 46 Strength are needed. One more point, paid, is no reason to buy damage."""
+        def state(strength):
+            has = {"str": strength, "dex": 60, "int": 7}
+            worn = [{"slot": "Amulet", "level": 52, "needs": {"str": 0, "dex": 0, "int": 0}, "has": has, "off": True}, {"slot": "Gems", "level": 0, "needs": {"str": 46, "dex": 46, "int": 0}, "has": has}]
+            facts = self.summary(12, Str=60, Dex=60) | {"worn": worn}
+            return SimpleNamespace(facts=facts, stats=facts["stats"])
+        self.swap(gearplan, "State", lambda path: state(path))
+        self.swap(gearplan, "broken", lambda old, new: [])
+        self.swap(gearplan, "effects", lambda *a: [])
+        self.swap(gearplan, "bill", lambda buy: {"exalted": 5, "divine": 0, "text": "5 Exalted", "why_unknown": None})
+        for damage, plus, buy, after, stays in ((100, 100, {"x": 1}, 11, False), (100, 100, {"x": 1}, 12, False), (100, 100, {"x": 1}, 46, True), (100, 100, {}, 12, True), (20, 80, {"x": 1}, 12, True)):
+            with self.subTest(damage=damage, buy=buy, after=after):
+                self.swap(gearplan, "balance", lambda *a: {"gains": [], "small": [], "losses": [], "plus": plus, "minus": 0, "damage": damage, "order": plus})
+                plan = object.__new__(gearplan.List)
+                plan.b, plan.start, plan.useless = None, state(11), set()
+                plan.clear()
+                self.assertEqual(plan.add("a", "item", "Made-up step", after, buy=buy), stays)
+                self.assertEqual([s["title"] for s in plan.left_out], [] if stays else ["Made-up step"])
+
+    def test_another_copy_of_the_main_gem_stops_nothing(self):
+        for extra, stops in (({"enabled": True}, False), ({"enabled": True, "main": True}, True)):
+            facts = self.summary(12, Str=60, Dex=60, ReqStr=70)
+            copy = {"main": False, "gems": [{"name": ROUNDS, "level": 19, "support": False}]} | extra
+            facts["skills"] = [copy, *facts["skills"]] if stops else [*facts["skills"], copy]
+            facts["warnings"] = [f"You do not meet the Strength requirement of {ROUNDS}"]
+            with self.subTest(extra):
+                whole, other = gems.first_fixes(facts)
+                self.assertEqual(bool(whole), stops)
+                self.assertNotIn(ROUNDS, other)
+                self.assertEqual(bool(gems.not_usable(facts, {"Str": 60, "Dex": 60, "Int": 7}, [], ROUNDS)), stops)
 
     def test_a_level_that_is_too_high_is_a_problem(self):
         self.assertEqual(stage.too_high(self.summary(12))[0], [])

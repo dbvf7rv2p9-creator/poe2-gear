@@ -997,16 +997,19 @@ def first_fixes(summary):
     """([what keeps his weapon or main skill from being used], {other skill: its line}), in the words of stage.py. The rest of its lines stops no purchase."""
     main, lines, _ = truth.judge(summary)
     high, gear = truth.too_high(summary)
-    high, late, stats = {name for name, _, _ in high}, {slot for _, slot, _ in gear}, summary["stats"]
+    own = (truth.main_gem(summary) or {}).get("level")                       # another copy of the same gem stops nothing here
+    main_high = any(name == main and own in (None, level) for name, level, _ in high)
+    high, late, stats = {name for name, _, _ in high if name != main or main_high}, {slot for _, slot, _ in gear}, summary["stats"]
     worn = [i for i in summary.get("gear") or [] if i.get("slot") in ("Weapon 1", "Weapon 2") and i.get("base") in weapon_bases()]       # a quiver or shield is no weapon
     names, whole, other = [str(i.get("name")).removeprefix("Guide item, ") for i in worn], [], {}
     for line in lines:
         word = line.split(":")[0]
         short = next((s for s, long in ATTRIBUTES if long == word), None)
         if short:                                            # the engine names only the item that asks for most, so the weapon's own need is looked up too
-            stops = any(n in line for n in (*names, main) if n) or any(weapon_bases()[i["base"]].get(short, 0) > (stats.get(short) or 0) for i in worn)
+            asks = main and main in line and (not own or not truth.gem_needs(main, own) or word in truth.gem_lacks(main, own, stats))
+            stops = asks or any(n in line for n in names if n) or any(weapon_bases()[i["base"]].get(short, 0) > (stats.get(short) or 0) for i in worn)
         else:
-            stops = word == "Item level" and any(i["slot"] in late for i in worn) or word == "Gem level" and main in high
+            stops = word == "Item level" and any(i["slot"] in late for i in worn) or word == "Gem level" and main_high
         if stops:
             whole.append(line)
         elif word == "Gem level":
@@ -1021,7 +1024,7 @@ def not_usable(summary, stats, worn, main):
     for i in summary.get("gear") or []:
         if i.get("slot") in off and i.get("slot") in ("Weapon 1", "Weapon 2") and i.get("base") in weapon_bases():
             out.append(f"You can't use your {str(i.get('name')).removeprefix('Guide item, ')} yet" + (f": without the items you can't use, you have {has}." if has else "."))
-    level = max((g.get("level") or 0 for group in summary.get("skills") or [] if group.get("enabled", True) for g in group["gems"] if g["name"] == main and not g.get("off")), default=0)
+    level = (truth.main_gem(summary) or {}).get("level")
     if stats and level and (lacks := truth.gem_lacks(main, level, stats, known_only=True)):
         out.append(f"{main} level {level} needs {truth.in_words(lacks)}, without the items you can't use.")
     return out

@@ -955,11 +955,6 @@ FALLS = (("Mana", "mana"), ("ManaRegenRecovery", "mana regained a second"), ("Ar
 RISES = (("ManaCost", "mana for each use"), ("ManaPerSecondCost", "mana spent a second"))
 
 
-def shortage(facts):
-    """How much he lacks in all for what he wears and uses."""
-    return sum(need - have for need, have in lacking(facts).values())
-
-
 def held_back(facts):
     """[why his weapon or main skill can't be used in the game], as on Skills. [] when it can, or when that is not known."""
     main, worn = stage.judge(facts)[0], rows(facts.get("worn"))
@@ -1320,8 +1315,8 @@ class List:
             return False
         if least is not None and (told_["plus"] < least or told_["plus"] < CLEARLY * told_["minus"]):
             return False
-        if buy != {} and told_["damage"] > 0 and (held := held_back(self.at.facts)) and shortage(new.facts) >= shortage(self.at.facts):
-            rest = told_["plus"] - more_ - told_["damage"] * POINTS["damage"]         # what it gives while his main skill can't be used
+        if buy != {} and told_["damage"] > 0 and (held := held_back(new.facts)):
+            rest = told_["plus"] - more_ - told_["damage"] * POINTS["damage"]         # what it gives while his main skill still can't be used
             if rest < ENOUGH or rest < CLEARLY * told_["minus"]:
                 self.left_out.append({"title": title, "because": [f"Fix this first, because more damage does nothing until then: {held[0]}"]})
                 return False
