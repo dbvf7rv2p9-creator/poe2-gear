@@ -915,7 +915,7 @@ def trial(b, ids):
     return got["stats"] if got["passives_used"] == b.facts["passives_used"] + len(set(ids) - b.nodes) else None
 
 
-def tree_picks(b, points, most=15):
+def tree_picks(b, points, most=15, candidates=None):
     """(the next passives in order, [skipped ones], the numbers after them)"""
     version = tree_version(saved_spec(b.path))
     try:
@@ -926,7 +926,10 @@ def tree_picks(b, points, most=15):
     index = choose_stage(b)[0] if fits else len(STAGES)
     theirs = allocated(guide_file(index))[0] if fits else set()
     later = [(STAGES[n][1], allocated(guide_file(n))[0]) for n in range(index + 1, len(STAGES))]
-    around = rows(ask(b.path, "nodes", depth=points, limit=14)["nodes"])
+    candidates = ask(b.path, "nodes", depth=points, limit=14) if candidates is None else candidates
+    if candidates.get("path_jewels"):
+        return [], {}, b.stats
+    around = rows(candidates["nodes"])
     taken, stats, left, picks, skipped = set(), b.stats, points, [], {}
     while left and len(picks) < most:
         paths = walk(b.general | taken, left, nodes)
@@ -982,7 +985,10 @@ def tree_next(snap, points=6):
     if why or not b.main:
         why = why or next(iter(b.unusable), "Choose a main damage skill in Path of Building and export again.")
         return out | empty | {"none": why} | tree_map(b, ())
-    picks, skipped, stats = tree_picks(b, points)
+    candidates = ask(b.path, "nodes", depth=points, limit=14)
+    if jewels := rows(candidates.get("path_jewels")):
+        return out | empty | {"none": f"I can't count the extra paths opened by {listed(dict.fromkeys(jewels))}."} | tree_map(b, ())
+    picks, skipped, stats = tree_picks(b, points, candidates=candidates)
     used = sum(p["cost"] for p in picks)
     out |= {"used": used, "left": points - used, "picks": picks, "after": effects(b.stats, stats, b), "skipped": [{"name": n, "why": w} for n, w in skipped.items()], "stage": None, "unused_by_guide": None,
             "none": None if picks else f"I found no notable within {points} point{'s' * (points > 1)} that makes a difference Path of Building can measure."} | tree_map(b, picks)

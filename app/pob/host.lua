@@ -246,7 +246,15 @@ end
 function cmd.nodes(a)
 	open(a.xml); if a.skill then assert(selectSkill(a.skill), "skill not socketed"); recalc() end
 	local calc, base = build.calcsTab:GetMiscCalculator()
-	local b, r = pick(base), {}
+	local b, r, pathJewels = pick(base), {}, {}
+	for socket, id in pairs(build.spec.jewels or {}) do
+		local item = build.itemsTab.items[id]
+		local j = item and item.jewelData
+		if build.spec.allocNodes[socket] and j and not j.limitDisabled and (j.intuitiveLeapLike or j.fromNothingKeystone or j.alternateClassStart) then
+			pathJewels[#pathJewels + 1] = plain(item.title or item.name)
+		end
+	end
+	table.sort(pathJewels)
 	for id, node in pairs(build.spec.nodes) do
 		if not node.alloc and node.path and not node.ascendancyName and (node.type == "Notable" or node.type == "Keystone") and #node.path <= (a.depth or 6) then
 			local add = {}
@@ -261,7 +269,7 @@ function cmd.nodes(a)
 	end
 	table.sort(r, function(x, y) return x.per_point > y.per_point end)
 	while #r > (a.limit or 25) do table.remove(r) end
-	return { base = b, nodes = r }
+	return { base = b, nodes = r, path_jewels = pathJewels }
 end
 
 -- A guide exported for the game's Build Planner: PoB reads the tree and gems, the gear comes from its slot notes.

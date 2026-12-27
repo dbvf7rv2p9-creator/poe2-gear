@@ -83,6 +83,18 @@ class Tree(Case):
         self.assertEqual(result["nodes"], [])
         self.assertIn("older passive tree", result["none"])
 
+    def test_a_path_changing_jewel_is_named_instead_of_no_notable(self):
+        self.tree_file("0_4", "Old name", 10)
+        b = self.saved_old_build()
+        b.main, b.stats, b.words, b.general = "Made-up Shot", {}, {"rate": "Attacks per second"}, b.nodes
+        self.swap(gearplan, "Build", lambda _: b)
+        self.swap(gearplan, "held_back", lambda _: [])
+        self.swap(gearplan, "ask", lambda *_, **kw: {"nodes": [], "path_jewels": ["Made-up Radius Jewel"]})
+        found = gearplan.tree_next.__wrapped__(None, 1)
+        self.assertIn("Made-up Radius Jewel", found["none"])
+        self.assertNotIn("no notable", found["none"])
+        self.assertEqual((found["used"], found["picks"]), (0, []))
+
     def test_movement_speed_is_shown_in_percent(self):
         b = types.SimpleNamespace(words={"rate": "Attacks per second"}, enemy="an ordinary monster")
         found = gearplan.effects({"EffectiveMovementSpeedMod": 1.31}, {"EffectiveMovementSpeedMod": 1.35}, b)
