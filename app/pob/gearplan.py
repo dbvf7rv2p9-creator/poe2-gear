@@ -73,6 +73,7 @@ PRIZES = {"Belt": ("Headhunter",), "Body Armour": ("Pragmatism", "Morior Invictu
 PRIZE_JEWELS = ("Heart of the Well", "Prism of Belief", "Against the Darkness", "From Nothing", "Megalomaniac", "Split Personality")
 # The only recipes this version offers. None of their steps can remove a line. For every other slot the advice is to buy.
 CRAFTS = {"Body Armour": "chest-budget", "Gloves": "gloves-budget", "Boots": "boots-budget", "Ring 1": "ring-budget", "Ring 2": "ring-budget", "Belt": "belt-budget"}
+ATTACK_CRAFTS = ("gloves-budget", "ring-budget")                  # flat attack damage does nothing for spells
 WAIT = "Still being measured in Path of Building."
 RETRY = 30                          # seconds before a background run that failed is tried again
 KEEP = 300                          # engine answers kept on disk
@@ -1705,7 +1706,7 @@ def steps(snap):
 # ---------------------------------------------------------------- the plan
 def slot_card(b, slot, level):
     """What needs no engine: his item, where such items come from and how to make one."""
-    mine, craft = b.gear.get(slot), craft_for(slot, level)
+    mine, craft = b.gear.get(slot), craft_for(b, slot, level)
     return {"slot": slot, "called": called(slot, mine and mine["base"]), "art": None, "yours": title(mine), "keep": None, "aim": None, "stand_in": None, "stand_in_text": None, "where": rare_places(b, slot, None, level, craft), "level": None, "attributes": {}, "missing": None,
             "cost": no_price(RARE_COST), "craft": craft, "effects": [], "gains": [], "losses": [], "gives_up": [], "breaks": [], "links": slot_links(slot, craft), "why": None, "step": None, "measured": False, "why_unknown": WAIT}
 
@@ -1809,15 +1810,23 @@ def target_level(b, stage):
     raise ValueError('stage must be "now", "next" or "endgame"')
 
 
-def craft_for(slot, level):
-    """One of the five cheap recipes with its price, or the advice to buy. Expensive recipes are held back in this version."""
+def suits(b, r):
+    """Can this character use what the recipe makes? All five add Life, two add attack damage, and their bases need attributes."""
+    if not b.measured or b.stats.get("ChaosInoculation") or r["id"] in ATTACK_CRAFTS and b.facts.get("main_kind") != "attack":
+        return False
+    made = [info for name, info in bases().items() if re.search(rf"\b{re.escape(name)}\b", r["bases"])]
+    return any(all((info.get(a) or 0) <= (b.stats.get(a.title()) or 0) for a in ("str", "dex", "int")) for info in made)
+
+
+def craft_for(b, slot, level):
+    """One of the five cheap recipes with its price when it suits him, or the advice to buy. Expensive recipes are held back in this version."""
     if level < 65:
         return {"recipe": None, "title": "Improve a white or blue one", "source": "notes: crafting", "material_cost": None,
                 "steps": ["Pick up a white item of the right base.", "Use an Orb of Transmutation, then an Orb of Augmentation.", "If both modifiers help, use a Regal Orb. Keep Exalted Orbs for gear you will wear for long."]}
     r = next((r for r in recipes.RECIPES if r["id"] == CRAFTS.get(slot) and r["item_level"] <= level), None)
-    if not r:
+    if not r or not suits(b, r):
         return {"recipe": None, "title": "Buy it", "source": None, "material_cost": None, "steps": ["Open the search for this slot.", "Compare a few before you buy, and note the price you saw."],
-                "why": "This app offers no safe recipe for this slot yet."}
+                "why": "The cheap recipe for this slot does not suit your build." if r and b.measured else "This app offers no safe recipe for this slot yet."}
     cost = bill(Counter(u for s in r["steps"] for u in s["uses"])) | {"about": "The price of one try. The blue item you start with is not included."}
     return {"recipe": r["id"], "title": r["title"], "item_level": r["item_level"], "luck": r["luck"], "steps": [s["do"] for s in r["steps"]], "note": r.get("note"), "first": "Check what a finished one costs first.",
             "material_cost": cost, "source": r["from"]["url"]}

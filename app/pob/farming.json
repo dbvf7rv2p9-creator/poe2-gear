@@ -171,7 +171,7 @@
   },
   {
    "id": "hidden_maps", "title": "Hidden-map bosses for Lineage gems", "stage": "middle_maps", "where": "map", "area_level": 70, "from_level": 80,
-   "needs": [{"kind": "keys", "text": "A tier 6 or higher waystone."}, {"kind": "survival", "text": "You know the boss. Guides disagree on how many deaths are allowed, so plan for one try and check the revives shown."}, {"kind": "resistance", "text": "Some chaos resistance for Derelict Mansion."}],
+   "needs": [{"kind": "keys", "text": "A tier 6 or higher waystone."}, {"kind": "survival", "text": "You know the boss. Guides disagree on how many deaths are allowed, so plan for one try and check the revives shown."}, {"kind": "resistance", "text": "Some chaos resistance for Derelict Mansion.", "immune": null}],
    "steps": ["Go in with few modifiers and full flasks.", "In Sealed Vault kill Ytzara first. In Derelict Mansion separate the two and kill Avelyne first.", "In The Jade Isles sidestep the axe hook after the red flash, and stay away from the jade statues, which explode.", "In Sacred Reservoir watch the hit, not the wind-up."],
    "pick_up": ["Lineage Support gems"], "skip": ["These maps while you still learn boss attacks"],
    "risk": {"dying": "high", "why": "The Jade Isles, Sacred Reservoir, Derelict Mansion and Sealed Vault can be lost on death."}, "reports": [], "price_of": [], "confidence": "one source",
@@ -270,7 +270,7 @@
  "goals": [
   {
    "id": "tier_ten", "title": "Tier 6 to tier 10", "kind": "high tiers", "area_level": 70, "from_level": 70,
-   "needs": [{"kind": "resistance", "text": "Fire, cold and lightning at 75% inside a map."}, {"kind": "resistance", "text": "Some chaos resistance. Maxroll suggests 40% to 50% by tier 6; that is advice, not a gate."}],
+   "needs": [{"kind": "resistance", "text": "Fire, cold and lightning at 75% inside a map."}, {"kind": "resistance", "text": "Some chaos resistance. Maxroll suggests 40% to 50% by tier 6; that is advice, not a gate.", "immune": null}],
    "steps": ["Open the Western and Eastern Gateways with tier 5 or higher.", "Climb with Powerful Map Bosses.", "The two Enigma Chambers behind the Gateways need tier 10."], "why": "It opens the two Enigma Chambers.",
    "risk": {"dying": "medium", "why": "Monster life jumps at area level 70."}, "price_of": [], "confidence": "inferred", "source": [{"id": "maxroll_atlas", "note": "atlas.md"}, {"id": "maxroll_martyr", "note": "atlas.md"}]
   },
@@ -282,13 +282,13 @@
   },
   {
    "id": "tier_fifteen", "title": "Tier 15 as a routine", "kind": "high tiers", "area_level": 79, "from_level": 82,
-   "needs": [{"kind": "resistance", "text": "Spare resistance above 75%, against curses and exposure."}, {"kind": "resistance", "text": "Chaos resistance on the way to 75%, which is Maxroll's advice."}],
+   "needs": [{"kind": "resistance", "text": "Spare resistance above 75%, against curses and exposure."}, {"kind": "resistance", "text": "Chaos resistance on the way to 75%, which is Maxroll's advice.", "immune": null}],
    "steps": ["Go up one tier at a time from tier 11.", "Read the revives shown, and add modifiers only after you survive without them.", "Count it as routine when maps with four or five modifiers rarely kill you."], "why": "Halls, Citadels and most rich farms start here.",
    "risk": {"dying": "medium", "why": "Guides report 2 base revives with four modifiers and 1 with five."}, "price_of": [], "confidence": "inferred", "source": [{"id": "maxroll_atlas", "note": "atlas.md"}, {"id": "raiddex_death", "note": "atlas.md"}]
   },
   {
    "id": "halls", "title": "The Patriarch and Matriarch Halls", "kind": "big boss", "area_level": 79, "from_level": 84,
-   "needs": [{"kind": "access", "text": "The quest Arbiter of Ash beaten."}, {"kind": "keys", "text": "Tier 15 waystones with few modifiers."}, {"kind": "resistance", "text": "Chaos resistance for Phyx, cold resistance for Phya."}, {"kind": "survival", "text": "Practice on Powerful Map Bosses. Plan for one try."}],
+   "needs": [{"kind": "access", "text": "The quest Arbiter of Ash beaten."}, {"kind": "keys", "text": "Tier 15 waystones with few modifiers."}, {"kind": "resistance", "text": "Chaos resistance for Phyx, cold resistance for Phya.", "immune": "Cold resistance for Phya."}, {"kind": "survival", "text": "Practice on Powerful Map Bosses. Plan for one try."}],
    "steps": ["Cross the lit rail tracks just behind a car.", "Get out of Phya's gravity slam, and out of the place where Phyx's shots land.", "Be there when the boss dies, and pick up the Origin Spark and the Origin Cradle."], "why": "They open the Arbiter of Divinity.",
    "risk": {"dying": "high", "why": "Dying can cost you that copy of the map. You then need a new one."}, "price_of": [], "confidence": "confirmed", "source": [{"id": "poe2db_halls", "note": "atlas.md"}, {"id": "ggg_100", "note": "atlas.md"}]
   },
@@ -300,7 +300,7 @@
   },
   {
    "id": "sevira", "title": "Sevira, the league boss", "kind": "big boss", "area_level": 80, "from_level": 86,
-   "needs": [{"kind": "access", "text": "Three beaten castles and warlords for her three Signets."}, {"kind": "survival", "text": "Life, evasion and deflection: every skill of hers that was checked is physical."}, {"kind": "resistance", "text": "Keep fire, cold and lightning at 75% all the same. The map on the way still needs them."}],
+   "needs": [{"kind": "access", "text": "Three beaten castles and warlords for her three Signets."}, {"kind": "survival", "text": "Life, evasion and deflection: every skill of hers that was checked is physical.", "immune": "Energy shield, evasion and deflection: every skill of hers that was checked is physical."}, {"kind": "resistance", "text": "Keep fire, cold and lightning at 75% all the same. The map on the way still needs them."}],
    "steps": ["Break away from the blood beam in its first stage.", "Leave red ground at once.", "In phase 2 step into the arm of the floor that the bats do not sweep.", "Check the revives shown. Sources disagree on whether dying to her costs experience."], "why": "It ends the league story and opens the castle war.",
    "risk": {"dying": "high", "why": "Resistance does not reduce the skills that were checked, and her bite cannot be blocked."}, "price_of": [], "confidence": "one source", "source": [{"id": "poe2db_sanctuary", "note": "atlas.md"}, {"id": "poe2db_sevira", "note": "bosses.md"}]
   },

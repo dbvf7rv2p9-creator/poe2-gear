@@ -852,10 +852,8 @@ def farming(build, confirmed=()):
 
     def dressed(entry):
         out = {**entry, "source": [{**book["sources"][s["id"]], "note": s["note"]} for s in entry["source"]], "checked": book["checked"], "prices": [prices.of(name) for name in entry["price_of"]],
-               "from_level_note": f"About level {entry['from_level']} is our own planning mark. No source gives one.", "confirm": list(entry["needs"])}
-        if immune:
-            out["confirm"] = [x for x in out["confirm"] if x["kind"] != "resistance" or "chaos resistance" not in x["text"].lower()]
-            out["needs"] = list(out["confirm"])
+               "from_level_note": f"About level {entry['from_level']} is our own planning mark. No source gives one.", "needs": [{"kind": x["kind"], "text": text} for x in entry["needs"] if (text := x.get("immune", x["text"]) if immune else x["text"])]}         # "immune": the words for Chaos Inoculation, or null
+        out["confirm"] = list(out["needs"])
         if "reports" in entry:
             out["reports"] = [r | {"warning": "One player's result. It is not what you will make."} for r in entry["reports"]]
         if entry.get("where", "map") == "map":
@@ -1021,6 +1019,8 @@ def death(answers):
         except FAILED as exc:
             facts = {"error": problem(exc)}
     pool = life + shield if None not in (life, shield) else None
+    if immune and debuffs and "bleeding" in debuffs:
+        odd.append(("debuffs", "debuffs", "Chaos Inoculation makes you immune to bleeding. Look at the list again, or import the build you had when you died."))
     if immune and types and "chaos" in types:                                               # it can't have been chaos: its bar proves nothing
         odd.append(("damage_types", "damage_types", stage.CHAOS_IMMUNE + " Look at the damage types again, or import the build you had when you died."))
         types = types - {"chaos"} or None
@@ -1086,7 +1086,7 @@ def death(answers):
         sure, why = "possible", "Several hits are listed, but it is not clear that they did most of the damage." if hits else "The number of hits is not known."
     cause("many_hits", "Several hits, one after another", sure, why, "Count the attackers in the ring, and look for a rare that is Accurate or Hasted.", "Fight from range and near doorways, and do not run through packs.")
 
-    burning = sorted((debuffs or set()) & {"ignited", "poisoned", "bleeding"})
+    burning = sorted((debuffs or set()) & ({"ignited"} if immune else {"ignited", "poisoned", "bleeding"}))
     slow = [t for t, made_of in parts.items() if made_of in OVER]
     if every("only hits") and not burning:
         sure, why = "ruled out", "Every bar shows only hit damage."
@@ -1096,7 +1096,7 @@ def death(answers):
         sure, why = "possible", f"The {' and '.join(slow)} bar is mostly damage over time. Compare how long it is with the others."
     else:
         sure, why = "possible", f"You were {' and '.join(burning)}, but the bar has to show how much that did." if burning else "The split between hits and damage over time is not clear yet."
-    cause("over_time", "Burning, poison, bleeding or bad ground", sure, why, "Hover every bar. Fire suggests ignite, chaos suggests poison or bad ground, physical suggests bleeding.",
+    cause("over_time", "Burning or bad ground" if immune else "Burning, poison, bleeding or bad ground", sure, why, "Hover every bar. Fire suggests ignite. Chaos Inoculation makes you immune to chaos damage and bleeding, so it was neither." if immune else "Hover every bar. Fire suggests ignite, chaos suggests poison or bad ground, physical suggests bleeding.",
           "Step out of the ground effect" + (". A life flask can't help you, because your Life is always 1." if immune else " and use the life flask early."))
 
     listed = lambda word: debuffs is not None and word in debuffs
@@ -1107,10 +1107,10 @@ def death(answers):
           ("possible", "Shocked is not in the list, but it may have ended before." if debuffs else "The debuff list is not known.")),
           "Look for shock in the debuff list.", "Leave shocked ground, and wear a Grounding Charm if it happens often.")
     if listed("corrupted blood"):
-        cause("corrupted_blood", "Corrupted Blood took extra life", "likely", "It is in the debuff list. In 1.0 it makes damage cost extra life, up to half of your maximum. It is not damage over time.",
-              "Look at which enemy put it on you.", "Recover past full life to clear it.")
+        cause("corrupted_blood", "Corrupted Blood took extra life", *(("possible", "It is in the debuff list. It makes damage cost extra life. What it does to a Life of 1 is not known here.", "Look at which enemy put it on you.", "Let your energy shield refill before the next pack.") if immune else ("likely", "It is in the debuff list. In 1.0 it makes damage cost extra life, up to half of your maximum. It is not damage over time.",
+              "Look at which enemy put it on you.", "Recover past full life to clear it.")))
     ran = a["sprinting"] == "yes" and hits in ("one", "several") and not every("only over time")
-    cause("stunned", "Stunned or knocked down", "likely" if ran else "possible", "A hit while sprinting normally knocks you down, and then you cannot evade." if ran else "A hit that is big for your life can stun. The answers do not settle it.",
+    cause("stunned", "Stunned or knocked down", "likely" if ran else "possible", "A hit while sprinting normally knocks you down, and then you cannot evade." if ran else f"A {'big hit' if immune else 'hit that is big for your life'} can stun. The answers do not settle it.",
           "Remember whether you fell over or stood still for a moment.", "Do not sprint near enemies. A Stone Charm helps against stun.")
 
     dead = a["rare_dead"]
@@ -1144,5 +1144,5 @@ def death(answers):
     out = [c["title"][0].lower() + c["title"][1:] for c in causes if c["sure"] == "ruled out"]
     return {"topic": "dying", "intro": INTRO, "ruled_out": f"Ruled out for this death: {'; '.join(out)}." if out else None, "questions": [question(k) for k in fitting], "ask": [question(k) for k in ask] or None, "conflicts": [{"questions": list(o[:2]), "text": o[2]} for o in odd],
             "causes": causes if any(v is not None for v in a.values()) else [], "proved": False, "build": facts,
-            "means": "These are clues from your answers. The summary covers several seconds. Check the split between hits and damage over time, your life before the hit and your resistance inside the map. Change one thing and see whether the next deaths look different.",
+            "means": "These are clues from your answers. The summary covers several seconds. Check the split between hits and damage over time, your life or energy shield before the hit and your resistance inside the map. Change one thing and see whether the next deaths look different.",
             "source": "note: defence.md and bosses.md, checked 2026-12-21"}

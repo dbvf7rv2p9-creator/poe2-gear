@@ -63,6 +63,7 @@ NO_AILMENT = ("Elemental Focus", "Elemental Confluence")
 STARTS = (("Fire", r"ignit|burning|fire exposure"), ("Cold", r"freez|frozen|chill|cold exposure"), ("Lightning", r"shock|electrocut|lightning exposure"), ("Physical", r"bleed|incision"), ("Chaos", r"poison"),
           ("any", r"exposure on targets|increasing the effect of that exposure"))
 NEVER = {"Lightning Arrow": ("Elemental Focus", "Elemental Confluence")}           # they stop it from shocking, and Innervate and the Herald need shocks
+SACRIFICE = ("Extraction", "Guatelitzi's Ablation", "Sacrificial Offering")          # they take Life with each use. What that does to the Life of 1 from Chaos Inoculation is not known, so they are not advised there
 CLEAR = ("Fork", "Innervate", "Blinding Potency", "Durability I", "Durability II", "Overabundance I", "Overabundance II", "Cooldown Recovery II", "Knockback", "Chain I", "Chain II")
 WHY = {
     "Elemental Armament I": "More elemental attack damage.", "Elemental Armament II": "25% more elemental attack damage, for 20% more mana.",
@@ -1489,6 +1490,7 @@ def advise(path, level, stage, boss):
         me = read_build(facts["xml"], facts["level"])
     except (OSError, ET.ParseError, ValueError):
         return out | {"why_unknown": "This build file could not be read."}
+    seen = {"stats": {}}
     try:
         text = Path(facts["xml"]).read_text(encoding="utf-8")
         seen = truth.measure(text)                           # facts() asked the same, so this is kept
@@ -1521,6 +1523,7 @@ def advise(path, level, stage, boss):
     ideas += level_ideas(me, stage, target, {"skills": {g["skill"] for g in strong}, "guide": guided}) + quality_ideas(me, guided)
     out["notes"] += [f"{g['skill']} is corrupted. Currency does not work on it, so no sockets, quality or level are advised for this gem." for g in me["groups"] if g["corrupted"]]
     enemy, other, enemy_text = cases(boss)
+    never = lambda g: (*NEVER.get(g["skill"], ()), *(SACRIFICE if seen["stats"].get("ChaosInoculation") else ()))
     job = {"cases": [enemy, other], "xml": facts["xml"], "home": me["main"]["at"], "groups": [g["at"] for g in me["groups"]], "quiet": {str(g["at"]): True for g in me["groups"] if g["skill"] in DEFENCE} or {"0": True},
            "scans": {}, "trials": {f"off {g['at']}": {"off": g["at"]} for g in me["groups"] if about(g["skill"])["persistent"]}}
     for n, idea in enumerate(ideas):
@@ -1531,11 +1534,11 @@ def advise(path, level, stage, boss):
                 job["trials"][f"{n} {k}"] = trial
     for g in strong:
         job["trials"] |= uncounted_trials(me, g)
-    job["scans"]["mana"] = {"group": me["main"]["at"], "costly": True, "keep": [n for n in me["main"]["supports"] if n in CLEAR or n in UNCOUNTED], "never": NEVER.get(me["main"]["skill"], ()), "limit": 5} | ({"only": ["Heavy Projectiles II"]} if guided else {})
+    job["scans"]["mana"] = {"group": me["main"]["at"], "costly": True, "keep": [n for n in me["main"]["supports"] if n in CLEAR or n in UNCOUNTED], "never": never(me["main"]), "limit": 5} | ({"only": ["Heavy Projectiles II"]} if guided else {})
     for g in strong:
         keep = [n for n in g["supports"] if guided and n in CLEAR or n in UNCOUNTED]       # never offer to drop what the engine cannot see
-        job["scans"] |= {f"lineage {g['at']}": {"group": g["at"], "lineage": True, "keep": keep, "never": NEVER.get(g["skill"], ())},
-                         f"plain {g['at']}": {"group": g["at"], "keep": keep, "never": NEVER.get(g["skill"], ()), "limit": 25}}
+        job["scans"] |= {f"lineage {g['at']}": {"group": g["at"], "lineage": True, "keep": keep, "never": never(g)},
+                         f"plain {g['at']}": {"group": g["at"], "keep": keep, "never": never(g), "limit": 25}}
     if not guided and 2 <= len(me["main"]["supports"]) < SLOTS and not me["main"]["corrupted"]:
         job["scans"][f"more {me['main']['at']}"] = {"group": me["main"]["at"], "slots": SLOTS, "keep": [n for n in me["main"]["supports"] if n in UNCOUNTED], "limit": 25}
     try:
