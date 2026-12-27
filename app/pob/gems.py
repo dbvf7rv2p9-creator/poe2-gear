@@ -1540,7 +1540,7 @@ def advise(path, level, stage, boss):
         job["scans"] |= {f"lineage {g['at']}": {"group": g["at"], "lineage": True, "keep": keep, "never": never(g)},
                          f"plain {g['at']}": {"group": g["at"], "keep": keep, "never": never(g), "limit": 25}}
     if not guided and 2 <= len(me["main"]["supports"]) < SLOTS and not me["main"]["corrupted"]:
-        job["scans"][f"more {me['main']['at']}"] = {"group": me["main"]["at"], "slots": SLOTS, "keep": [n for n in me["main"]["supports"] if n in UNCOUNTED], "limit": 25}
+        job["scans"][f"more {me['main']['at']}"] = {"group": me["main"]["at"], "slots": SLOTS, "keep": [n for n in me["main"]["supports"] if n in UNCOUNTED], "never": never(me["main"]), "limit": 25}
     try:
         found = tidy(engine(job))
         found["resist"] = (enemy["Lightning"], other["Lightning"])
@@ -1562,6 +1562,8 @@ def advise(path, level, stage, boss):
             ideas += plain_ideas(me, found, me["main"], "more", 1, 3, False)
         first = mana_idea(me, found, guided) + (spirit_idea(me, found, guided) if own and free < 0 else [])
         fixes = {(i["gem"], i["skill"]) for i in first}
+        if seen["stats"].get("ChaosInoculation"):              # whatever idea it came from
+            ideas = [i for i in ideas if i["gem"] not in SACRIFICE]
         chosen = choose(ideas, me, found, sockets(path), notes)
         items = finish([*first, *(i for i in chosen if (i["gem"], i["skill"]) not in fixes or i["have"] is True)], me, found, stage, wanted)
         whole, other_skills = first_fixes(whole_build)

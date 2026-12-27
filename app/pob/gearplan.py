@@ -38,7 +38,6 @@ import defcheck
 import gems
 import live
 import rates
-import recipes
 import stage
 
 DATA = live.ENGINE / "Data"
@@ -71,9 +70,6 @@ GRANTED = {"Bow Shot", "Mirage Deadeye"}
 RARE_COST = "Rare items have no saved going rate, because every one is different. Use the three ready searches and note what you see."
 PRIZES = {"Belt": ("Headhunter",), "Body Armour": ("Pragmatism", "Morior Invictus"), "Weapon 2": ("Beyond Reach",), "Flask 2": ("Lavianga's Spirits",)}
 PRIZE_JEWELS = ("Heart of the Well", "Prism of Belief", "Against the Darkness", "From Nothing", "Megalomaniac", "Split Personality")
-# The only recipes this version offers. None of their steps can remove a line. For every other slot the advice is to buy.
-CRAFTS = {"Body Armour": "chest-budget", "Gloves": "gloves-budget", "Boots": "boots-budget", "Ring 1": "ring-budget", "Ring 2": "ring-budget", "Belt": "belt-budget"}
-ATTACK_CRAFTS = ("gloves-budget", "ring-budget")                  # flat attack damage does nothing for spells
 WAIT = "Still being measured in Path of Building."
 RETRY = 30                          # seconds before a background run that failed is tried again
 KEEP = 300                          # engine answers kept on disk
@@ -1636,7 +1632,7 @@ class List:
         aim = aim | {"search": aim["search"] | {"aim": aim["search"]["aim"] | {"after": bool(self.steps)}}}
         thing = f"{'' if slot in ('Gloves', 'Boots') else 'a '}rare {base}"
         title_ = (f"Replace your {noun} with {thing}" if slot in b.gear else f"Get {thing} for your empty {noun} slot") + f": at least {listed(lowest(m['text']) for m in one['mods'])}"
-        if self.add(f"gear-{slot}", "buy", title_, path, slot=slot, unknown=RARE_COST, art={"kind": "base", "name": base}, links=slot_links(slot, {"recipe": None}, aim["search"]), action={"do": "draft", "search": aim["search"]}, needs=fixed, aim=aim, gives_up=one["told"].get("gives_up", ()),
+        if self.add(f"gear-{slot}", "buy", title_, path, slot=slot, unknown=RARE_COST, art={"kind": "base", "name": base}, links=slot_links(slot, aim["search"]), action={"do": "draft", "search": aim["search"]}, needs=fixed, aim=aim, gives_up=one["told"].get("gives_up", ()),
                     how=([f"Take the next passive first. Without it you could no longer use your {listed(called(s) for s in one['after'])}."] if one["after"] else []) + ["Must have, or higher: " + "; ".join(map(lowest, aim["wants"])) + "."] + ([f"Nice to have: {'; '.join(aim['nice_text'])}."] if aim["nice_text"] else []) + ["Copy the item in the game and compare it here before you pay."], stand_in=self.blue(one)):
             self.bought[slot] = one
 
@@ -1706,9 +1702,9 @@ def steps(snap):
 # ---------------------------------------------------------------- the plan
 def slot_card(b, slot, level):
     """What needs no engine: his item, where such items come from and how to make one."""
-    mine, craft = b.gear.get(slot), craft_for(b, slot, level)
-    return {"slot": slot, "called": called(slot, mine and mine["base"]), "art": None, "yours": title(mine), "keep": None, "aim": None, "stand_in": None, "stand_in_text": None, "where": rare_places(b, slot, None, level, craft), "level": None, "attributes": {}, "missing": None,
-            "cost": no_price(RARE_COST), "craft": craft, "effects": [], "gains": [], "losses": [], "gives_up": [], "breaks": [], "links": slot_links(slot, craft), "why": None, "step": None, "measured": False, "why_unknown": WAIT}
+    mine, craft = b.gear.get(slot), craft_for(level)
+    return {"slot": slot, "called": called(slot, mine and mine["base"]), "art": None, "yours": title(mine), "keep": None, "aim": None, "stand_in": None, "stand_in_text": None, "where": rare_places(b, slot, None, level), "level": None, "attributes": {}, "missing": None,
+            "cost": no_price(RARE_COST), "craft": craft, "effects": [], "gains": [], "losses": [], "gives_up": [], "breaks": [], "links": slot_links(slot), "why": None, "step": None, "measured": False, "why_unknown": WAIT}
 
 
 def gear_plan(b, stage_, level, todo):
@@ -1741,7 +1737,7 @@ def gear_plan(b, stage_, level, todo):
             info = bases()[aim["base"]]
             needs = {ATTRIBUTES[a.title()]: info[a] for a in ("str", "dex", "int") if info.get(a)}
             card |= {"keep": False, "aim": aim, "called": called(slot, aim["base"]), "art": {"kind": "base", "name": aim["base"]}, "level": info["level"], "attributes": needs, "step": buy and buy["step"], "why": buy["why"] if buy else trade_off(told_), "effects": told_["effects"], "gains": told_["gains"],
-                     "losses": told_["losses"], "gives_up": told_.get("gives_up", []), "counted": "The numbers count only the must-haves, each at its lowest roll.", "stand_in": buy and buy["stand_in"], "where": rare_places(b, slot, aim["base"], level, card["craft"]), "links": slot_links(slot, card["craft"], aim["search"]),
+                     "losses": told_["losses"], "gives_up": told_.get("gives_up", []), "counted": "The numbers count only the must-haves, each at its lowest roll.", "stand_in": buy and buy["stand_in"], "where": rare_places(b, slot, aim["base"], level), "links": slot_links(slot, aim["search"]),
                      "missing": [] if buy else [f"You have {b.stats.get(a, 0):.0f} {n}. This needs {needs[n]}." for a, n in ATTRIBUTES.items() if needs.get(n, 0) > b.stats.get(a, 0)] + ([f"You can wear it from level {info['level']}."] if info["level"] > b.level else [])}
             card["stand_in_text"] = card["stand_in"]["why"] if card["stand_in"] else "We tried one blue item with two of these lines. It does not clearly beat what you wear." if buy else None
         else:
@@ -1752,19 +1748,17 @@ def gear_plan(b, stage_, level, todo):
     return out
 
 
-def slot_links(slot, craft, search=None):
-    return [link("Search for it", "market", slot) | ({"search": search} if search else {})] + ([link("Recipe: " + craft["title"], "craft", craft["recipe"])] if craft["recipe"] else [])
+def slot_links(slot, search=None):
+    return [link("Search for it", "market", slot) | ({"search": search} if search else {})]
 
 
-def rare_places(b, slot, base, level, craft):
+def rare_places(b, slot, base, level):
     base = base or called(slot)
     out = [{"where": "trade", "how": "Buy it from other players. Use the ready searches on the market page.", "confidence": "confirmed", "source": "official trade site"},
            {"where": "anywhere", "how": f"Any monster or chest can drop a {base} once areas are high enough. Look for item level {min(level, 82)} or higher.", "confidence": "one source", "source": "game data"}]
     if b.level < 65:
         seller = "caster gear and jewellery" if slot in ("Amulet", "Ring 1", "Ring 2", "Belt") else "weapon and armour"
         out.insert(0, {"where": "vendor", "how": f"Look at the {seller} vendor in your town after each level. They sell bases and blue items for gold.", "confidence": "one source", "source": "https://conquestcapped.com/guides/path-of-exile-2/act-2/"})
-    if craft and craft["recipe"]:
-        out.append({"where": "craft", "how": f"Make it with the recipe {craft['title']}.", "confidence": "one source", "source": craft["source"]})
     return out
 
 
@@ -1810,26 +1804,12 @@ def target_level(b, stage):
     raise ValueError('stage must be "now", "next" or "endgame"')
 
 
-def suits(b, r):
-    """Can this character use what the recipe makes? All five add Life, two add attack damage, and their bases need attributes."""
-    if not b.measured or b.stats.get("ChaosInoculation") or r["id"] in ATTACK_CRAFTS and b.facts.get("main_kind") != "attack":
-        return False
-    made = [info for name, info in bases().items() if re.search(rf"\b{re.escape(name)}\b", r["bases"])]
-    return any(all((info.get(a) or 0) <= (b.stats.get(a.title()) or 0) for a in ("str", "dex", "int")) for info in made)
-
-
-def craft_for(b, slot, level):
-    """One of the five cheap recipes with its price when it suits him, or the advice to buy. Expensive recipes are held back in this version."""
+def craft_for(level):
+    """How to improve what he finds in the campaign, or the advice to buy. It names no recipe: the five on the Craft page make other items than the one Planner measured, so they are no way to get it."""
     if level < 65:
         return {"recipe": None, "title": "Improve a white or blue one", "source": "notes: crafting", "material_cost": None,
                 "steps": ["Pick up a white item of the right base.", "Use an Orb of Transmutation, then an Orb of Augmentation.", "If both modifiers help, use a Regal Orb. Keep Exalted Orbs for gear you will wear for long."]}
-    r = next((r for r in recipes.RECIPES if r["id"] == CRAFTS.get(slot) and r["item_level"] <= level), None)
-    if not r or not suits(b, r):
-        return {"recipe": None, "title": "Buy it", "source": None, "material_cost": None, "steps": ["Open the search for this slot.", "Compare a few before you buy, and note the price you saw."],
-                "why": "The cheap recipe for this slot does not suit your build." if r and b.measured else "This app offers no safe recipe for this slot yet."}
-    cost = bill(Counter(u for s in r["steps"] for u in s["uses"])) | {"about": "The price of one try. The blue item you start with is not included."}
-    return {"recipe": r["id"], "title": r["title"], "item_level": r["item_level"], "luck": r["luck"], "steps": [s["do"] for s in r["steps"]], "note": r.get("note"), "first": "Check what a finished one costs first.",
-            "material_cost": cost, "source": r["from"]["url"]}
+    return {"recipe": None, "title": "Buy it", "source": None, "material_cost": None, "steps": ["Open the search for this slot.", "Compare a few before you buy, and note the price you saw."]}
 
 
 @lru_cache(None)

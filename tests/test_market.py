@@ -355,8 +355,8 @@ class Links(Game):
         self.swap(gearplan, "nice_lines", lambda *_: ([], []))
         search = gearplan.aim_of(None, {"slot": "Weapon 1", "base": "Oak Club", "mods": [mod]}, "next", 40)["search"]
         self.assertEqual((search["base"], search["level"], search["aim"]["base"], search["aim"]["must"]), ("Oak Club", 40, "Oak Club", [{"text": mod["text"], "min": 40}]))
-        self.assertEqual(gearplan.slot_links("Weapon 1", {"recipe": None}, search)[0]["search"], search)
-        self.assertNotIn("search", gearplan.slot_links("Weapon 1", {"recipe": None})[0])
+        self.assertEqual(gearplan.slot_links("Weapon 1", search)[0]["search"], search)
+        self.assertNotIn("search", gearplan.slot_links("Weapon 1")[0])
 
     def test_a_minimum_counts_as_the_site_counts_it(self):
         for text, low in (("Adds 1 to (6-10) Lightning Damage", 3.5), ("+(16-20)% to Cold Resistance", 16), ("(20-30)% chance to gain Onslaught for 4 seconds on Kill", 20), ("+(1.5-2)% to Critical Hit Chance", 1.5), ("Cannot be Frozen", None)):

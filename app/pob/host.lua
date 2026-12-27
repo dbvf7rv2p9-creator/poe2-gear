@@ -595,6 +595,11 @@ end
 -- so it comes off before the others are looked at. Empty slots and his gems ("Gems") are in the list too. Leaves the open build changed.
 -- Every other place that can hold an item with attributes (the second weapon set, more rings, jewels) is judged the same way, but only the row
 -- "Gems" tells of it: `more` says that something came off there.
+-- What this item asks of one attribute. The engine knows its lines, such as "30% reduced Attribute Requirements"; the base alone counts only when it did not say.
+local function asks(item, name, a, out)
+	local key = a:lower()
+	return out[a .. "RequirementsOn" .. name] or (item.requirements or {})[key .. "Mod"] or (item.base and item.base.req or {})[key] or 0
+end
 local function worn_check()
 	local tab, found, others, more = build.itemsTab, {}, {}, nil
 	local listed = {}
@@ -614,7 +619,7 @@ local function worn_check()
 				row.off = row.level > build.characterLevel
 				for _, a in ipairs({ "Str", "Dex", "Int" }) do
 					local key = a:lower()
-					row.needs[key], row.has[key] = math.max(req[key .. "Mod"] or 0, base[key] or 0, item and out[a .. "RequirementsOn" .. name] or 0), bare[a] or 0
+					row.needs[key], row.has[key] = item and asks(item, name, a, out) or 0, bare[a] or 0
 					row.off = row.off or row.needs[key] > row.has[key]
 				end
 				found[name] = row
@@ -627,8 +632,7 @@ local function worn_check()
 				local req, base, bare = item.requirements or {}, item.base and item.base.req or {}, nil
 				local bad = math.max(req.level or 0, base.level or 0) > build.characterLevel
 				for _, a in ipairs({ "Str", "Dex", "Int" }) do
-					local key = a:lower()
-					local need = math.max(req[key .. "Mod"] or 0, base[key] or 0, out[a .. "RequirementsOn" .. name] or 0)
+					local need = asks(item, name, a, out)
 					if need > 0 and not bad then
 						bare = bare or calc({ repSlotName = name }, false)
 						bad = need > (bare[a] or 0)

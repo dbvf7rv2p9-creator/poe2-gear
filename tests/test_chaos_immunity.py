@@ -59,21 +59,16 @@ class ChaosImmunity(Case):
         ordinary = ORDINARY | {'Life': 2000, 'EnergyShield': 500}
         self.assertEqual(round(gearplan.balance(ordinary, ordinary | {'EnergyShield': 700})['plus']), 10)        # by his Life, as before
 
-    def test_planner_offers_only_recipes_that_suit_him(self):
-        """It once told a Fireball Sorceress with Chaos Inoculation to craft attack damage and Life."""
-        dexterous = {'level': 65, 'dex': 100}
-        self.swap(gearplan, 'bases', lambda: {'Cinched Boots': dexterous, 'Slipstrike Vest': dexterous, 'Stalking Bracers': dexterous, 'Topaz Ring': {'level': 1}, 'Prismatic Ring': {'level': 1}, 'Heavy Belt': {'level': 1}})
-        self.swap(gearplan, 'bill', lambda parts: {})
-        slots = ('Body Armour', 'Gloves', 'Boots', 'Ring 1', 'Belt')
-        for stats, kind, wanted in ((ORDINARY | {'Dex': 120}, 'attack', slots), (ORDINARY | {'Dex': 20}, 'attack', ('Ring 1', 'Belt')), (ORDINARY | {'Dex': 120}, 'spell', ('Body Armour', 'Boots', 'Belt')),
-                                    (ORDINARY | {'Dex': 20}, 'spell', ('Belt',)), (IMMUNE | {'Dex': 120}, 'attack', ()), (IMMUNE | {'Dex': 120}, 'spell', ())):
-            with self.subTest(kind=kind, dex=stats['Dex'], immune=stats is not ORDINARY and 'ChaosInoculation' in stats):
-                player = SimpleNamespace(measured=True, stats=stats, facts={'main_kind': kind})
-                crafts = {slot: gearplan.craft_for(player, slot, 80) for slot in slots}
-                self.assertEqual(tuple(slot for slot in slots if crafts[slot]['recipe']), wanted)
-                self.assertTrue(all(c['recipe'] or c['title'] == 'Buy it' for c in crafts.values()))
-        unknown = SimpleNamespace(measured=False, stats={}, facts={})
-        self.assertIsNone(gearplan.craft_for(unknown, 'Belt', 80)['recipe'])
+    def test_planner_calls_no_recipe_a_way_to_its_item(self):
+        """The recipes on the Craft page make other items than the one Planner measured: other bases, attack damage for spells, less Life."""
+        player = SimpleNamespace(level=92, gear={}, measured=False)
+        self.swap(gearplan, 'called', lambda slot, base=None: slot)
+        for level in (30, 65, 92):
+            for slot in gearplan.SLOTS:
+                card = gearplan.slot_card(player, slot, level)
+                self.assertIsNone(card['craft']['recipe'])
+                self.assertEqual([x['page'] for x in card['links']], ['market'])
+                self.assertNotIn('craft', [w['where'] for w in card['where']])
 
     def test_farming_has_words_for_him(self):
         """Every need that names Life or chaos resistance has its words for Chaos Inoculation, and nothing else is lost."""
