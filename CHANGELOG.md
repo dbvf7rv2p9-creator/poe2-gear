@@ -10,6 +10,7 @@ What players notice, newest first.
 - A character with a starter buckler is no longer told to get the same buckler for the endgame.
 - The app no longer says that your Spirit is enough while the cost of one of your gems isn't known, for example Summon Spectre without a chosen monster. It names the gem and what is missing.
 - A corrupted gem that you can't use yet is named, with the reason.
+- Planner also shows the Spirit cost of gems that you already have.
 - Farming asks about your Spirit on a line of its own when only the game can tell. It is no longer shown in red, as if something were broken.
 - Skills says "Mana per attack" or "Mana per cast" instead of "Mana per use".
 - Planner shows how much Spirit a gem takes, now also for skeletal minions, Spectre and the buffs that work with runes. For minions it is the cost of one minion at your gem's level. If the cost can't be known, for example because your file doesn't name the Spectre's monster, it says so.
