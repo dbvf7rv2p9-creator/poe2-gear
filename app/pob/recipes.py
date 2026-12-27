@@ -20,9 +20,9 @@ def step(do, why, stop, *acts, has=None, lacks=(), tip=None):
             "uses": [u for a in acts if not a["extra"] for u in a["uses"]], "extra": [u for a in acts if a["extra"] for u in a["uses"]]}
 
 
-def book(id, title, kind, item_level, origin, luck, risk, bases, steps, note=None, sub=None):
+def book(id, title, kind, item_level, origin, luck, risk, bases, steps, note=None, sub=None, finished=None):
     return {"id": id, "title": title, "kind": kind, "sub": sub, "item_level": item_level, "from": origin, "luck": luck, "risk": risk, "premium": any(set(s["uses"] + s["extra"]) - BASIC for s in steps),
-            "bases": bases, "note": note, "steps": steps}
+            "bases": bases, "note": note, "steps": steps, "finished": finished}
 
 
 # ---------------------------------------------------------------- the same checks, worded once
@@ -186,8 +186,12 @@ def source(label, url, date):
     return {"label": label, "url": url, "date": date}
 
 
-def budget(id, title, kind, item_level, bases, luck, start, has, clash, essence, gives, added, origin, note):
-    """One essence, then up to three Exalted Orbs. Nothing is ever removed."""
+RESISTANCES = [f"#% to {element} Resistance" for element in ("Fire", "Cold", "Lightning")]
+TO_ATTACKS = [f"Adds # to # {kind} to Attacks" for kind in ("Physical Damage", "Fire damage", "Cold damage", "Lightning damage")]
+
+
+def budget(id, title, kind, item_level, bases, luck, start, has, clash, essence, gives, added, origin, note, must, nice):
+    """One essence, then up to three Exalted Orbs. Nothing is ever removed. `must` and `nice`: what a finished one has, for the search on the trade site."""
     fill = "It adds one random line and removes nothing. A bad line takes a spot you may want."
     enough = "Stop if the item already does what you need, or has no free spot."
     keep = has | added
@@ -196,25 +200,30 @@ def budget(id, title, kind, item_level, bases, luck, start, has, clash, essence,
         step(f"Use {'an' if essence[0] in 'AEIOU' else 'a'} {essence}", gives, f"Stop if it has {clash}. The essence uses the item's one crafted spot.", act("MAGIC n/n", essence), has=has, lacks=list(added)),
         step("Use one Exalted Orb, then look", fill, enough, act("RARE #3", "Exalted Orb"), has=keep, tip="Don't use Chaos Orbs to fix it. They remove a random line."),
         step("Use a second Exalted Orb only if you still need something", fill, enough, act("RARE #4", "Exalted Orb", extra=True), has=keep),
-        step("Use one more Exalted Orb for the last spot only if it is worth it", fill, enough, act("RARE #5", "Exalted Orb", extra=True), has=keep)], note=note)
+        step("Use one more Exalted Orb for the last spot only if it is worth it", fill, enough, act("RARE #5", "Exalted Orb", extra=True), has=keep)], note=note,
+                finished={"kind": kind, "base": bases.split(" or ")[0].split(",")[0], "item_level": item_level, "level": item_level, "must": [{"text": text, "min": least} for text, least in must], "nice": nice})
 
 
 LIFE = {"+# to maximum life": 0}
 RECIPES = [
     budget("boots-budget", "Speed boots, cheap", "Boots", 65, "Cinched Boots, or Cavalry Boots from level 70", "Low", "Buy blue boots with 30% movement speed and one resistance", {"movement speed": 30, "resistance": 0}, "maximum Life",
            "Greater Essence of the Body", "Makes them rare and always adds 100 to 119 maximum Life.", LIFE, source("ConquestCapped's crafting guide", "https://conquestcapped.com/guides/path-of-exile-2/crafting/", "2026-12-13"),
-           "Item level 65 allows 30% movement speed. 35% needs 82."),
+           "Item level 65 allows 30% movement speed. 35% needs 82.", [("#% increased Movement Speed", 30), ("# to maximum Life", 100)], RESISTANCES),
     budget("chest-budget", "Evasion chest, cheap", "Body Armour", 65, "Slipstrike Vest, or Swiftstalker Coat below level 70", "Medium", "Buy a blue chest with evasion and one resistance", {"evasion": 0, "resistance": 0}, "maximum Life",
            "Greater Essence of the Body", "Makes it rare and always adds 120 to 139 maximum Life. That isn't the best tier.", LIFE,
-           source("PoE2 Crafting Guide", "https://brandon-van-zyl.github.io/poe2-crafting-guide/recipes/armour/", None), "Compare with finished chests on the trade site first."),
+           source("PoE2 Crafting Guide", "https://brandon-van-zyl.github.io/poe2-crafting-guide/recipes/armour/", None), "Compare with finished chests on the trade site first.",
+           [("# to maximum Life", 120)], ["#% increased Evasion Rating", *RESISTANCES]),
     budget("gloves-budget", "Attack gloves, cheap", "Gloves", 65, "Stalking Bracers, Grand Bracers from level 70 or Barbed Bracers from level 75", "Medium", "Buy blue gloves with flat attack damage and attack speed", {"damage to attacks": 0, SPEED: 0}, "maximum Life",
            "Greater Essence of the Body", "Makes them rare and always adds 100 to 119 maximum Life.", LIFE,
            source("Neon Vanguard's beginner guide", "https://neon-vanguard.com/2026/12/09/path-of-exile-2-1-0-ultimate-beginners-guide-everything-you-need-to-know-2026/", "2026-12-09"),
-           "Check finished gloves on the trade site first. Starting with both modifiers is our own suggestion, based on two guides. Flat attack damage and attack speed do nothing for spells."),
+           "Check finished gloves on the trade site first. Starting with both modifiers is our own suggestion, based on two guides. Flat attack damage and attack speed do nothing for spells.",
+           [("# to maximum Life", 100), ("#% increased Attack Speed", None)], TO_ATTACKS),
     budget("ring-budget", "Damage ring, cheap", "Ring", 65, "Prismatic Ring, or Ruby, Sapphire or Topaz for the resistance you need", "Medium", "Buy a blue ring with flat attack damage and one resistance", {"damage to attacks": 0, "resistance": 0}, "maximum Life",
            "Essence of the Body", "Makes it rare and always adds 80 to 99 maximum Life. The Greater version doesn't work on rings.", LIFE, source("P4wnyhof's video", "https://www.youtube.com/watch?v=IXo5RA6_miM", "2026-12-18"),
-           "Buying a finished ring is usually better. Flat attack damage does nothing for spells."),
+           "Buying a finished ring is usually better. Flat attack damage does nothing for spells.",
+           [("# to maximum Life", 80)], [*TO_ATTACKS, *RESISTANCES]),
     budget("belt-budget", "Life and Strength belt, cheap", "Belt", 66, "Heavy Belt or Utility Belt", "Medium", "Buy a blue belt with maximum Life and Strength", {"+# to maximum life": 0, "to strength": 0}, "lightning resistance",
            "Greater Essence of Grounding", "Makes it rare and always adds 31 to 35% lightning resistance. For fire use Insulation, for cold Thawing. Their price differs.", {"lightning resistance": 0},
-           source("Exiles Base", "https://exilesbase.com/blog/poe2-crafting-for-profit-1-0", "2026-12-20"), "Buying is usually better unless you need Strength too."),
+           source("Exiles Base", "https://exilesbase.com/blog/poe2-crafting-for-profit-1-0", "2026-12-20"), "Buying is usually better unless you need Strength too.",
+           [("#% to Lightning Resistance", 31), ("# to maximum Life", None)], ["# to Strength"]),
 ]

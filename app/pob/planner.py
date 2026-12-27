@@ -182,7 +182,7 @@ def want_of(desk, group):
     reach = [m for m in rows if m["level"] <= desk.ilvl]
     goal = [m for m in reach if size(m["lines"]) >= .7 * size(reach[0]["lines"])][-1] if reach else rows[-1] if rows else group
     return {"side": side, "families": families, "shapes": list(shapes), "group": group["group"], "name": name_of(group), "tiers": [{"tier": i + 1, "item_level": m["level"], "text": label(m)} for i, m in enumerate(rows)], "best": label(reach[0]) if reach else None,
-            "level": goal["level"], "least": sum(v[0] for t in goal["lines"] for v in shape(t)[1]) if rows else 0, "goal": label(goal) + (" or better" if rows and goal is not rows[0] else "")}
+            "level": goal["level"], "goal_lines": list(goal["lines"]), "least": sum(v[0] for t in goal["lines"] for v in shape(t)[1]) if rows else 0, "goal": label(goal) + (" or better" if rows and goal is not rows[0] else "")}
 
 
 def meets(mod, want):
@@ -475,9 +475,8 @@ def compose(*parts):
     return out
 
 
-def market_link(item):
-    kind = item and item["kind"]
-    return {"text": "Search the market for " + ({"Boots": "boots", "Gloves": "gloves", None: "a better item"}.get(kind) or kind.lower() + "s"), "page": "market", "id": item and (item.get("slot") or kind)}
+def market_link(item, must=()):
+    return craft.to_market(item, must) if item else {"text": "Search the market for a better item", "page": "market", "id": None}
 
 
 TAKING = {"text": "What can remove a line", "page": "craft", "id": "information"}
@@ -706,7 +705,8 @@ def never(desk, want):
 
 def adding(desk, mod):
     """The single steps that can add this line: what, chance and price of one try. Nothing here can take a line."""
-    want, links = want_of(desk, mod), [market_link(desk.item)]
+    want = want_of(desk, mod)
+    links = [market_link(desk.item, want["goal_lines"])]                  # what a finished item with this line costs
     card = {"title": f"{want['name']} on {desk}", "wants": [want], "possible": True, "decision": "add", "reason": None, "best": None, "routes": [], "chance": None, "cost": None, "loss": {"text": rules.KEEPS["add"], "lines": []}, "not_possible": [],
             "room": None if desk.doubt else desk.room(), "room_rare": None if desk.doubt else desk.room("RARE"), "notes": [ESTIMATE], "source": "estimate"}
     wear, have = "You can't wear it yet. " + desk.wear if desk.wear else "", next((m for m in desk.found if clash(want, [m]) and shapes_of(m) == tuple(want["shapes"])), None)

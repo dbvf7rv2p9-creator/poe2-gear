@@ -1,0 +1,253 @@
+"""A search asks for the item that was measured, says "enough" only when it does, and a damaged copy gets no answer.
+
+The game data here is made up: a few item types and lines in the layout of the real files. No engine is needed."""
+import json
+import re
+import unittest
+import urllib.parse
+
+from common import Case, POB, app, live
+import craft
+import gearplan
+import market
+import recipes
+
+PAGE = (POB / "app.html").read_text(encoding="utf-8")
+KINDS = ("explicit", "fractured", "desecrated", "crafted", "rune", "implicit", "enchant")
+# number of the stat, words of the site, group, side, item types, tiers from the lowest: (level, line)
+LINES = ((11, "#% increased Physical Damage", "Physical", "Prefix", "weapon", ((1, "(40-49)% increased Physical Damage"), (20, "(60-79)% increased Physical Damage"))),
+         (12, "Adds # to # Lightning Damage", "FlatLightning", "Prefix", "weapon", ((1, "Adds 1 to (6-10) Lightning Damage"), (20, "Adds 1 to (20-30) Lightning Damage"))),
+         (13, "Adds # to # Fire Damage", "FlatFire", "Prefix", "weapon", ((1, "Adds (5-9) to (9-15) Fire Damage"),)),
+         (14, "# to Level of all Melee Skills", "Levels", "Suffix", "weapon", ((1, "+1 to Level of all Melee Skills"), (20, "+2 to Level of all Melee Skills"))),
+         (15, "#% to Lightning Resistance", "ResistLightning", "Suffix", "ring", ((1, "+(6-10)% to Lightning Resistance"), (20, "+(16-20)% to Lightning Resistance"))),
+         (16, "#% to Cold Resistance", "ResistCold", "Suffix", "ring", ((1, "+(6-10)% to Cold Resistance"), (20, "+(16-20)% to Cold Resistance"))),
+         (17, "# to maximum Life", "Life", "Prefix", "ring", ((1, "+(10-19) to maximum Life"), (20, "+(30-39) to maximum Life"))))
+BASES = (("Oak Club", "Two Hand Mace", "weapon", 16, None), ("Twig Club", "Two Hand Mace", "weapon", 1, None), ("Storm Ring", "Ring", "ring", 16, "+(20-30)% to Lightning Resistance"),
+         ("Wool Cap", "Helmet", "armour", 10, None), ("Straw Hood", "Helmet", "armour", 10, None), ("Runeforged Wool Cap", "Helmet", "armour", 30, None))
+UNIQUES = "return {\n[[\nMossbrow\nWool Cap\n+(30-50) to maximum Mana\n]],[[\nTwofold\nVariant: Old\nVariant: Current\n{variant:1}Wool Cap\n{variant:2}Straw Hood\n+(30-50) to maximum Mana\n]],\n}\n"
+
+
+def lua(kind, stat, text):
+    return f'{{\n["id"] = "{kind}.{stat}",\n["text"] = "{text}",\n["type"] = "{kind}",\n}},\n'
+
+
+class Game(Case):
+    """The made-up game data, as files where the engine would be."""
+
+    def setUp(self):
+        super().setUp()
+        self.forget()
+        self.addCleanup(self.forget)
+        data = live.ENGINE / "Data"
+        for folder in ("Bases", "Uniques", "StatDescriptions"):
+            (data / folder).mkdir(parents=True)
+        for name in ("ModItemExclusive", "ModRunes", "ModCorrupted", "ModVeiled", "ModJewel", "ModFlask", "ModCharm", "StatDescriptions/stat_descriptions", "RenamedBases_1_0"):
+            (data / f"{name}.lua").write_text("return {}\n")
+        (data / "FlavourText.lua").write_text('return {\n{ ["name"] = "Mossbrow", },\n{ ["name"] = "Nobase", },\n}\n')
+        (data / "Uniques/made-up.lua").write_text(UNIQUES)
+        (data / "TradeSiteStats.lua").write_text("return {\n" + "".join(lua(kind, f"stat_{n}", words) for n, words, *_ in LINES for kind in KINDS) + "".join(lua(kind, "stat_18", "# to maximum Mana") for kind in KINDS)
+                                                 + lua("pseudo", "pseudo_total_lightning_resistance", "+#% total to Lightning Resistance") + lua("pseudo", "pseudo_total_life", "+# total maximum Life") + "}\n")
+        (data / "ModItem.lua").write_text("return {\n" + "".join(
+            f'\t["{group}{i}"] = {{ type = "{side}", affix = "Made{n}up{i}", "{line}", statOrder = {{ {n} }}, level = {level}, group = "{group}", weightKey = {{ "{tag}", "default", }}, weightVal = {{ 1, 0 }}, tradeHashes = {{ [{n}] = {{ "{line}" }}, }} }},\n'
+            for n, _, group, side, tag, tiers in LINES for i, (level, line) in enumerate(tiers)) + "}\n")
+        (data / "Bases/made-up.lua").write_text("local itemBases = ...\n" + "".join(
+            f'\nitemBases["{name}"] = {{\n\tname = "{name}",\n\ttype = "{kind}",\n\ttags = {{ default = true, {tag} = true, }},\n' + (f'\timplicit = "{own}",\n' if own else "") + f"\treq = {{ level = {level}, }},\n}}\n" for name, kind, tag, level, own in BASES))
+
+    def forget(self):
+        for thing in vars(market).values():
+            if hasattr(thing, "cache_clear"):
+                thing.cache_clear()
+
+    BUILD = {"path": None, "level": 30, "league": "Standard"}
+
+
+MUST = [{"text": "(40-49)% increased Physical Damage", "min": 40}, {"text": "Adds 1 to (6-10) Lightning Damage", "min": 3.5}, {"text": "+2 to Level of all Melee Skills", "min": 2}]
+CLUB = {"slot": "Weapon 1", "base": "Oak Club", "item_level": 30, "level": 30, "must": MUST, "nice": [{"text": "Adds (5-9) to (9-15) Fire Damage", "min": 7}], "aim": {"base": "Oak Club", "must": MUST, "after": False}}
+
+
+def ring(line, least):
+    must = [{"text": line, "min": least}]
+    return {"slot": "Ring 1", "base": "Storm Ring", "item_level": 30, "level": 30, "must": must, "nice": [], "aim": {"base": "Storm Ring", "must": must, "after": False}}
+
+
+def asked(tier):
+    return json.loads(urllib.parse.unquote(tier["url"].split("?q=")[1]))["query"]
+
+
+def least(query, stat):
+    """{kind: minimum} of one stat among what the search insists on."""
+    return {f["id"].split(".")[0]: f["value"]["min"] for g in query["stats"] if g["type"] == "and" or g["value"]["min"] == 1 for f in g["filters"] if f["id"].endswith(f".stat_{stat}")}
+
+
+class Advised(Game):
+    """What was measured is what the search asks for."""
+
+    def draft(self, need=CLUB, **more):
+        return market.draft(need | more, build=self.BUILD)
+
+    def test_every_version_asks_for_the_item_type_and_each_minimum(self):
+        got = self.draft()
+        self.assertEqual([t["name"] for t in got["tiers"]], ["budget", "good", "great"])
+        for tier in got["tiers"]:
+            query = asked(tier)
+            with self.subTest(tier["name"]):
+                self.assertEqual(query["type"], "Oak Club")
+                for stat, floor in ((11, 40), (12, 3.5), (14, 2)):
+                    found = least(query, stat)
+                    self.assertIn("explicit", found)
+                    self.assertGreaterEqual(min(found.values()), floor)
+                self.assertTrue(tier["enough"])
+
+    def test_the_cheapest_search_asks_for_nothing_more(self):
+        budget, good = map(asked, self.draft()["tiers"][:2])
+        self.assertNotIn("stat_13", json.dumps(budget))
+        self.assertEqual(least(budget, 11)["explicit"], 40)
+        self.assertIn("stat_13", json.dumps(good))
+
+    def test_what_the_item_type_gives_by_itself_does_not_count(self):
+        """A Storm Ring always has 20% lightning resistance. The advice counted 16% on top of it."""
+        for tier in self.draft(ring("+(16-20)% to Lightning Resistance", 16))["tiers"]:
+            found = least(asked(tier), 15)
+            self.assertNotIn("implicit", found)
+            self.assertNotIn("pseudo", json.dumps(asked(tier)))
+            self.assertGreaterEqual(found["explicit"], 16)
+
+    def test_he_can_loosen_it_and_then_it_no_longer_says_enough(self):
+        first = self.draft()
+        rows = {"must": first["must"], "nice": first["nice"], "aim": first["aim"], "only_base": first["only_base"]}
+        self.assertTrue(all(t["enough"] for t in self.draft(**rows)["tiers"]))
+        less = [first["must"][0] | {"min": 30}, *first["must"][1:]]
+        off = [first["must"][0] | {"on": False}, *first["must"][1:]]
+        moved = {"must": first["must"][1:], "nice": [first["must"][0], *first["nice"]]}
+        for change in ({"must": less}, {"must": off}, moved, {"only_base": False}):
+            with self.subTest(change=list(change)):
+                self.assertFalse(any(t["enough"] for t in self.draft(**rows | change)["tiers"]))
+        self.assertNotIn("type", asked(self.draft(**rows | {"only_base": False})["tiers"][0]))
+        more = [first["must"][0] | {"min": 60}, *first["must"][1:]]
+        self.assertTrue(all(t["enough"] for t in self.draft(**rows | {"must": more})["tiers"]))
+
+    def test_a_line_the_site_does_not_know(self):
+        must = [*MUST, {"text": "Your hat sings at dawn", "min": None}]
+        got = self.draft(must=must, aim=CLUB["aim"] | {"must": must})
+        self.assertEqual(got["unmatched"], ["Your hat sings at dawn"])
+        self.assertFalse(any(t["enough"] for t in got["tiers"]))
+
+    def test_a_line_that_only_special_crafting_gives(self):
+        """The planner counted it, so the search asks for it. The page says why few items have it."""
+        got = self.draft(ring("+2 to Level of all Melee Skills", 2))
+        self.assertTrue(got["must"][0]["on"])
+        self.assertIn("special crafting", got["must"][0]["note"])
+        self.assertTrue(all(t["enough"] for t in got["tiers"]))
+
+    def test_an_item_for_a_later_level(self):
+        query = asked(self.draft(level=65)["tiers"][0])
+        self.assertEqual(query["filters"]["req_filters"]["filters"]["lvl"]["max"], 65)
+        query = asked(self.draft(level=12)["tiers"][0])
+        self.assertEqual(query["filters"]["req_filters"]["filters"]["lvl"]["max"], 30)
+
+    def test_a_minimum_between_two_numbers_is_explained(self):
+        rows = self.draft()["must"]
+        self.assertIn("middle", rows[1]["note"])
+        self.assertIsNone(rows[0]["note"])
+
+    def test_damaged_advice_is_refused(self):
+        for aim in ({}, {"base": "No such club", "must": MUST}, {"base": ["Oak Club"], "must": MUST}, {"base": "Oak Club", "must": []}, {"base": "Oak Club", "must": ["x"]}, {"base": "Oak Club", "must": [{"text": "x", "min": "40"}]}, "x", 7):
+            with self.subTest(aim=aim), self.assertRaises(market.Problem):
+                self.draft(aim=aim)
+
+    def test_a_search_without_advice_never_says_enough(self):
+        self.swap(market, "slot_wants", lambda *_: (["#% increased Physical Damage"], ["Adds # to # Fire Damage"]))
+        self.swap(market, "worn_base", lambda *_: ("Two Hand Mace", "Oak Club"))
+        got = market.draft("Weapon 1", build=self.BUILD)
+        self.assertFalse(any(t["enough"] for t in got["tiers"]))
+        self.assertNotIn("type", asked(got["tiers"][0]))
+        only = market.draft({"slot": "Weapon 1", "base": "Oak Club"}, build=self.BUILD)           # a link that knows the item type but no lines
+        self.assertEqual([r["text"] for r in only["must"]], ["Increased Physical Damage"])
+
+
+class Links(Game):
+    """Every way from advice to the market carries what the advice is about."""
+
+    def test_an_aim_carries_what_was_measured(self):
+        mod = {"text": "(40-49)% increased Physical Damage", "lines": ["(40-49)% increased Physical Damage"], "side": "Prefix", "group": "Physical"}
+        self.swap(gearplan, "nice_lines", lambda *_: ([], []))
+        search = gearplan.aim_of(None, {"slot": "Weapon 1", "base": "Oak Club", "mods": [mod]}, "next", 40)["search"]
+        self.assertEqual((search["base"], search["level"], search["aim"]["base"], search["aim"]["must"]), ("Oak Club", 40, "Oak Club", [{"text": mod["text"], "min": 40}]))
+        self.assertEqual(gearplan.slot_links("Weapon 1", {"recipe": None}, search)[0]["search"], search)
+        self.assertNotIn("search", gearplan.slot_links("Weapon 1", {"recipe": None})[0])
+
+    def test_a_minimum_counts_as_the_site_counts_it(self):
+        for text, low in (("Adds 1 to (6-10) Lightning Damage", 3.5), ("+(16-20)% to Cold Resistance", 16), ("(20-30)% chance to gain Onslaught for 4 seconds on Kill", 20), ("+(1.5-2)% to Critical Hit Chance", 1.5), ("Cannot be Frozen", None)):
+            with self.subTest(text):
+                self.assertEqual(gearplan.ask_for({"text": text})["min"], low)
+
+    def test_craft_links_carry_the_item_type(self):
+        got = craft.to_market({"kind": "Two Hand Mace", "base": "Oak Club", "slot": ""})
+        self.assertEqual((got["id"], got["search"]["base"]), ("Weapon 1", "Oak Club"))
+        self.assertIsNone(craft.to_market({"kind": "Jewel", "base": "Ruby", "slot": ""})["id"])            # the market page has no place for it
+
+    def test_a_recipe_carries_its_result(self):
+        for recipe in recipes.RECIPES:
+            if recipe["id"].endswith("-budget") and recipe["id"] != "bow-budget":
+                with self.subTest(recipe["id"]):
+                    self.assertEqual(recipe["finished"]["level"], recipe["item_level"])
+                    self.assertTrue(recipe["finished"]["must"])
+                    self.assertIn(recipe["finished"]["base"], recipe["bases"])
+
+    def test_the_page_hands_it_on(self):
+        self.assertIn("shop(s,l.search)", PAGE)
+        self.assertIsNone(re.search(r'go\("market",(?!"sell"|""|slot\))', PAGE))         # only shop() opens a search
+        self.assertNotIn("Fixes the problem", PAGE)
+
+
+def stack(name="Divine Orb", size="Stack Size: 2/10", cls="Stackable Currency", rarity="Currency"):
+    return "\n--------\n".join(p for p in (f"Item Class: {cls}\nRarity: {rarity}\n{name}", size) if p)
+
+
+def helmet(name, base):
+    return f"Item Class: Helmets\nRarity: Unique\n{name}\n{base}\n--------\nRequires: Level 30\n--------\nItem Level: 40\n--------\n+40 to maximum Mana"
+
+
+class Worth(Game):
+    AGAIN = "Copy the item again"
+
+    def worth(self, text):
+        return market.estimate(text, self.BUILD)
+
+    def test_a_unique_on_an_item_type_it_never_has(self):
+        for name, base in (("Mossbrow", "Wool Cap"), ("Mossbrow", "Runeforged Wool Cap"), ("Twofold", "Wool Cap"), ("Twofold", "Straw Hood"), ("Nobase", "Straw Hood")):
+            with self.subTest(name=name, base=base):
+                self.assertEqual(self.worth(helmet(name, base))["name"], name)
+        with self.assertRaisesRegex(market.Problem, self.AGAIN):
+            self.worth(helmet("Mossbrow", "Straw Hood"))
+
+    def test_the_level_of_an_uncut_gem(self):
+        gem = lambda line, name="Uncut Skill Gem": stack(name, line, "Uncut Skill Gems")
+        self.assertEqual(self.worth(gem("Level: 15"))["name"], "Uncut Skill Gem (Level 15)")
+        self.assertEqual(self.worth(gem("Item Level: 15"))["name"], "Uncut Skill Gem (Level 15)")
+        self.assertEqual(self.worth(gem("", "Uncut Skill Gem (Level 20)"))["name"], "Uncut Skill Gem (Level 20)")
+        for bad in (gem("Level: 1x"), gem("Level:"), gem("Level: 0"), gem("Level: 21"), gem("Level: 15\nLevel: 16"), gem("Item Level: ?"), gem("Level: x", "Uncut Skill Gem (Level 15)"), gem("", "Uncut Skill Gem (Level 45)")):
+            with self.subTest(bad), self.assertRaisesRegex(market.Problem, self.AGAIN):
+                self.worth(bad)
+
+    def test_more_than_one_stack_holds(self):
+        """A copy from a currency tab has more than the game puts on one stack, so it is no damage. The page says so, and the count stays."""
+        got = self.worth(stack(size="Stack Size: 20/10"))
+        self.assertEqual((got["name"], got["count"]), ("Divine Orb", 20))
+        self.assertIn("more than one stack", got["count_note"])
+        self.assertIn("stash tab", got["count_note"])
+        self.assertEqual(self.worth(stack(size="Stack Size: 1,234/20"))["count"], 1234)
+        self.assertIsNone(self.worth(stack())["count_note"])
+        for bad in ("Stack Size: 20/", "Stack Size: 20/0", "Stack Size: 0/10", "Stack Size: 2//10", "Stack Size: x/10"):
+            with self.subTest(bad), self.assertRaisesRegex(market.Problem, self.AGAIN):
+                self.worth(stack(size=bad))
+
+    def test_without_a_price_the_count_is_still_told(self):
+        got = self.worth(stack())
+        self.assertIsNone(got["price"])
+        self.assertEqual((got["name"], got["count"]), ("Divine Orb", 2))
+        self.assertIn("c?null:soft(v.why_unknown)", PAGE)
+
+
+if __name__ == "__main__":
+    unittest.main()

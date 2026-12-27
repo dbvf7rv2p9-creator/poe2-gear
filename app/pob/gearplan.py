@@ -1086,8 +1086,9 @@ def lowest(text):
 
 
 def ask_for(mod):
-    """A line in the form market.draft() takes. The site counts added damage by its average."""
+    """A line in the form market.draft() takes. The site counts added damage by its average, and other lines by their first number."""
     found = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", lowest(mod["text"]))]
+    found = found[:2] if re.search(r"\d to \d", lowest(mod["text"])) else found[:1]
     low = sum(found) / len(found) if found else None
     return {"text": mod["text"], "min": int(low) if low is not None and low == int(low) else low}
 
@@ -1237,10 +1238,15 @@ def nice_lines(at, found, level):
     return best, words
 
 
+def search_for(slot, base, level, must, nice):
+    """What the link to the market carries. "aim" is what was measured: only a search that asks for all of it may say that it is enough. "after": the steps before it were counted, too."""
+    return {"slot": slot, "base": base, "item_level": min(level, 82), "level": level, "must": must, "nice": nice, "aim": {"base": base, "must": must, "after": False}}
+
+
 def aim_of(at, found, stage_, level):
     best, words = nice_lines(at, found, level)
     must, nice = [ask_for(m) for m in found["mods"]], [ask_for(m) for m in best]
-    search = {"slot": found["slot"], "base": found["base"], "item_level": min(level, 82), "must": must, "nice": nice}
+    search = search_for(found["slot"], found["base"], level, must, nice)
     return {"name": f"Rare {found['base']}", "base": found["base"], "rarity": "Rare", "must": must, "nice": nice, "nice_text": words, "wants": [m["text"] for m in found["mods"]], "item_level": search["item_level"], "search": search, "how_rare": RARITY[stage_]}
 
 
@@ -1531,16 +1537,17 @@ class List:
         if "failed" in tried or not wearable(tried, base, b.level, asked(self.at.facts, slot)["has"]) or not balance(old.stats, State(path).stats)["ok"]:
             return
         noun, aim = called(slot, base), one["aim"]
+        aim = aim | {"search": aim["search"] | {"aim": aim["search"]["aim"] | {"after": bool(self.steps)}}}
         thing = f"{'' if slot in ('Gloves', 'Boots') else 'a '}rare {base}"
         title_ = (f"Replace your {noun} with {thing}" if slot in b.gear else f"Get {thing} for your empty {noun} slot") + f": at least {listed(lowest(m['text']) for m in one['mods'])}"
-        if self.add(f"gear-{slot}", "buy", title_, path, slot=slot, unknown=RARE_COST, art={"kind": "base", "name": base}, links=[link("Search for it", "market", slot)], action={"do": "draft", "search": aim["search"]}, needs=fixed, aim=aim, gives_up=one["told"].get("gives_up", ()),
+        if self.add(f"gear-{slot}", "buy", title_, path, slot=slot, unknown=RARE_COST, art={"kind": "base", "name": base}, links=slot_links(slot, {"recipe": None}, aim["search"]), action={"do": "draft", "search": aim["search"]}, needs=fixed, aim=aim, gives_up=one["told"].get("gives_up", ()),
                     how=([f"Take the next passive first. Without it you could no longer use your {listed(called(s) for s in one['after'])}."] if one["after"] else []) + ["Must have, or higher: " + "; ".join(map(lowest, aim["wants"])) + "."] + ([f"Nice to have: {'; '.join(aim['nice_text'])}."] if aim["nice_text"] else []) + ["Copy the item in the game and compare it here before you pay."], stand_in=self.blue(one)):
             self.bought[slot] = one
 
     def blue(self, one):
         """A blue item with two of these lines, when it was tried and clearly beats what he wears too."""
         x = one["blue"]
-        return x and {"name": f"Blue {x['base']}", "base": x["base"], "rarity": "Magic", "wants": [m["text"] for m in x["mods"]], "search": {"slot": x["slot"], "base": x["base"], "item_level": min(self.b.level, 82), "must": [ask_for(m) for m in x["mods"]], "nice": []},
+        return x and {"name": f"Blue {x['base']}", "base": x["base"], "rarity": "Magic", "wants": [m["text"] for m in x["mods"]], "search": search_for(x["slot"], x["base"], self.b.level, [ask_for(m) for m in x["mods"]], []),
                       "why": trade_off(x["told"]), "gains": x["told"]["gains"], "losses": x["told"]["losses"], "cost": no_price("Price unknown. Look at the budget search first.")}
 
     def end(self):
@@ -1631,7 +1638,7 @@ def gear_plan(b, stage_, level, todo):
             info = bases()[aim["base"]]
             needs = {ATTRIBUTES[a.title()]: info[a] for a in ("str", "dex", "int") if info.get(a)}
             card |= {"keep": False, "aim": aim, "called": called(slot, aim["base"]), "art": {"kind": "base", "name": aim["base"]}, "level": info["level"], "attributes": needs, "step": buy and buy["step"], "why": buy["why"] if buy else trade_off(told_), "effects": told_["effects"], "gains": told_["gains"],
-                     "losses": told_["losses"], "gives_up": told_.get("gives_up", []), "counted": "The numbers count only the must-haves, each at its lowest roll.", "stand_in": buy and buy["stand_in"], "where": rare_places(b, slot, aim["base"], level, card["craft"]),
+                     "losses": told_["losses"], "gives_up": told_.get("gives_up", []), "counted": "The numbers count only the must-haves, each at its lowest roll.", "stand_in": buy and buy["stand_in"], "where": rare_places(b, slot, aim["base"], level, card["craft"]), "links": slot_links(slot, card["craft"], aim["search"]),
                      "missing": [] if buy else [f"You have {b.stats.get(a, 0):.0f} {n}. This needs {needs[n]}." for a, n in ATTRIBUTES.items() if needs.get(n, 0) > b.stats.get(a, 0)] + ([f"You can wear it from level {info['level']}."] if info["level"] > b.level else [])}
             card["stand_in_text"] = card["stand_in"]["why"] if card["stand_in"] else "We tried one blue item with two of these lines. It does not clearly beat what you wear." if buy else None
         else:
@@ -1642,8 +1649,8 @@ def gear_plan(b, stage_, level, todo):
     return out
 
 
-def slot_links(slot, craft):
-    return [link("Search for it", "market", slot)] + ([link("Recipe: " + craft["title"], "craft", craft["recipe"])] if craft["recipe"] else [])
+def slot_links(slot, craft, search=None):
+    return [link("Search for it", "market", slot) | ({"search": search} if search else {})] + ([link("Recipe: " + craft["title"], "craft", craft["recipe"])] if craft["recipe"] else [])
 
 
 def rare_places(b, slot, base, level, craft):

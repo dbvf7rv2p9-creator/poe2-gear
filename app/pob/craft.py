@@ -865,10 +865,23 @@ def gain_text(average, low=None, high=None):
     return "Damage and survival added together: " + (f"about {say(average)}." if low is None or low == high else f"between {say(low)} and {say(high)}, typically {say(average)}.")
 
 
-def to_market(item):
-    """The way to buy a finished one instead."""
-    kind = item["kind"].lower()
-    return {"text": f"Search the market for {kind if kind in ('boots', 'gloves', 'body armour') else kind + 's'}", "page": "market", "id": item["slot"]}
+def place_of(kind):
+    """The slot of the market page for an item type, or None for one it has no place for, such as a jewel."""
+    if kind in ("Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Belt"):
+        return kind
+    if kind in ("Quiver", "Shield", "Focus", "Buckler"):
+        return "Weapon 2"
+    return "Ring 1" if kind == "Ring" else "Weapon 1" if re.match(r"(One|Two) Hand |(Bow|Crossbow|Wand|Sceptre|Staff|Spear|Flail|Talisman|Dagger|Claw)$", kind or "") else None
+
+
+def to_market(item, must=()):
+    """The way to buy a finished one instead. The search is for this item type, and for these lines when the question was about them."""
+    kind, slot = item["kind"].lower(), item.get("slot") or place_of(item["kind"])
+    if not slot:
+        return {"text": "Open the market", "page": "market", "id": None}
+    low = lambda text: re.sub(r"\((-?[\d.]+)[-\u2013]-?[\d.]+\)", r"\1", text)         # the lowest roll of the line is enough
+    return {"text": f"Search the market for {kind if kind in ('boots', 'gloves', 'body armour') else kind + 's'}", "page": "market", "id": slot,
+            "search": {"slot": slot, "kind": item["kind"], "base": item.get("base")} | ({"must": [{"text": low(t)} for t in must], "nice": []} if must else {})}
 
 
 def advise(bench, market, own):

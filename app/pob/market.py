@@ -553,6 +553,21 @@ def belongs(name, side, lines, stretch, free, special=False):
     return special and len(lines) == 1 and name in named_affixes() and not any(shape(bare(lines[0])) == shape(t) for _, known in named_affixes()[name] for t in known)
 
 
+@lru_cache(1)
+def unique_bases():
+    """{unique: every item type it can have}. Item types that got another name count under both. A unique without a known item type is not in here."""
+    out, other = {}, {}
+    for old, new in re.findall(r'^\s*\["([^"]+)"\] = "([^"]+)"', read("RenamedBases_1_0.lua"), re.M):
+        other.setdefault(old, set()).add(new)
+        other.setdefault(new, set()).add(old)
+    for file in (DATA / "Uniques").rglob("*.lua"):
+        for block in re.findall(r"\[\[\s*\n(.*?)\]\]", file.read_text(encoding="utf-8", errors="replace").replace("\r", ""), re.S):
+            name, *lines = [re.sub(r"\{[^}]*\}", "", line).strip() for line in block.split("\n")]
+            for base in {line for line in lines if line in bases()}:
+                out.setdefault(name, set()).update({base}, other.get(base, ()))
+    return out
+
+
 CLASSES = {"Shield": {"Shields", "Bucklers"}, "Staff": {"Staves", "Quarterstaves", "Warstaves"}, "Focus": {"Foci"}, "Flask": {"Life Flasks", "Mana Flasks"}, "Boots": {"Boots"}, "Gloves": {"Gloves"}}
 BEFORE, AFTER = ("property", "requires", "sockets", "item level"), ("hidden", "story", "help", "flag", "note")          # the sections around the modifiers
 
@@ -640,6 +655,8 @@ def whole(sections, item, base):
     kind = base["kind"]
     if item["rarity"] == "UNIQUE" and not hidden and names[0] not in printed()[3]:
         raise Torn(f'I know no unique item called "{names[0]}"')
+    if item["rarity"] == "UNIQUE" and not hidden and re.sub("^(?:Runeforged|Runemastered) ", "", base["name"]) not in {re.sub("^(?:Runeforged|Runemastered) ", "", b) for b in unique_bases().get(names[0], [base["name"]])}:
+        raise Torn(f"{names[0]} is never a {base['name']}")
     if item["rarity"] == "RARE" and not hidden and not re.fullmatch(r"[^\W\d_][^\W\d_'\u2019-]*(?: [^\W\d_][^\W\d_'\u2019-]*)*", names[0]):
         raise Torn(f'"{names[0]}" is no name')
     if item["rarity"] == "MAGIC" and not hidden:                         # Hale Topaz Ring of the Fox
@@ -822,14 +839,15 @@ def unmatched(text):
     return {"text": text, "min": None, "kinds": [], "on": False, "ids": [], "matched": False, "side": None, "tier_min": {}, "note": "This line could not be matched to the trade site's list, so the search leaves it out. Look for it on the site by hand."}
 
 
-def row(text, got, base, level, want=None, side=None, own=None):
-    """One line of a search. `want` is a minimum the player named, `own` the number on an item to match exactly."""
+def row(text, got, base, level, want=None, side=None, own=None, measured=False):
+    """One line of a search. `want` is a minimum the player named, `own` the number on an item to match exactly.
+    `measured`: the engine counted this line at this minimum, on top of what the item type gives by itself. So no version asks for less, and the item type's own line does not count."""
     ladder = next((t for t in (tiers(s, base, level) for s in got["stats"]) if t), []) if base else []
     mins = {}
     for name in TIERS:
         real = ladder[round(DEPTH[name] * (len(ladder) - 1))]["low"] if ladder else None
         if want is not None:                        # what he asked for is "good"; the others never cross it
-            real = want if name == "good" or real is None else min(want, real) if name == "budget" else max(want, real)
+            real = want if name == "good" or real is None or measured and name == "budget" else min(want, real) if name == "budget" else max(want, real)
         mins[name] = neat(real)
     if own is not None:                             # an exact copy: the bottom of its own tier, its own number, the top of its tier
         spot = place(got["stats"][0], base, level, own)[2] if base else None
@@ -839,6 +857,8 @@ def row(text, got, base, level, want=None, side=None, own=None):
             mins = {name: neat(abs(own)) for name in TIERS}
     if not got["numbered"]:
         mins = dict.fromkeys(TIERS)
+    if measured:
+        got = got | {"total": None, "ids": {k: i for k, i in got["ids"].items() if k != "implicit"}, "more": [i for i in got["more"] if not i.startswith("implicit.")], "kinds": [k for k in got["kinds"] if k != "implicit"]}
     ids = [f"pseudo.pseudo_{got['total']}"] if got["total"] else [*got["ids"].values(), *got["more"]]
     unset = got["numbered"] and mins["good"] is None          # without a minimum it would only ask "has any of it"
     out = {"text": text, "min": mins["good"], "kinds": got["kinds"], "on": not unset, "numbered": got["numbered"], "ids": ids, "matched": True, "total": bool(got["total"]), "turned": got["turned"],
@@ -849,6 +869,8 @@ def row(text, got, base, level, want=None, side=None, own=None):
         out["note"] = "Counts this stat from every source on the item together."
     elif not got["numbered"]:
         out["note"] = "The trade site has no number for this line, so any amount counts."
+    elif measured and "# to #" in got["text"]:
+        out["note"] = "The site counts the middle of the two numbers."
     elif got["turned"]:
         out["note"] = "The site counts this below zero, so the search asks for at least this much less."
     return out
@@ -897,11 +919,13 @@ def can_have(row, base):
     return any(tiers(stat, base) for stat in stats) or any(stats & set((resolve(line, base) or {"stats": ()})["stats"]) for line in bases()[base]["implicit"])
 
 
-def checked(must, nice, base):
-    """Switches off what this item type can't have, and a line that is asked for already. The row says why."""
+def checked(must, nice, base, measured=False):
+    """Switches off what this item type can't have, and a line that is asked for already. The row says why. What an advice measured stays on: the planner also counts lines from special crafting, such as the Genesis Tree."""
     seen = set()
     for r in [*must, *nice]:
-        if r["on"] and not can_have(r, base):
+        if measured and r["on"] and not can_have(r, base):
+            r["note"] = "Only special crafting gives this item type this line, so few items have it."
+        elif r["on"] and not can_have(r, base):
             r |= {"on": False, "note": f"{bases()[base]['kind']}: this item type does not normally have this line, so no search can find it."}
     for r in [*must, *nice]:
         if r["on"] and seen & set(r["ids"]):
@@ -924,7 +948,7 @@ def price_limit(need):
     return {"max": neat(most), "currency": currency}
 
 
-def query(must, nice, name, category, level, special=None, corrupted=None, limit=3, most=None):
+def query(must, nice, name, category, level, special=None, corrupted=None, limit=3, most=None, only=None):
     """One search in the layout Path of Building's own generator uses. A stat with several kinds is a counted group: any one will do."""
     singles, groups = [], []
     for r in must:
@@ -939,7 +963,7 @@ def query(must, nice, name, category, level, special=None, corrupted=None, limit
     if nice and least:
         groups.append({"type": "count", "value": {"min": least}, "filters": [one_filter(r, full, effective(r, name)) for r in nice for full in r["ids"]]})
     kinds = {"rarity": {"option": "unique" if special else "nonunique"}}
-    named = {k: special[k] for k in ("name", "type")} if special else {}
+    named = {k: special[k] for k in ("name", "type")} if special else {"type": only} if only else {}
     if category:
         kinds = {"category": {"option": category}} | kinds
     filters = {"type_filters": {"filters": kinds}, "misc_filters": {"disabled": False, "filters": {"mirrored": False}}}
@@ -990,7 +1014,7 @@ def known_ids():
     return frozenset(re.findall(r'\["id"\] = "([^"]+)"', read("TradeSiteStats.lua")))
 
 
-def wants_rows(wants, base, level):
+def wants_rows(wants, base, level, measured=False):
     out = []
     for want in wants or ():
         if isinstance(want, dict) and "ids" in want and "tier_min" in want:      # a row of an earlier draft, perhaps changed on the page
@@ -1012,7 +1036,7 @@ def wants_rows(wants, base, level):
             out.append(unmatched(text))
             continue
         least = want.get("min") if want.get("min") is not None else abs(got["value"]) if got["value"] is not None and got["turned"] else got["value"]
-        out.append(row(label(text) if "#" in text else text, got, base, level, least))
+        out.append(row(label(text) if "#" in text else text, got, base, level, least, measured=measured))
         out[-1]["on"] = out[-1]["on"] and want.get("on", True) is not False
     return out
 
@@ -1081,13 +1105,30 @@ def slot_wants(slot, build, base, level):
     return texts[:2], texts[2:8]
 
 
+def advice(need):
+    """What the app measured before it said "buy this": {"base", "must": [{"text", "min"}], "after"}, or None for a search that no advice stands behind."""
+    if "aim" not in need or need["aim"] is None:
+        return None
+    aim, number = need["aim"], lambda x: x is None or isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    must = aim.get("must") if isinstance(aim, dict) else None
+    if not isinstance(must, list) or not must or not isinstance(aim.get("base"), str) or aim["base"] not in bases() or not all(isinstance(m, dict) and isinstance(m.get("text"), str) and number(m.get("min")) for m in must):
+        raise Problem("This advice did not arrive whole. Go back to it and open the search again.")
+    return {"base": aim["base"], "must": [{"text": m["text"], "min": m.get("min")} for m in must], "after": bool(aim.get("after"))}
+
+
+def enough(aim, only, asked, name):
+    """Does this version ask for all that was measured: the item type, and each line with at least the number that was counted?"""
+    found = {r["text"]: effective(r, name) for r in asked}
+    return bool(aim) and only == aim["base"] and all(m["text"] in found and (m["min"] is None or (found[m["text"]] or 0) >= m["min"]) for m in aim["must"])
+
+
 def draft(what, mode="flexible", build=None, item_level=None, item=None):
     """A search for a slot name, a copied item, or a need: {"slot" or "kind", "must": [...], "nice": [...], "item_level"}.
     An earlier answer can be handed back with rows switched off or minimums changed. `item` is one that parse() has read already."""
     if mode not in ("flexible", "exact"):
         raise Problem("Pick flexible or exact.")
     build = opened(build)
-    slot = category = base = special = None
+    slot = category = base = special = aim = only = None
     need = what if isinstance(what, dict) else {}
     most = price_limit(need)
     corrupted = need["corrupted"] if isinstance(need.get("corrupted"), bool) else None          # None: either will do
@@ -1124,13 +1165,16 @@ def draft(what, mode="flexible", build=None, item_level=None, item=None):
         base = base or (typical_base(kind) if kind else None)
         category = need.get("category") or (category_of(bases()[base]) if base in bases() else CATEGORY.get(kind))
         level = item_level or need.get("item_level") or build["level"] or 100
-        first, second = (need.get("must"), need.get("nice")) if need else slot_wants(slot, build, base, level)
-        must, nice = wants_rows(first, base, level), wants_rows(second, base, level)
+        aim = advice(need)
+        only = aim["base"] if aim and base == aim["base"] and need.get("only_base") is not False else None
+        first, second = (need.get("must"), need.get("nice")) if "must" in need or "nice" in need or not slot else slot_wants(slot, build, base, level)
+        must, nice = wants_rows(first, base, level, bool(aim)), wants_rows(second, base, level, bool(aim))
         special = need.get("special")
-        lvl = build["level"]
+        later = need.get("level")                   # the advice may be for a later level than his
+        lvl = max(build["level"] or 1, later) if isinstance(later, int) and 0 < later <= 100 else build["level"]
     limit = craft.rules.capacity("RARE", bases()[base]["kind"] if base in bases() else None)
     if not item and not special and need.get("mode") != "exact":           # a real item has what it has
-        checked(must, nice, base if base in bases() else None)
+        checked(must, nice, base if base in bases() else None, bool(aim))
         crowded(must, nice, limit)
     asked, liked = [r for r in must if r["on"] and r["ids"]], [r for r in nice if r["on"] and r["ids"]]
     for r in liked:
@@ -1143,14 +1187,15 @@ def draft(what, mode="flexible", build=None, item_level=None, item=None):
         why = "No line is left to search for."
     out = []
     for name in ("good",) if special else TIERS:           # the name finds a unique, so there are no three strengths of it
-        search = query(asked, liked, name, category, lvl, special, corrupted, limit, most)
+        extra = [] if aim and name == "budget" else liked           # the measured item has none of the nice-to-haves
+        search = query(asked, extra, name, category, lvl, special, corrupted, limit, most, only)
         url = None if why else link(search, build["league"])
         if url and weigh(search["query"]["stats"]) + OTHERS > LIMIT:
             raise Problem("This search asks for more lines than the trade site allows. Switch a few off.")
         price = rate(special["name"], build["league"], special["type"], corrupted=special.get("corrupted")) if special else going(url, build["league"])
-        out.append({"name": name, "rows": [{"text": r["text"], "min": effective(r, name) if r["matched"] else None, "on": r["on"]} for r in must + nice], "price": price if price["amount"] is not None else None,
+        out.append({"name": name, "rows": [{"text": r["text"], "min": effective(r, name) if r["matched"] else None, "on": r["on"]} for r in must + (nice if extra or not aim else [])], "enough": enough(aim, only, asked, name), "extra": bool(extra), "price": price if price["amount"] is not None else None,
                     "why_unknown": price["why_unknown"], "choices": price["choices"], "url": url})
-    return {"mode": mode, "slot": slot, "category": category, "base": base, "item_level": level, "league": build["league"], "must": must, "nice": nice, "tiers": out, "why_no_link": why, "special": special, "corrupted": corrupted, "max_price": most,
+    return {"mode": mode, "slot": slot, "category": category, "base": base, "item_level": level, "league": build["league"], "must": must, "nice": nice, "tiers": out, "why_no_link": why, "special": special, "corrupted": corrupted, "max_price": most, "aim": aim, "only_base": bool(only) if aim else None, "level": lvl,
             "unmatched": [r["text"] for r in must + nice if not r["matched"]], "buyout": "Instant buyout only, cheapest first."}
 
 
@@ -1363,7 +1408,7 @@ def save(draft=None, title=None, id=None, price=None, currency=None, league=None
             raise Problem("Only searches on the official trade site can be kept.")
         title = re.sub(r"[\x00-\x1f<>]", "", str(title or draft.get("slot") or draft.get("base") or "Search")).strip()[:60]
         kept = {"id": secrets.token_hex(4), "title": title, "links": links, "league": draft.get("league"), "slot": draft.get("slot"),
-                "lines": [r["text"] for r in draft.get("must", []) + draft.get("nice", []) if r.get("on")], "added": Date.today().isoformat(), "notes": []}
+                "lines": ([draft["base"]] if draft.get("only_base") else []) + [r["text"] for r in draft.get("must", []) + draft.get("nice", []) if r.get("on")], "added": Date.today().isoformat(), "notes": []}
     else:
         if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(price) or not 0 < price < 1e7:
             raise Problem("Type the price as a number above 0.")
@@ -1462,7 +1507,8 @@ def unique(item, build):
 
 
 COUNT = r"(?:[1-9]\d{0,2}(?:[,. ]\d{3})+|[1-9]\d{0,5})"
-SIZE = re.compile(f"Stack Size: ({COUNT})/{COUNT}")
+SIZE = re.compile(f"Stack Size: ({COUNT})/({COUNT})")
+UNCUT = r"(?:[1-9]|1\d|20)"                            # the levels an uncut gem can have
 
 
 def is_stack(text):
@@ -1476,7 +1522,8 @@ def is_stack(text):
 
 
 def stack(text, build):
-    """The going rate of one and of the whole stack. Only the name and the count are used, so only their lines must be whole."""
+    """The going rate of one and of the whole stack. Only the name, the count and the level of an uncut gem are used, so only their lines must be whole.
+    More than one stack holds is no damage: a currency tab keeps thousands in one place, and its copies say "1,234/20". No list here says how much such a tab can hold."""
     text = clean(text)
     parts = [[line for line in part.split("\n") if line] for part in re.split(r"\n-{4,}\s*(?:\n|$)", text)]
     head, lines = parts[0], [line for part in parts[1:] for line in part]
@@ -1484,16 +1531,21 @@ def stack(text, build):
     size = SIZE.fullmatch(sizes[0]) if len(sizes) == 1 else None
     if len(text) > 8000 or len(head) != 3 or [sort_of(line) for line in head[:2]] != ["head", "head"] or not re.fullmatch(r"[^\W\d_][\w' ,\u2019-]*(?: \(Level [1-9]\d?\))?", head[2]) or sizes and not size:
         raise Problem("I can't trust this copy: its name or its stack size is not whole. Copy the item again in the game.")
+    levels = [line for line in lines if re.match(r"(?:Item )?Level\b", line)]
+    if head[2].startswith("Uncut ") and not (re.fullmatch(rf"[^()]+(?: \(Level {UNCUT}\))?", head[2]) and len(levels) < 2 and all(re.fullmatch(rf"(?:Item )?Level: {UNCUT}", line) for line in levels)):
+        raise Problem("I can't trust this copy: the level of this gem is not whole. Copy the item again in the game.")
     name, rarity, single = head[2], head[1].split(": ")[1], re.search(r"\bGems?$", head[0])
     level = next((m[1] for line in lines if (m := re.fullmatch(r"(?:Item )?Level: ([1-9]\d?)", line))), None)
     if name.startswith("Uncut ") and "(" not in name and level:           # the list has one price for each level
         name += f" (Level {level})"
     league = opened(build)["league"]
     found = rate(name, league)
-    price, count = found if found["amount"] is not None else None, int(re.sub(r"\D", "", size[1])) if size else None
+    price = found if found["amount"] is not None else None
+    count, holds = (int(re.sub(r"\D", "", n)) for n in size.groups()) if size else (None, None)
+    note = f"This is more than one stack holds ({holds}). That is right for a copy from a currency stash tab. From anywhere else, copy it again." if size and count > holds else None
     return {"kind": "stack", "name": name, "rarity": rarity, "wanted": [], "wanted_source": None, "search": None, "price": price, "why_unknown": None if price else unlisted(found["why_unknown"], name), "choices": found["choices"],
             "count": count, "total": worth(count, name, league or his_league()) if price and count else None,
-            "count_note": "This copy does not say how many you have, so this is the price of one." if price and not count and not single else None,
+            "count_note": note or ("This copy does not say how many you have, so this is the price of one." if price and not count and not single else None),
             "not_covered": ["Yours is corrupted, and the list does not price that apart."] if price and "Corrupted" in lines else []}
 
 
