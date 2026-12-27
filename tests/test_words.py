@@ -44,6 +44,20 @@ class Farming(Case):
         self.assertIn("30 are missing", checks["build"][1])
         self.assertEqual(got["state"], "fix_build")
 
+    def test_big_goals_show_their_own_requirements_without_a_hidden_checklist(self):
+        _, got = self.checks(level=95, Spirit=30, SpiritUnreserved=0)
+        goals = {g["id"]: g for g in got["goals"]}
+        self.assertEqual(goals["tier_ten"]["state"], "confirm")
+        self.assertEqual(goals["repeat_bosses"]["state"], "confirm")
+        self.assertEqual(goals["repeat_bosses"]["waiting_for"], [])
+        self.assertTrue(goals["repeat_bosses"]["needs"])
+
+    def test_a_goal_above_the_planning_level_still_says_why(self):
+        _, got = self.checks(level=70, Spirit=30, SpiritUnreserved=0)
+        repeat = next(g for g in got["goals"] if g["id"] == "repeat_bosses")
+        self.assertEqual(repeat["state"], "later")
+        self.assertTrue(any("level 90" in s for s in repeat["waiting_for"]))
+
     def test_enough_spirit_asks_nothing(self):
         self.assertEqual(self.checks(Spirit=30, SpiritUnreserved=0)[0], {"build": (True, "Every requirement and the Spirit of your buffs are met.")})
 

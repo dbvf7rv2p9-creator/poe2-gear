@@ -886,16 +886,10 @@ def farming(build, confirmed=()):
     for name in ("next", "later"):
         groups[name].sort(key=lambda a: (a["from_level"], danger(a)))
 
-    steps, open_goal = [], False
-    for goal in book["goals"]:                                       # one after the other
+    steps = []
+    for goal in book["goals"]:
         row = dressed(goal)
-        if goal["id"] in confirmed:
-            row["state"] = "done"
-        elif row["waiting_for"] or open_goal:
-            row["state"] = "later"
-            row["waiting_for"] = row["waiting_for"] or ["The goals before this one."]
-        else:
-            row["state"], open_goal = "confirm", True
+        row["state"] = "done" if goal["id"] in confirmed else "later" if row["waiting_for"] else "confirm"
         steps.append(row)
 
     return {"error": error, "level": level or None, "main_skill": skill, "area_level": me and me["area_level"], "area_known": bool(me and me["area_known"]), "area_why": me["area_why"] if me else "Area and stage unknown.",
