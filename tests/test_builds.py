@@ -100,6 +100,13 @@ class Paste(Case):
         self.assertEqual((snap.name, snap.level, snap.league, snap.path.read_text(encoding="utf-8")), ("Made up", 12, "Standard", build()))
         self.assertEqual(self.left(), ([], 1))
 
+    def test_the_last_league_is_only_suggested(self):
+        self.fake_engine()
+        self.paste(build(), league="Standard")
+        live.keep(build(extra="<Notes>another one</Notes>").encode(), "Other", None, 1_800_000_000, build={"folder": "C:/made up", "file": "Other.xml", "league": None})
+        snap = live.snapshot()
+        self.assertEqual((snap.league, snap.char["league_suggested"]), (None, "Standard"))
+
     def test_a_refused_paste_changes_nothing(self):
         calls = self.fake_engine()
         self.paste(build())

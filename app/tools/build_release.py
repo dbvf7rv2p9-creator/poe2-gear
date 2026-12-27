@@ -45,8 +45,8 @@ Unpack it into a folder of your own, such as Documents, not C:\\Games: others wh
 
 Windows may warn you, because this free program has no paid signature. First make sure that you have the right file:
 - Did you download the zip from the releases page of this project on GitHub? If not, delete it.
-- To be sure, open PowerShell in the folder of the zip and type: Get-FileHash NAME-OF-THE-ZIP
-  The result must be the long number in the .sha256 file on the releases page. If it is not, delete the zip.
+- To be sure, open PowerShell in the folder of the zip and type: Get-FileHash PoE2-Gear-*-windows.zip
+  The number under Hash must be the long number in the .sha256 file on the releases page. If it is not, delete the zip.
 Only then: under "Windows protected your PC" click "More info", then "Run anyway".
 If Smart App Control or your virus scanner blocks the app, do not switch them off. Leave it, and tell us on GitHub.
 

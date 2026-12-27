@@ -490,7 +490,7 @@ def decode(code):
     """A Path of Building code is a compressed build file. Anything else is turned away before PoB sees it."""
     code = "".join(str(code).split())
     if code.startswith("http"):
-        raise Problem("That is a link. On the player's page, use the button that copies the Path of Building code, then paste that here.")
+        raise Problem("That is a link. On the player's page, use the button that copies the Path of Building code, then paste that here. If there is no such button, open the link in Path of Building, then use Import/Export, Generate and Copy.")
     try:
         raw = base64.b64decode(code.replace("-", "+").replace("_", "/") + "=" * (-len(code) % 4), validate=True)
         engine = zlib.decompressobj()

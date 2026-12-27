@@ -38,6 +38,7 @@ When your gear changes, import the character again in Path of Building and save.
 
 1. In Path of Building, open **Import/Export**, then **Generate** and **Copy**.
 2. Paste the code into PoE2 Gear and press **Use this code**.
+3. Choose your league.
 
 A pasted code does not update by itself. Paste a new one when your gear changes.
 

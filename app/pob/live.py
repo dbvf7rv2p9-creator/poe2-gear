@@ -607,7 +607,7 @@ def keep(data, name, league, taken, me=None, **notes):
             come = {} if come is None else come
             if base != tree.find("Build").get("className"):
                 raise Damaged
-            char = me | {"name": name, "own_name": name if come.get("lastCharacterHash") == marked(name) else None, "class": me.get("ascendancy") or base, "base_class": base, "league": league, "league_suggested": come.get("lastLeague"), "import_mark": come.get("lastCharacterHash"),
+            char = me | {"name": name, "own_name": name if come.get("lastCharacterHash") == marked(name) else None, "class": me.get("ascendancy") or base, "base_class": base, "league": league, "league_suggested": come.get("lastLeague") or (last.league if (last := snapshot(status)) else None), "import_mark": come.get("lastCharacterHash"),
                          "history": history(notes.get("build") or {}, come.get("lastCharacterHash")), "level": int(me["level"]), "unread": unread(tree, me)}
             text = json.dumps({"taken": taken, "character": char}, ensure_ascii=False)
             write(place / "character.json", text)
