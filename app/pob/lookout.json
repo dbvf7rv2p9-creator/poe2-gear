@@ -32,6 +32,11 @@
     "quick": ["I can't say which lines your build needs. Paste the item into the app to look up its price."],
     "results": [["It has several lines that your main skill uses, or life and resistances you lack."], ["Any item that looks better than yours in one of these points."], ["Only when no line on it helps your build."]]
   },
+  "immune": {
+    "Life and the resistances you lack help every character. Look at any rare armour, ring, amulet or belt that has them.": "Energy shield and the resistances you lack help you. Look at any rare armour, ring, amulet or belt that has one of them.",
+    "It has several lines that your main skill uses, or life and resistances you lack.": "It has several lines that your main skill uses, or energy shield and resistances you lack.",
+    "Faster or instant recovery helps on the life flask, more recovery on the mana flask.": "More recovery helps on the mana flask. A life flask can't help you, because your Life is always 1."
+  },
   "defence": {"now": {}, "next": {}, "endgame": {"helmet": "Energy Shield", "gloves": "Evasion/Energy Shield", "boots": "Evasion/Energy Shield"}},
   "slots": {
     "bow": {

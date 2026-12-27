@@ -5,6 +5,7 @@ import unittest
 
 from common import Case, POB, live
 import lookout
+import recipes
 import rules
 import stage
 
@@ -39,7 +40,8 @@ class Said(Case):
         facts = {"level": 92, "class": "Deadeye", "weapon": "Bow", "skill": more.get("main_skill"), "usable": ({"Dex": 200}, None), "why_unknown": None, "unusable": [], "worn": {}, "notes": [], "area_known": True, "area_level": 80,
                  "resist": {}, "doubt": {}, "attributes": {a: (None, None) for a in lookout.ATTRIBUTES}, "spirit": None, "checked": True}
         self.swap(lookout, "read", lambda build: facts | more)
-        self.swap(lookout, "for_him", lambda facts: True)
+        real = lookout.for_him
+        self.swap(lookout, "for_him", lambda facts: real(facts) if facts.get("chaos_immune") else True)
         self.swap(lookout, "base_named", lambda *a: None)
         self.swap(lookout, "entries", lambda facts, stage: [(r, n, r.get("class"), None, {"gem_level": 20} if r.get("gem") else {}) for r in lookout.DATA["drops"] if r["slot"] in ("gem", "omen", "essence", "flask") and r["use"] != "money" for n in r.get("names") or r.get("bases") or [r.get("gem")] if n])
         got = lookout.watch(None)
@@ -59,11 +61,30 @@ class Said(Case):
             self.assertEqual("first removes a random line" in why, name in ("Perfect Essence of Battle", "Essence of Hysteria"), name)
 
     def test_life_is_nothing_for_who_is_immune_to_chaos(self):
+        allowed = ("With Chaos Inoculation, Life does nothing for you. Energy shield is what keeps you alive.", "More recovery helps on the mana flask. A life flask can't help you, because your Life is always 1.")
         for immune in (True, False):
-            found, said = self.look(main_skill="Tornado Shot", chaos_immune=immune)
+            found, said = self.look(main_skill="Lightning Arrow", chaos_immune=immune)
             self.assertEqual("Ultimate Life Flask" in found, not immune)
             self.assertIn("Ultimate Mana Flask", found)
-            self.assertEqual(any("Life does nothing for you" in t for t in said), immune)
+            self.assertEqual(allowed[0] in said, immune)
+            self.assertEqual("Used in: " in " ".join(found.values()), not immune)              # the recipes are built around Life
+            texts = [*found.values(), *said, *lookout.watch(None)["tips"]]
+            for slot in lookout.DATA["slots"]:
+                got = lookout.judge(slot, None)
+                self.assertFalse(immune and got["links"], slot)
+                texts += [*got["quick"], *got["keep_base"], *got["traps"], *got["warnings"], *(t for r in got["results"] for t in r["when"])]
+            about_life = [t for t in texts if re.search(r"\blife\b", t, re.I) and t not in allowed]
+            self.assertEqual(about_life == [], immune, about_life[:3])
+
+    def test_life_texts_have_a_twin(self):
+        """Every general text about Life has its words for Chaos Inoculation, and none is left over."""
+        other, slots = lookout.DATA["other_build"], lookout.DATA["slots"]
+        shown = [*other["tips"], *other["quick"], *sum(other["results"], []), *(t for s in other["check"] for k in ("quick", "closer", "compare", "vendor", "traps") for t in slots[s][k])]
+        self.assertEqual({t for t in shown if re.search(r"\blife\b", t, re.I)}, set(lookout.DATA["immune"]))
+
+    def test_the_recipes_page_says_it(self):
+        self.assertIn("(b.notes||[]).filter(t=>/Chaos Inoculation/.test(t))", PAGE)
+        self.assertEqual(sum("Chaos Inoculation" in t for t in recipes.NOTES), 1)
 
 
 class Whole(Case):

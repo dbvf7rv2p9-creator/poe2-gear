@@ -45,3 +45,14 @@ class ChaosImmunity(Case):
         for stats, slots in ((IMMUNE, ['Flask 2', 'Charm 1', 'Charm 2']), (ORDINARY, ['Flask 1', 'Flask 2', 'Charm 1', 'Charm 2', 'Charm 3'])):
             player = SimpleNamespace(stats=stats, level=84, gear={})
             self.assertEqual([row['slot'] for row in gearplan.flask_plan(player, 84, 'now', False)], slots)
+
+    def test_the_shield_is_weighed_by_itself(self):
+        """With a Life of 1 each point of shield once counted as much as 100% damage."""
+        old = IMMUNE | {'EnergyShield': 5000, 'TotalDPS': 10000}
+        told = lambda **more: gearplan.balance(old, old | more)
+        self.assertFalse(told(EnergyShield=5050, TotalDPS=6000)['ok'])                    # 1% shield for 40% damage
+        self.assertTrue(told(EnergyShield=6000, TotalDPS=9500)['ok'])
+        self.assertTrue(told(EnergyShield=4950, TotalDPS=14000)['ok'])
+        self.assertEqual(round(told(EnergyShield=5500)['plus']), 10)
+        ordinary = ORDINARY | {'Life': 2000, 'EnergyShield': 500}
+        self.assertEqual(round(gearplan.balance(ordinary, ordinary | {'EnergyShield': 700})['plus']), 10)        # by his Life, as before

@@ -395,6 +395,10 @@ class Links(Game):
         self.assertEqual(sets(got), [[(1, 1)] * on] * 3)
         again = market.draft(life | {"must": got["must"], "nice": got["nice"]}, build=self.BUILD)         # as the page hands it back
         self.assertEqual(sets(again), sets(got))
+        moved = market.draft(life | {"must": [], "nice": [*nice, {"text": "# to maximum Life"}]}, build=self.BUILD)         # he switched Life to "nice to have"
+        self.assertEqual([[g[0] for g in tier] for tier in sets(moved)], [[1] * (on + 1)] * 3)
+        for tier in sets(moved) + sets(market.draft(life | {"must": [], "nice": [n | {"of": ""} for n in nice]}, build=self.BUILD)):
+            self.assertTrue(all(least <= there for least, there in tier), tier)                 # a search that something can match
         ring = next(r for r in recipes.RECIPES if r["id"] == "ring-budget")["finished"]
         self.assertEqual({n["of"] for n in ring["nice"]}, {"damage", "resistance"})
 

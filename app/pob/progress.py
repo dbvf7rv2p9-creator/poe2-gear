@@ -1064,8 +1064,8 @@ def death(answers):
     if whole and share and share < 0.7 and "chaos" not in (types or {"chaos"}):
         sure, why = "likely", f"One hit of about {round(amount):,} killed you although you have {round(pool):,} in all, so you were probably hurt already."
     else:
-        sure, why = "possible", "Poison and bleeding go past your energy shield, so only your life counted." if skips else "The summary does not say how much life you had when the last hit came."
-    cause("not_full", f"You were not at full {'energy shield' if immune else 'life'}", sure, why, "Look at the seconds the summary covers and remember how full your life was.", "Let your energy shield refill before the next pack." if immune else "Use the life flask earlier, before the next pack.")
+        sure, why = "possible", "Poison and bleeding go past your energy shield, so only your life counted." if skips and not immune else f"The summary does not say how much {'energy shield' if immune else 'life'} you had when the last hit came."
+    cause("not_full", f"You were not at full {'energy shield' if immune else 'life'}", sure, why, f"Look at the seconds the summary covers and remember how full your {'energy shield' if immune else 'life'} was.", "Let your energy shield refill before the next pack." if immune else "Use the life flask earlier, before the next pack.")
 
     if boss == "no":
         sure, why = "ruled out", "You said that no boss was fighting you."

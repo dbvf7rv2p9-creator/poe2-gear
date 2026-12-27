@@ -235,12 +235,19 @@ def short_of(facts):
 
 def for_him(facts):
     """Whether this page is written for his build. None when that is not known."""
+    if facts.get("chaos_immune"):
+        return False                             # its lists count Life, and his stays 1
     if facts["class"] not in ("Deadeye", "Ranger"):
         return False if facts["class"] else None
     bow, needs = facts.get("weapon") == "Bow", market.weapons_for(facts.get("skill"))
     if facts.get("weapon") and not bow or needs == [] or needs and "Bow" not in needs and not any(n.startswith("Any ") for n in needs):
         return False                             # another weapon in his hand, or a main skill that no bow shoots
     return True if bow or needs and "Bow" in needs else None
+
+
+def suited(text, facts):
+    """The same advice for Chaos Inoculation, where Life does nothing."""
+    return DATA["immune"].get(text, text) if facts.get("chaos_immune") else text
 
 
 def warnings(facts):
@@ -251,7 +258,7 @@ def warnings(facts):
     if facts["why_unknown"]:
         out.append(facts["why_unknown"])
     if facts.get("chaos_immune"):
-        out.append("With Chaos Inoculation, Life does nothing for you. Where this page names Life, look for energy shield instead.")
+        out.append("With Chaos Inoculation, Life does nothing for you. Energy shield is what keeps you alive.")
     out += facts["unusable"]
     heavy = [f"{w['name']}: {w['why_not']}" for w in facts["worn"].values() if w["why_not"]]
     if heavy:
@@ -415,7 +422,7 @@ def entries(facts, stage):
 def watch(build, stage="now"):
     facts = read(build)
     level, area, cap = stage_of(facts, stage)
-    known, items = recipes(), {}
+    known, items = {} if facts.get("chaos_immune") else recipes(), {}                # the recipes are built around Life
     for rule, name, cls, rarity, more in entries(facts, stage):
         if (name, cls, rarity) in items:         # one row per drop, with every reason
             old = items[name, cls, rarity]
@@ -475,7 +482,7 @@ def watch(build, stage="now"):
             "why_unknown": None if fresh else "The saved price is old. Check it again." if any(p["divine"] is not None for p in prices) else prices[0]["why_unknown"] if prices else "Single rare, magic and white items have no automatic price. Use a trade search.",
             "source": "game data", "links": links}
     items = list(items.values())
-    return {"stage": stage, "level": level, "area_level": area, "area_known": facts["area_known"], "for_you": for_him(facts), "items": items, "check": list(SLOTS) if for_him(facts) is True else DATA["other_build"]["check"], "tips": DATA["tips"] if for_him(facts) is True else DATA["other_build"]["tips"], "unidentified": DATA["unidentified"], "warnings": warnings(facts)}
+    return {"stage": stage, "level": level, "area_level": area, "area_known": facts["area_known"], "for_you": for_him(facts), "items": items, "check": list(SLOTS) if for_him(facts) is True else DATA["other_build"]["check"], "tips": DATA["tips"] if for_him(facts) is True else [suited(t, facts) for t in DATA["other_build"]["tips"]], "unidentified": DATA["unidentified"], "warnings": warnings(facts)}
 
 
 # ---------------------------------------------------------------- the ten-second check
@@ -565,7 +572,7 @@ def judge(slot, build, base=None, item_level=None):
     fill = {"need": need_text(facts), "wearing": wearing(slot, facts), "defence": defence,
             "spirit": f"Your build is {-spirit:g} Spirit short. Check which lasting skills are on." if spirit is not None and spirit < 0 else "",
             "gem": gem_text(facts)}
-    texts = lambda key: [t for line in spec[key] if (t := line.format(**fill).strip())]
+    texts = lambda key: [t for line in spec[key] if (t := suited(line, facts).format(**fill).strip())]
     unknown_base = bool(base) and not known
     first, other = rows_for(slot, facts, cap, known) if mine and not unknown_base else ([], [])
     traps = texts("traps")
@@ -581,7 +588,7 @@ def judge(slot, build, base=None, item_level=None):
     if slot in ("bow", *ARMOUR):
         dex = facts["attributes"]["dex"][0]
         traps.append(f"Check the requirements. You are level {facts['level']}" + (f" with {dex:g} Dexterity" if dex is not None else "") + ", and a swap can take Dexterity away.")
-    results = [[t for line in spec[k] if (t := line.format(**fill))] for k in ("closer", "compare", "vendor")] if ours else DATA["other_build"]["results"]
+    results = [[t for line in spec[k] if (t := suited(line, facts).format(**fill))] for k in ("closer", "compare", "vendor")] if ours else [[suited(t, facts) for t in some] for some in DATA["other_build"]["results"]]
     recipe = recipes().get(spec["recipe"]) if spec["recipe"] and mine else None
     out = {"slot": slot, "base": known["name"] if known else None, "level": facts["level"], "item_level": cap, "for_you": for_him(facts), "worn": [w["name"] for p in spec["worn"] if (w := facts["worn"].get(p))], "wearing": fill["wearing"],
            "quick": texts("quick") if ours else DATA["other_build"]["quick"], "pick": limits(slot) if first else None, "look_for": first, "good": other,

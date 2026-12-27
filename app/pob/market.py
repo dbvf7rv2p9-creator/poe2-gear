@@ -977,13 +977,13 @@ def query(must, nice, name, category, level, special=None, corrupted=None, limit
             groups.append({"type": "count", "value": {"min": 1}, "filters": found})
     if singles:
         groups.insert(0, {"type": "and", "filters": singles})
-    least = min(max(1, round(len(nice) * SHARE[name])), still_fit(must, nice, limit))
-    sets = {}
+    room, sets = still_fit(must, nice, limit), {}
     for r in nice:
         sets.setdefault(str(r.get("of", ""))[:20], []).append(r)            # a recipe starts from one line of each set
     for of, rows_ in sets.items():
-        if least:
-            groups.append({"type": "count", "value": {"min": 1 if of else least}, "filters": [one_filter(r, full, effective(r, name)) for r in rows_ for full in r["ids"]]})
+        least = 1 if of else min(max(1, round(len(rows_) * SHARE[name])), max(1, room - sum(map(bool, sets))))          # never more than the set has, or than fits beside the other sets
+        if room:
+            groups.append({"type": "count", "value": {"min": least}, "filters": [one_filter(r, full, effective(r, name)) for r in rows_ for full in r["ids"]]})
     kinds = {"rarity": {"option": "unique" if special else "nonunique"}}
     named = {k: special[k] for k in ("name", "type")} if special else {"type": only} if only else {}
     if category:
@@ -1233,18 +1233,21 @@ def site_total(got):
 
 
 def slot_wants(slot, build, base, level):
-    """What would help this slot most, from Path of Building's own weights with the whole build in place. Only what this base can normally roll, and life whenever it can."""
+    """What would help this slot most, from Path of Building's own weights with the whole build in place. Only what this base can normally roll, and life whenever it can. With Chaos Inoculation energy shield instead."""
     if not (DATA / "QueryMods.lua").is_file():               # without it Path of Building's generator would ask the network
         raise NoLines("A Path of Building file is missing, so I can't suggest lines for this slot.")
     with measured(build) as facts:
         top = engine("trade", timeout=180, xml=facts["path"], slot=slot, max_level=facts["level"])["top"]
+        immune = (facts["summary"].get("stats") or {}).get("ChaosInoculation")
     helps = [w["id"].split(".", 1)[-1] for w in top if w["value"] > 0]
     texts = [re.sub(r" \((Local|Global)\)", "", site()[0][stat]["text"]) for stat in helps if stat in site()[0] and tiers(stat, base, level)]
     can = lambda text: any(tiers(stat, base, level) for stat in resolve(text, base)["stats"])
     first = [NEEDS["movement speed"]] if slot == "Boots" and can(NEEDS["movement speed"]) else []
     texts = list(dict.fromkeys(first + texts))
-    if NEEDS["life"] not in texts[:8] and can(NEEDS["life"]):
-        texts.insert(min(2, len(texts)), NEEDS["life"])
+    health = NEEDS["energy shield" if immune else "life"]          # with Chaos Inoculation his Life stays 1
+    texts = [t for t in texts if not (immune and t == NEEDS["life"])]
+    if health not in texts[:8] and can(health):
+        texts.insert(min(2, len(texts)), health)
     if not texts:
         raise NoLines(live.NO_LIST)          # not "nothing helps": 0.28.0 weighs no ordinary quarterstaff modifier
     return texts[:2], texts[2:8]

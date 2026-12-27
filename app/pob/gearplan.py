@@ -1041,7 +1041,8 @@ def balance(old, new, b=None):
         opened = opened or e in ELEMENTS and a >= CAP - 0.5 > z      # a resistance that is covered stays covered
         weigh(round(z - a, 2) * POINTS["element" if e in ELEMENTS else "chaos"], f"{z - a:+.0f}% {e.lower()} resistance ({a:.0f}% → {z:.0f}%)")
     weigh(percent("Life") * POINTS["life"], f"{get(new, 'Life') - get(old, 'Life'):+,.0f} life ({fromto('Life')})")
-    weigh((get(new, "EnergyShield") - get(old, "EnergyShield")) / max(get(old, "Life"), 1) * 100 * POINTS["life"], f"energy shield {fromto('EnergyShield')}")
+    more = get(new, "EnergyShield") - get(old, "EnergyShield")             # measured by his Life. With Chaos Inoculation that is 1, so there by the shield itself
+    weigh((percent("EnergyShield") if old.get("ChaosInoculation") else more / max(get(old, "Life"), 1) * 100) * POINTS["life"], f"energy shield {fromto('EnergyShield')}")
     weigh(percent("TotalDPS") * POINTS["damage"], (f"{percent('TotalDPS'):+.0f}% damage" if 1 <= abs(percent("TotalDPS")) <= 100 else f"damage a second {fromto('TotalDPS')}") + foe)
     hit = [100 - (defcheck.evade_chance(s.get("Evasion") or 0, defcheck.MONSTER_ACCURACY[int(s.get("Level") or 1) - 1]) or 0) for s in (old, new)]
     if get(old, "Evasion") != get(new, "Evasion"):
@@ -2003,7 +2004,7 @@ def goals(b, stage_, level):
     fix = "Your resistances are still being measured." if not b.measured else f"Raise your lowest resistance when you can. The campaign has no goal yet; maps ask for {CAP}%." if stage.resist_goal("fire", b.level, b.about["area_level"]) is None else f"Bring {listed(low)} resistance to {CAP}%." if low else f"Your three elemental resistances are at {CAP}% or more. Keep them there with every change."
     if level < 65:
         quests = [r for r in table()["rows"] if r["kind"] == "campaign reward" and "permanent bonus" in r["how"]]
-        return [fix] + [f"{r['name']} in {r['area']}: {r['gives']}." for r in quests] + ["Buy a new bow or its base from a vendor whenever your damage feels low."]
+        return [fix] + [f"{r['name']} in {r['area']}: {r['gives']}." for r in quests] + ["Buy a new weapon or its base from a vendor whenever your damage feels low."]
     if stage_ != "endgame":
         return [fix, "Finish the trials for all 8 ascendancy points.", "Run the highest map tier where you do not die. Tier 1 is area level 65, and each tier adds one."]
     row = lambda n: where(n, "boss")
