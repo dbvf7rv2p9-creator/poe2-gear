@@ -609,15 +609,15 @@ def unchecked(summary):
 
 @lru_cache(1)
 def effects():
-    """{id: {"name", "asks": {gem level: the character level it needs}, "spirit": {gem level: Spirit}, "each": that is for each minion, "free": so many
+    """{id: {"name", "asks": {gem level: the character level it needs}, "words": what it does, "spirit": {gem level: Spirit}, "each": that is for each minion, "free": so many
     minions cost nothing, "unsaid": it takes Spirit and the data does not say how much}} of every effect in the engine's own files."""
     out = {}
     for path in sorted((live.ENGINE / "Data/Skills").glob("*.lua")):
         for key, body in re.findall(r'^skills\["([^"]+)"\] = \{\n(.*?)^\}', path.read_text(encoding="utf-8"), re.S | re.M):
             text = lambda word: (re.search(rf'^\t{word} = "((?:[^"\\\n]|\\.)*)"', body, re.M) or ("", None))[1]
             by_level = lambda word: {int(n): int(value) for n, value in re.findall(rf"^\t\t\[(\d+)\] = \{{.*?\b{word} = (\d+)", body, re.M)}
-            spirit, free = by_level("spiritReservationFlat"), re.search(r'"first_X_minions_have_0_base_spirit_reservation", (\d+)', body)
-            out[key] = {"name": text("name"), "asks": by_level("levelRequirement"), "spirit": spirit, "each": "[SkillType.MultipleReservation] = true" in body,
+            words, spirit, free = text("description"), by_level("spiritReservationFlat"), re.search(r'"first_X_minions_have_0_base_spirit_reservation", (\d+)', body)
+            out[key] = {"name": text("name"), "asks": by_level("levelRequirement"), "words": words and words.replace("\\n", " ").replace('\\"', '"'), "spirit": spirit, "each": "[SkillType.MultipleReservation] = true" in body,
                         "free": int(free[1]) if free else 0, "unsaid": not spirit and "[SkillType.HasReservation] = true" in body and not re.search(r"^\tfrom(?:Item|Tree) = true", body, re.M)}
     return out
 
@@ -633,6 +633,21 @@ def gem_rows():
 def data_name(name):
     """The name in Gems.lua. A file names the monster behind the gem, and the engine calls the gem Summon Spectre or Tamed Companion."""
     return {"Summon Spectre": "Spectre: {0}", "Tamed Companion": "Companion: {0}"}.get(name) or re.sub(r"^(Spectre|Companion): .*", r"\1: {0}", name or "")
+
+
+@lru_cache(1)
+def gem_texts():
+    """{(gem, is it a support): what it does, or None} in the game's own words, from the gem's own effect: a shot has the name of its crossbow gem and another text.
+    What an item or the tree grants without a gem is found by the name of its effect."""
+    out, known = {}, effects()
+    for word, _ in gem_rows():
+        key = word["name"], word.get("gemType") == "Support"
+        out[key] = out.get(key) or known.get(word.get("grantedEffectId"), {"words": None})["words"]
+    gems = {name for name, _ in out}
+    for effect in known.values():
+        if effect["words"] and effect["name"] not in gems:
+            out.setdefault((effect["name"], False), effect["words"])
+    return out
 
 
 @lru_cache(1)

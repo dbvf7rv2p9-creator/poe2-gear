@@ -465,39 +465,24 @@ def marks(snap, data):
     return {"slots": dark | {row["slot"]: {k: row[k] for k in ("open", "sockets", "quality", "look", "why_unknown")} for row in rows}}
 
 
-WORDS = {}
-
-
-def gem_words(names):
-    """What each gem does, in the game's own words, from Path of Building's data files."""
-    version = updates.engine_version() or ""
-    if WORDS.get("version") != version:
-        found, name = {}, None
-        for file in ("act_dex", "act_int", "act_str", "sup_dex", "sup_int", "sup_str", "other"):
-            try:
-                text = (live.ENGINE / f"Data/Skills/{file}.lua").read_text(encoding="utf-8")
-            except OSError:
-                continue
-            for key, value in re.findall(r'^\t(name|description) = "((?:[^"\\]|\\.)*)"', text, re.M):
-                if key == "name":
-                    name = value
-                elif name:
-                    found.setdefault(name, value.replace("\\n", " ").replace('\\"', '"'))
-        WORDS.update(version=version, found=found)
-    return {n: WORDS["found"].get(n) for n in names}
+def gem_words(names, support=False):
+    """What each gem does. None: Path of Building's data has no text for it."""
+    texts = stage.gem_texts()
+    return {n: texts.get((stage.data_name(n), support), texts.get((stage.data_name(n), not support))) for n in names}
 
 
 def skills(snap, data):
     """The skill groups with the main one first. Hit, rate and mana are known for the main skill only. What to change comes from gem-order."""
     _, me = measured(snap, data)
-    words, places, rows = gem_words({g["name"] for x in me["skills"] for g in x["gems"] if g.get("name")}), gems.sockets(snap.path), []
+    named = lambda support: {g["name"] for x in me["skills"] for g in x["gems"] if g.get("name") and bool(g.get("support")) == support}
+    words, helps, places, rows = gem_words(named(False)), gem_words(named(True), True), gems.sockets(snap.path), []
     for group in sorted((g for g in me["skills"] if g.get("enabled", True)), key=lambda g: not g.get("main")):
         first = next((g for g in group["gems"] if not g.get("support") and g["name"] not in stage.BASIC), None)
         if first:
             main, stats = bool(group.get("main")), me["stats"]
             rows.append({"name": first["name"], "level": first.get("level"), "quality": first.get("quality"), "words": words[first["name"]], "main": main, "sockets": places.get(first["name"]), "next": None,
                          **{k: stats.get(key) if main else None for k, key in (("hit", "AverageDamage"), ("rate", "Speed"), ("mana_cost", "ManaCost"))},
-                         "supports": [{"name": g["name"], "words": words[g["name"]], "why": None, "change": None, "instead": None} for g in group["gems"] if g.get("support")]})
+                         "supports": [{"name": g["name"], "words": helps[g["name"]], "why": None, "change": None, "instead": None} for g in group["gems"] if g.get("support")]})
     return {"skills": rows}
 
 
