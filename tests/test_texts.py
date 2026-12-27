@@ -86,7 +86,7 @@ class Help(unittest.TestCase):
 
     def test_the_licences_of_the_bundled_python(self):
         text = (ROOT / "PYTHON_NOTICES.txt").read_text(encoding="utf-8")
-        for name in ("Expat maintainers", "Stefan Krah", "Meta Platforms", "Jean-loup Gailly", "Apache License", "libffi", "HACL* Contributors", "INRIA", "mimalloc", "Secret Labs"):
+        for name in ("Expat maintainers", "Stefan Krah", "Meta Platforms", "Jean-loup Gailly", "Apache License", "libffi", "HACL* Contributors", "INRIA", "mimalloc", "Secret Labs", "Yuta Mori", "Yann Collet", "Plausible Labs", "Free Software Foundation"):
             with self.subTest(name=name):
                 self.assertIn(name, text)
 
