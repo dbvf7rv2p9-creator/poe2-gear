@@ -23,6 +23,9 @@ What players notice, newest first.
 - The Gear page works again when Path of Building can't read one of your items. Tracker names every item you can't use yet.
 - "Why am I dying?" no longer blames critical hits when no hit is listed.
 - A damaged Path of Building download is noticed, and the app offers to load it again.
+- Passive tree shows the names and effects that points have for your class. For Witch, Druid, Shadow, Huntress, Duelist and Warrior some were wrong, and good points were not suggested.
+- "What is mine worth?" reads flasks and charms. A tier now counts among all rolls, not only those your item's level allows, and built-in lines have no tier.
+- "What is mine worth?" refuses an uncut gem whose name, level and item class contradict each other.
 
 ## 0.1.0
 

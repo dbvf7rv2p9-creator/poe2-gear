@@ -467,6 +467,23 @@ def tree_data():
 
 
 @lru_cache(None)
+def tree_of(*names):
+    """tree_data() as this class and ascendancy see it: some passives have another name and other lines for them."""
+    out = dict(tree_data())
+    for i, node in out.items():
+        other = node.get("options")
+        if node.get("isSwitchable") and isinstance(other, dict):
+            mine = next((other[n] for n in names if n in other), None)
+            if mine:
+                out[i] = node | {k: v for k, v in mine.items() if k in ("name", "stats", "isNotable", "isKeystone")}
+    return out
+
+
+def his_tree(b):
+    return tree_of(b.facts.get("class"), b.facts.get("ascendancy"))
+
+
+@lru_cache(None)
 def tree_places():
     """{passive: (x, y)}, worked out like Path of Building does in PassiveTree.lua."""
     raw = json.loads((live.ENGINE / "TreeData/1_0/tree.json").read_text(encoding="utf-8"))
@@ -481,7 +498,7 @@ def tree_places():
 
 def tree_map(b, picks):
     """{"nodes", "links"} for the page to draw: the next points, his own around them and what lies beside them. Without next points his whole tree."""
-    nodes, places = tree_data(), tree_places()
+    nodes, places = his_tree(b), tree_places()
     shown = {i for i, n in nodes.items() if i in places and not n.get("ascendancyName") and not n.get("isOnlyImage")}
     step = {p["id"]: pick["order"] for pick in picks for p in pick["path"]}
     have, other = (b.nodes & shown) - step.keys(), set()
@@ -581,6 +598,8 @@ def effects(old, new, b):
     for stat, key, name in STATS:
         name = b.words["rate"] if stat == "rate" else name
         a, z = old.get(key), new.get(key)
+        if stat == "move_speed" and a is not None and z is not None:
+            a, z = round(100 * a), round(100 * z)                       # the page shows percent, the engine a factor
         if a is not None and z is not None and round(a, 2) != round(z, 2):
             out.append({"stat": stat, "name": f"{name} against {b.enemy}" if stat == "dps" else name, "before": round(a, 2), "after": round(z, 2), "good": (z > a) != (stat == "mana_cost"), "source": "engine"})
     return out
@@ -819,7 +838,7 @@ def gem_diff(b, g):
 
 
 def passive_diff(b, g):
-    nodes = tree_data()
+    nodes = his_tree(b)
     named = lambda ids: {i for i in ids if (nodes.get(i) or {}).get("isNotable") or (nodes.get(i) or {}).get("isKeystone")}
     lacking_, extra, paths = named(g.nodes - b.nodes), named(b.nodes - g.nodes), walk(b.general, 40)
     row = lambda i, missing: entry("passive", nodes[i]["name"], "not taken", {"gives": nodes[i]["stats"]}, f"The guide takes {nodes[i]['name']} and you do not.", missing, ("tree", i))
@@ -865,7 +884,7 @@ def trial(b, ids):
 
 def tree_picks(b, points, most=15):
     """(the next passives in order, [skipped ones], the numbers after them)"""
-    nodes, (fits, _) = tree_data(), b.fits()
+    nodes, (fits, _) = his_tree(b), b.fits()
     index = choose_stage(b)[0] if fits else len(STAGES)
     theirs = allocated(guide_file(index))[0] if fits else set()
     later = [(STAGES[n][1], allocated(guide_file(n))[0]) for n in range(index + 1, len(STAGES))]
@@ -915,10 +934,10 @@ def tree_next(snap, points=6):
     picks, skipped, stats = tree_picks(b, points)
     used = sum(p["cost"] for p in picks)
     out |= {"used": used, "left": points - used, "picks": picks, "after": effects(b.stats, stats, b), "skipped": [{"name": n, "why": w} for n, w in skipped.items()], "stage": None, "unused_by_guide": None,
-            "none": None if picks else f"No notable within {points} point{'s' * (points > 1)} makes a difference Path of Building can measure."} | tree_map(b, picks)
+            "none": None if picks else f"I found no notable within {points} point{'s' * (points > 1)} that makes a difference Path of Building can measure."} | tree_map(b, picks)
     if fits:
         index, why = choose_stage(b)
-        extra, nodes = b.nodes - allocated(guide_file(index))[0], tree_data()
+        extra, nodes = b.nodes - allocated(guide_file(index))[0], his_tree(b)
         named = sorted(nodes[i]["name"] for i in extra if (nodes.get(i) or {}).get("isNotable") and not nodes[i].get("ascendancyName"))
         out |= {"stage": {"id": STAGES[index][0], "name": STAGES[index][1], "why": why},
                 "unused_by_guide": {"count": len(extra), "notables": named, "text": "These points are not in the guide's tree. That does not make them bad. Refund them only when you know what replaces them." if named else "Every notable you have is in the guide's tree."}}
