@@ -167,6 +167,134 @@ class Advised(Game):
         self.assertEqual([r["text"] for r in only["must"]], ["Increased Physical Damage"])
 
 
+class NoSuggestion(Game):
+    """Path of Building can have nothing to suggest. Then the search asks for the item type, says why, and he can name lines himself."""
+
+    def nothing(self, base="Oak Club", kind="Two Hand Mace"):
+        def none(*_):
+            raise market.NoLines("Path of Building has no list of lines for clubs.")
+        self.swap(market, "slot_wants", none)
+        self.swap(market, "worn_base", lambda *_: (kind, base))
+        return market.draft("Weapon 1", build=self.BUILD)
+
+    def refused(self, words, **more):
+        with self.assertRaisesRegex(market.Problem, words):
+            market.draft({"slot": "Weapon 1", "base": "Oak Club", "must": [], "nice": []} | more, build=self.BUILD)
+
+    def test_a_search_for_the_item_type(self):
+        got = self.nothing()
+        self.assertEqual((len(got["tiers"]), got["must"], got["nice"], got["why_no_link"]), (1, [], [], None))
+        query = asked(got["tiers"][0])
+        self.assertEqual(query["filters"]["type_filters"]["filters"]["category"]["option"], "weapon.twomace")
+        self.assertEqual(query["filters"]["req_filters"]["filters"]["lvl"]["max"], 30)
+        self.assertEqual((query["stats"], query["status"]["option"]), ([], "securable"))
+        self.assertNotIn("type", query)
+        self.assertIn("/Standard?", got["tiers"][0]["url"])
+        self.assertFalse(got["tiers"][0]["enough"])
+        self.assertIn("no list of lines", got["lines_note"])
+        self.assertIn("item type only", got["lines_note"])
+
+    def test_without_a_league_the_reason_stands_there(self):
+        self.BUILD = self.BUILD | {"league": None}
+        got = self.nothing()
+        self.assertIsNone(got["tiers"][0]["url"])
+        self.assertIn("league", got["why_no_link"])
+
+    def test_every_line_switched_off(self):
+        rows = market.draft({"slot": "Weapon 1", "base": "Oak Club", "must": MUST}, build=self.BUILD)["must"]
+        got = market.draft({"slot": "Weapon 1", "base": "Oak Club", "must": [r | {"on": False} for r in rows]}, build=self.BUILD)
+        self.assertTrue(got["tiers"][0]["url"])
+        self.assertIn("switched on", got["lines_note"])
+        got = market.draft(CLUB | {"must": [], "nice": []}, build=self.BUILD)
+        self.assertEqual(asked(got["tiers"][0])["type"], "Oak Club")
+        self.assertFalse(got["tiers"][0]["enough"])
+
+    def test_he_names_a_line(self):
+        for text in ("Increased Physical Damage", "#% increased Physical Damage", "increased physical damage", "physical damage", "55% increased Physical Damage", "  INCREASED physical  damage "):
+            with self.subTest(text):
+                got = market.draft({"slot": "Weapon 1", "base": "Oak Club", "must": [], "nice": [], "add": {"text": text, "min": 55}}, build=self.BUILD)
+                self.assertEqual([(r["text"], r["min"], r["on"]) for r in got["must"]], [("Increased Physical Damage", 55, True)])
+                self.assertEqual([least(asked(t), 11)["explicit"] for t in got["tiers"]], [55] * 3)          # his number counts in every search
+                self.assertIsNone(got["lines_note"])
+
+    def test_the_number_can_stand_in_the_line_or_be_left_out(self):
+        need = {"slot": "Weapon 1", "base": "Oak Club", "must": [], "nice": []}
+        got = market.draft(need | {"add": {"text": "55% increased Physical Damage"}}, build=self.BUILD)
+        self.assertEqual(got["must"][0]["min"], 55)
+        got = market.draft(need | {"add": {"text": "Increased Physical Damage", "min": None}}, build=self.BUILD)
+        self.assertTrue(got["must"][0]["on"])
+        self.assertIn(got["must"][0]["min"], (40, 60))
+
+    def test_beside_lines_that_are_there(self):
+        first = market.draft(CLUB, build=self.BUILD)
+        got = market.draft(CLUB | {"must": first["must"], "nice": first["nice"], "add": {"text": "Added Fire Damage (average)", "min": 9}} | {"nice": []}, build=self.BUILD)
+        self.assertEqual(got["must"][:3], first["must"])
+        self.assertTrue(all(least(asked(t), 13)["explicit"] == 9 and least(asked(t), 11)["explicit"] >= 40 and t["enough"] for t in got["tiers"]))
+        again = market.draft(CLUB | {"must": got["must"], "nice": []}, build=self.BUILD)         # the page hands the answer back
+        self.assertEqual([t["url"] for t in again["tiers"]], [t["url"] for t in got["tiers"]])
+
+    def test_what_is_refused(self):
+        self.refused("don't know a line", add={"text": "sings at dawn"})
+        self.refused("don't know a line", add={"text": "<img src=x>"})
+        self.refused("Oak Club can't normally have", add={"text": "# to maximum Life"})
+        self.refused("Oak Club can't normally have", add={"text": "life"})
+        self.refused("Oak Club can't normally have", add={"text": "Cold Resistance"})          # the name of a line that others have
+        self.refused("already", must=MUST, add={"text": "Increased Physical Damage"})
+        self.refused("already", nice=[MUST[0]], add={"text": "Increased Physical Damage"})
+        self.refused("Several lines", add={"text": "damage"})
+        self.refused("too long", add={"text": "life " * 100})
+        self.refused("Type the line", add={"text": "  "})
+        for bad in ("5", True, float("nan"), float("inf"), -3, [], 1e9):
+            self.refused("minimum", add={"text": "Increased Physical Damage", "min": bad})
+        for bad in ("x", 7, [], {}, {"text": 7}, {"text": None}):
+            self.refused("Type the line", add=bad)
+
+    def test_the_lines_to_pick_from(self):
+        got = self.nothing()
+        self.assertEqual(got["can_add"], ["Added Fire Damage (average)", "Added Lightning Damage (average)", "Increased Physical Damage", "Level of all Melee Skills"])
+        for name in got["can_add"]:
+            self.assertEqual(market.draft({"slot": "Weapon 1", "base": "Oak Club", "must": [], "add": {"text": name}}, build=self.BUILD)["must"][0]["text"], name)
+
+    def test_a_line_that_lowers_something_is_asked_for_the_right_way(self):
+        """The site calls it 'increased Attribute Requirements', but what an item gets is less of it."""
+        data = live.ENGINE / "Data"
+        text = (data / "TradeSiteStats.lua").read_text()
+        (data / "TradeSiteStats.lua").write_text(text[:-2] + lua("explicit", "stat_19", "#% increased Attribute Requirements") + "}\n")
+        text = (data / "ModItem.lua").read_text()
+        (data / "ModItem.lua").write_text(text[:-2] + '\t["Req1"] = { type = "Suffix", affix = "of Ease", "(15-20)% reduced Attribute Requirements", statOrder = { 9 }, level = 1, group = "Req", weightKey = { "weapon", "default", }, weightVal = { 1, 0 }, tradeHashes = { [19] = { "(15-20)% reduced Attribute Requirements" }, } },\n}\n')
+        self.forget()
+        self.assertIn("Reduced Attribute Requirements", self.nothing()["can_add"])
+        got = market.draft({"slot": "Weapon 1", "base": "Oak Club", "must": [], "add": {"text": "Reduced Attribute Requirements", "min": 15}}, build=self.BUILD)
+        self.assertEqual(got["must"][0]["text"], "Reduced Attribute Requirements")
+        self.assertEqual(asked(got["tiers"][0])["stats"][0]["filters"][0], {"id": "explicit.stat_19", "value": {"max": -15}})
+
+    def test_the_true_reason(self):
+        def why(base, listed):
+            (live.ENGINE / "Data/QueryMods.lua").write_text('return {\n\t["Explicit"] = {\n' + "".join(f'\t\t["{stat}"] = {{\n\t\t\t["{key}"] = {{\n\t\t\t}},\n\t\t}},\n' for stat, key in listed) + '\t},\n\t["Rune"] = {\n\t\t["17"] = {\n\t\t\t["Buckler"] = {\n\t\t\t},\n\t\t},\n\t},\n}\n')
+            self.forget()
+            return market.no_lines(base)
+        with (live.ENGINE / "Data/Bases/made-up.lua").open("a") as file:
+            for name, kind in (("Hide Buckler", "Buckler"), ("Long Stick", "Quarterstaff"), ("Big Wall", "Tower Shield")):
+                file.write(f'\nitemBases["{name}"] = {{\n\tname = "{name}",\n\ttype = "{kind}",\n\ttags = {{ default = true, ring = true, }},\n\treq = {{ }},\n}}\n')
+        self.assertIn("no list of lines for bucklers", why("Hide Buckler", [("15", "Ring")]))
+        self.assertIn("no list of lines for quarterstaves", why("Long Stick", [("99", "Quarterstaff")]))          # 0.28.0 has a few there that no normal one can have
+        self.assertIn("no list of lines for shields", why("Big Wall", [("15", "Ring")]))
+        for base, listed in (("Hide Buckler", [("15", "Buckler")]), ("Oak Club", []), (None, [])):                  # there is a list, or I can't tell
+            self.assertNotIn("no list", why(base, listed))
+
+    def test_a_missing_file_does_not_end_the_search(self):
+        self.swap(market, "worn_base", lambda *_: ("Two Hand Mace", "Oak Club"))
+        got = market.draft("Weapon 1", build=self.BUILD)
+        self.assertTrue(got["tiers"][0]["url"])
+        self.assertIn("file is missing", got["lines_note"])
+
+    def test_the_page_has_the_field(self):
+        self.assertIn("add:{text:", PAGE)
+        self.assertIn('el("datalist"', PAGE)
+        self.assertIn("d.lines_note", PAGE)
+        self.assertNotIn("Name what you need instead", PAGE + live.NO_LIST)
+
+
 class Links(Game):
     """Every way from advice to the market carries what the advice is about."""
 
@@ -327,6 +455,23 @@ class Worth(Game):
         got = self.worth(stack("Divne Or"))
         self.assertEqual(got["name"], "Divne Or")
         self.assertNotIn("know the name", got["why_unknown"])
+
+    def test_an_item_without_lines(self):
+        got = self.worth("Item Class: Helmets\nRarity: Normal\nWool Cap\n--------\nRequires: Level 10\n--------\nItem Level: 40")
+        self.assertEqual(asked(got["search"]["tiers"][0])["type"], "Wool Cap")
+        self.assertIn("Wool Cap", got["search"]["lines_note"])
+        self.assertIn("Normal items have no", got["why_unknown"])
+        self.assertIn("Open the search", got["why_unknown"])
+        self.assertNotIn("one of the searches", got["why_unknown"])
+        self.BUILD = self.BUILD | {"league": None}
+        got = self.worth("Item Class: Helmets\nRarity: Normal\nWool Cap\n--------\nRequires: Level 10\n--------\nItem Level: 40")
+        self.assertIsNone(got["search"]["tiers"][0]["url"])
+        self.assertIn("which league", got["why_unknown"])
+        self.assertNotIn("Open", got["why_unknown"])
+
+    def test_the_words_for_a_rare_item_with_lines_stay(self):
+        got = self.worth("Item Class: Two Hand Maces\nRarity: Rare\nDire Bane\nOak Club\n--------\nRequires: Level 16\n--------\nItem Level: 40\n--------\n45% increased Physical Damage")
+        self.assertEqual((len(got["search"]["tiers"]), got["why_unknown"]), (3, market.RARE))
 
     def test_without_a_price_the_count_is_still_told(self):
         got = self.worth(stack())

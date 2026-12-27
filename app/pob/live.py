@@ -174,7 +174,7 @@ SLOWLY = "Path of Building took too long or stopped before it was done. It is tr
 
 
 SAY = [(re.compile(text), text) for text in ("PoB could not read this item", "PoB cannot search this slot", "skill not socketed", "unknown slot")]
-NO_LIST = "Path of Building gave me no modifier to search for in this slot. Name what you need instead."
+NO_LIST = "Path of Building gave me no modifier to search for in this slot."
 SAY.append((re.compile("found no mods to search for"), NO_LIST))          # 0.28.0 has no such weights for shields
 
 

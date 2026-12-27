@@ -23,6 +23,7 @@ DATA = live.ENGINE / "Data"
 SITE = "https://www.pathofexile.com/trade2/search/poe2/"
 # Likeliest first. When a search gets too big, the last ones are left out first.
 KINDS = ("explicit", "fractured", "desecrated", "crafted", "rune", "implicit", "enchant")
+LONGEST = 300               # letters of one line; the longest real ones have about 200
 LIMIT = 200                 # the trade site refuses bigger searches; a filter costs 4, a group 4 (Path of Building's own numbers)
 OTHERS = 13                 # what item type, level, price and so on cost together
 TIERS = ("budget", "good", "great")
@@ -56,6 +57,10 @@ WANTED = ((3, r"to level of all .*skills|additional arrow|to spirit|increased mo
 
 class Problem(RuntimeError):
     """Something to tell the player in plain words."""
+
+
+class NoLines(Problem):
+    """Path of Building has no line to suggest here. A search for the item type still works."""
 
 
 # ---------------------------------------------------------------- the build
@@ -134,7 +139,7 @@ def engine(command, timeout=300, **args):
         raise Problem("Path of Building took too long. Try again in a moment.") from None
     except (RuntimeError, OSError, ValueError) as problem:
         if str(problem) == live.NO_LIST:
-            raise Problem(live.NO_LIST) from None
+            raise NoLines(live.NO_LIST) from None
         raise Problem("Path of Building could not read that. Copy the item again in the game.") from None
 
 
@@ -254,7 +259,7 @@ def bases():
                 asks = dict(re.findall(r"\b(level|str|dex|int) = (\d+)", (re.search(r"\breq = \{([^}]*)\}", block) or "  ")[1]))
                 needs = {a: int(asks.get(a.lower(), 0)) for a in ("Str", "Dex", "Int")}
                 implicit = re.search(r'\bimplicit = "((?:[^"\\]|\\.)*)"', block)
-                one = out.setdefault(name[1], {"name": name[1], "kind": kind, "sub": sub, "level": int(asks.get("level", 1)), "needs": needs, "implicit": [],
+                one = out.setdefault(name[1], {"name": name[1], "kind": kind, "sub": sub, "type": re.search(r'\btype = "([^"]+)"', block)[1], "level": int(asks.get("level", 1)), "needs": needs, "implicit": [],
                                                "tags": {t for t in re.findall(r"(\w+) = true", tags[1] if tags else "") if not t.startswith("genesis_tree")}})
                 one["needs"] = {a: min(v, needs[a]) for a, v in one["needs"].items()}      # a few names stand for several bases: the lowest is certain
                 one["implicit"] += [re.sub(r"\{[^}]*\}", "", t) for t in implicit[1].split("\\n")] if implicit else []
@@ -271,8 +276,8 @@ def base_of(name):
 
 
 def category_of(base):
-    """The trade site's name for this item type. It keeps quarterstaves apart from staves."""
-    return "weapon.warstaff" if base["sub"] == "Warstaff" else CATEGORY.get(base["kind"])
+    """The trade site's name for this item type. It keeps quarterstaves apart from staves, and bucklers from shields, which only their tag does in Path of Building 0.27.0."""
+    return "weapon.warstaff" if base["sub"] == "Warstaff" else CATEGORY["Buckler"] if base["kind"] == "Shield" and "buckler" in base["tags"] else CATEGORY.get(base["kind"])
 
 
 def typical_base(kind, sub=None):
@@ -914,12 +919,17 @@ def crowded(must, nice, limit):
             r |= {"on": False, "note": "The must-haves already need every place on an item for this, so the search leaves it out."}
 
 
+def stats_in(row, base):
+    """The stats a row asks for, also behind one of the site's totals."""
+    total = next((text for text, name in TOTALS.items() if f"pseudo.pseudo_{name}" in row["ids"]), None)
+    return set(resolve(total, base)["stats"]) if total else {i.split(".", 1)[1] for i in row["ids"]}
+
+
 def can_have(row, base):
     """Can this item type have the line, as a normal modifier at any item level or by itself? A row made from a real item ("found_as") is on that item, so it can."""
     if not base or row.get("found_as") or not row["ids"]:
         return True
-    total = next((text for text, name in TOTALS.items() if f"pseudo.pseudo_{name}" in row["ids"]), None)
-    stats = set(resolve(total, base)["stats"]) if total else {i.split(".", 1)[1] for i in row["ids"]}
+    stats = stats_in(row, base)
     return any(tiers(stat, base) for stat in stats) or any(stats & set((resolve(line, base) or {"stats": ()})["stats"]) for line in bases()[base]["implicit"])
 
 
@@ -1034,7 +1044,10 @@ def wants_rows(wants, base, level, measured=False):
             out.append(row_)
             continue
         want = want if isinstance(want, dict) else {"text": want}
-        text = NEEDS.get(str(want.get("text", "")).strip().lower(), str(want.get("text", "")).strip())
+        text = str(want.get("text", ""))
+        if len(text) > LONGEST:
+            raise Problem("This line is too long to be one line of an item.")
+        text = NEEDS.get(text.strip().lower(), text.strip())
         got = resolve(text, base)
         if not got:
             out.append(unmatched(text))
@@ -1051,6 +1064,79 @@ def label(text):
         return "Added" + text[len("Adds # to #"):] + " (average)"
     short = re.sub(r"^\+?#%?\s*(to\s+)?", "", text)
     return short[:1].upper() + short[1:]
+
+
+@lru_cache(64)
+def lines_of(base):
+    """{name on the page: wording for the site} of every line this item type can roll, by name."""
+    out = {}
+    for stat in {s for a in rolls(base) for s in a["stats"]} & set(site()[0]):
+        ladder = tiers(stat, base)
+        if ladder:
+            text = re.sub(r" \((Local|Global)\)", "", site()[0][stat]["text"])
+            if resolve(ladder[0]["text"], base)["turned"]:             # the site says "increased", what an item gets is "reduced"
+                text = NUMBER.sub("#", ladder[0]["text"])
+            out[label(text)] = text
+    return dict(sorted(out.items()))
+
+
+@lru_cache(1)
+def site_names():
+    """The name of every line the trade site lists, in small letters."""
+    return frozenset(label(re.sub(r" \((Local|Global)\)", "", s["text"])).lower() for s in site()[0].values())
+
+
+def words_of(text):
+    """What a line says, without its numbers, signs and the small words nobody types."""
+    return [w for w in re.findall(r"[a-z]+", text.lower()) if w not in ("to", "of", "the", "average")]
+
+
+CANNOT = "{} can't normally have this line, so no search for it would find anything."
+
+
+def named(text, base):
+    """(name, wording, number in the text or None) of the line he means. Only what this item type can roll, so the search can find something."""
+    can, plain = lines_of(base), " ".join(text.split())
+    found = next((name for name, words in can.items() if plain.lower() in (name.lower(), words.lower())), None)
+    known = NEEDS.get(plain.lower(), plain)
+    got = None if found else resolve(known, base)
+    if got:
+        found = next((name for name, words in can.items() if set(resolve(words, base)["stats"]) & set(got["stats"])), None)
+        if not found:
+            raise Problem(CANNOT.format(base))
+    if not found:
+        typed_ = set(words_of(plain))
+        fit = [name for name in can if typed_ and set(words_of(name)) == typed_] or [name for name in can if typed_ and typed_ <= set(words_of(name))]
+        if len(fit) > 1:
+            raise Problem(f"Several lines fit: {', '.join(fit[:4])}{' and more' if len(fit) > 4 else ''}. Pick the one you mean.")
+        if not fit:
+            if plain.lower() in site_names():
+                raise Problem(CANNOT.format(base))
+            raise Problem(f"I don't know a line like this for {base}. Pick one from the list, or type it as it stands on an item.")
+        found = fit[0]
+    ends = [n for n in numbers(plain) if n]
+    return found, can[found], abs(got["value"]) if got and got["value"] is not None else ends[0][0] if len(ends) == 1 else None
+
+
+def added(want, base, level, rows):
+    """One more must-have, named by the player. What can't work is refused with the reason, so nothing he typed gets lost in silence."""
+    text, least = (want.get("text"), want.get("min")) if isinstance(want, dict) else (None, None)
+    if not isinstance(text, str) or not text.strip():
+        raise Problem("Type the line you want, or pick one from the list.")
+    if len(text) > LONGEST:
+        raise Problem("This is too long to be one line of an item.")
+    if least is not None and (isinstance(least, bool) or not isinstance(least, (int, float)) or not 0 <= least <= 1e6):
+        raise Problem("The minimum must be a number, such as 50. You can also leave it out.")
+    if base not in bases():
+        raise Problem("I don't know the item type yet, so I can't add a line.")
+    name, words, number = named(text, base)
+    got, least = resolve(words, base), number if least is None else least
+    if any(stats_in(r, base) & set(got["stats"]) for r in rows):
+        raise Problem(f"{name} is in the list already. Switch it on or change its number there.")
+    made = row(name, got, base, level, least)
+    if made["numbered"] and made["min"] is None:
+        raise Problem("Items for your level do not normally have this line, so I know no usual number. Type a minimum.")
+    return made | {"tier_min": dict.fromkeys(TIERS, made["min"])} if least is not None else made          # his number counts in all three searches
 
 
 def appeal(text):
@@ -1094,7 +1180,7 @@ def site_total(got):
 def slot_wants(slot, build, base, level):
     """What would help this slot most, from Path of Building's own weights with the whole build in place. Only what this base can normally roll, and life whenever it can."""
     if not (DATA / "QueryMods.lua").is_file():               # without it Path of Building's generator would ask the network
-        raise Problem("A Path of Building file is missing, so I can't suggest modifiers for this slot. Name what you need instead.")
+        raise NoLines("A Path of Building file is missing, so I can't suggest lines for this slot.")
     with measured(build) as facts:
         top = engine("trade", timeout=180, xml=facts["path"], slot=slot, max_level=facts["level"])["top"]
     helps = [w["id"].split(".", 1)[-1] for w in top if w["value"] > 0]
@@ -1105,8 +1191,28 @@ def slot_wants(slot, build, base, level):
     if NEEDS["life"] not in texts[:8] and can(NEEDS["life"]):
         texts.insert(min(2, len(texts)), NEEDS["life"])
     if not texts:
-        raise Problem(live.NO_LIST)          # not "nothing helps": 0.28.0 weighs no ordinary quarterstaff modifier
+        raise NoLines(live.NO_LIST)          # not "nothing helps": 0.28.0 weighs no ordinary quarterstaff modifier
     return texts[:2], texts[2:8]
+
+
+LISTS = {"Shield": "shields", "Tower Shield": "shields", "Crest Shield": "shields", "Targe": "shields", "Buckler": "bucklers", "Quarterstaff": "quarterstaves"}
+
+
+def no_lines(base):
+    """Why there is no suggestion. "No list" only when Path of Building's file really has no line for this type that a normal item can have, as in 0.28.0."""
+    known = bases().get(base)
+    kind = known and ("Quarterstaff" if known["sub"] == "Warstaff" else known["type"])
+    try:
+        text = read("QueryMods.lua").replace("\r", "") if kind in LISTS else ""
+    except OSError:
+        text = ""
+    part = re.search(r'^\t\["Explicit"\] = \{\n(.*?)^\t\}', text, re.S | re.M)
+    if part:
+        able = {s for a in rolls(base) for s in a["stats"]}
+        keys = [f'\n\t\t\t["{key}"] = ' for key in {kind.replace(" ", ""), "Quarterstaff" if kind == "Quarterstaff" else "Shield"}]
+        if not any("stat_" + entry.split('"', 1)[0] in able and any(key in entry for key in keys) for entry in ("\n" + part[1]).split('\n\t\t["') if entry[:1].isdigit()):
+            return f"Path of Building has no list of lines for {LISTS[kind]}, so I can't suggest any."
+    return "Path of Building named no line for this slot, so I can't suggest any."
 
 
 def advice(need):
@@ -1132,7 +1238,7 @@ def draft(what, mode="flexible", build=None, item_level=None, item=None):
     if mode not in ("flexible", "exact"):
         raise Problem("Pick flexible or exact.")
     build = opened(build)
-    slot = category = base = special = aim = only = None
+    slot = category = base = special = aim = only = nothing = None
     need = what if isinstance(what, dict) else {}
     most = price_limit(need)
     corrupted = need["corrupted"] if isinstance(need.get("corrupted"), bool) else None          # None: either will do
@@ -1171,8 +1277,13 @@ def draft(what, mode="flexible", build=None, item_level=None, item=None):
         level = item_level or need.get("item_level") or build["level"] or 100
         aim = advice(need)
         only = aim["base"] if aim and base == aim["base"] and need.get("only_base") is not False else None
-        first, second = (need.get("must"), need.get("nice")) if "must" in need or "nice" in need or not slot else slot_wants(slot, build, base, level)
+        try:
+            first, second = (need.get("must"), need.get("nice")) if "must" in need or "nice" in need or not slot else slot_wants(slot, build, base, level)
+        except NoLines as why:
+            first, second, nothing = (), (), no_lines(base) if str(why) == live.NO_LIST else str(why)
         must, nice = wants_rows(first, base, level, bool(aim)), wants_rows(second, base, level, bool(aim))
+        if "add" in need:
+            must.append(added(need["add"], base, level, must + nice))
         special = need.get("special")
         later = need.get("level")                   # the advice may be for a later level than his
         lvl = max(build["level"] or 1, later) if isinstance(later, int) and 0 < later <= 100 else build["level"]
@@ -1184,13 +1295,16 @@ def draft(what, mode="flexible", build=None, item_level=None, item=None):
     for r in liked:
         once(r)
     fit(asked, liked)
-    why = None
+    why, bare_ = None, not (asked or liked or special)
+    if bare_:                                               # the item type alone is still a search
+        only = item["base"] if item else only
+        nothing = " ".join((nothing or ("This item has no line to search for." if item else "No line is switched on." if must or nice else "No line is named."), f"The search asks for the item type only{': ' + only if only else ''}."))
     if not build["league"]:
         why = "I don't know which league you play in, so there is no link. Import your character first."
-    elif not (asked or liked or special):
-        why = "No line is left to search for."
+    elif bare_ and not (category or only):
+        why = "No line is left to search for, and I don't know the item type."
     out = []
-    for name in ("good",) if special else TIERS:           # the name finds a unique, so there are no three strengths of it
+    for name in ("good",) if special or bare_ else TIERS:           # the name finds a unique, and without lines all three would be the same search
         extra = [] if aim and name == "budget" else liked           # the measured item has none of the nice-to-haves
         search = query(asked, extra, name, category, lvl, special, corrupted, limit, most, only)
         url = None if why else link(search, build["league"])
@@ -1199,7 +1313,8 @@ def draft(what, mode="flexible", build=None, item_level=None, item=None):
         price = rate(special["name"], build["league"], special["type"], corrupted=special.get("corrupted")) if special else going(url, build["league"])
         out.append({"name": name, "rows": [{"text": r["text"], "min": effective(r, name) if r["matched"] else None, "on": r["on"]} for r in must + (nice if extra or not aim else [])], "enough": enough(aim, only, asked, name), "extra": bool(extra), "price": price if price["amount"] is not None else None,
                     "why_unknown": price["why_unknown"], "choices": price["choices"], "url": url})
-    return {"mode": mode, "slot": slot, "category": category, "base": base, "item_level": level, "league": build["league"], "must": must, "nice": nice, "tiers": out, "why_no_link": why, "special": special, "corrupted": corrupted, "max_price": most, "aim": aim, "only_base": bool(only) if aim else None, "level": lvl,
+    can_add = [name for name, words in lines_of(base).items() if any(tiers(s, base, level) for s in resolve(words, base)["stats"])] if slot and base in bases() else []
+    return {"mode": mode, "slot": slot, "category": category, "base": base, "lines_note": nothing if bare_ else None, "can_add": can_add, "item_level": level, "league": build["league"], "must": must, "nice": nice, "tiers": out, "why_no_link": why, "special": special, "corrupted": corrupted, "max_price": most, "aim": aim, "only_base": bool(only) if aim else None, "level": lvl,
             "unmatched": [r["text"] for r in must + nice if not r["matched"]], "buyout": "Instant buyout only, cheapest first."}
 
 
@@ -1248,10 +1363,10 @@ def empty_hand(slot, skill, weapon):
     if slot == "Weapon 2":
         if weapon and weapon["kind"] == "Bow" or not weapon and needs == ["Bow"]:
             return "Quiver", None
-        raise Problem("Your file has nothing in the off hand, so I can't tell what to look for. Copy an item you like in the game and paste it here.")
+        raise Problem("Your file has nothing in the off hand, so I can't tell what to look for. Copy an item you like in the game and paste it under \"What is mine worth?\".")
     if len(needs) == 1 and needs[0] in ("Quarterstaff", *CATEGORY):
         return ("Staff", typical_base("Staff", "Warstaff")) if needs[0] == "Quarterstaff" else (needs[0], None)
-    raise Problem("Your file has no weapon in this hand" + (f", and {skill} needs one of: {', '.join(needs)}" if needs else "") + ". Copy a weapon you like in the game and paste it here.")
+    raise Problem("Your file has no weapon in this hand" + (f", and {skill} needs one of: {', '.join(needs)}" if needs else "") + ". Copy a weapon you like in the game and paste it under \"What is mine worth?\".")
 
 
 # ---------------------------------------------------------------- prices
@@ -1414,7 +1529,7 @@ def save(draft=None, title=None, id=None, price=None, currency=None, league=None
             raise Problem("Only searches on the official trade site can be kept.")
         title = re.sub(r"[\x00-\x1f<>]", "", str(title or draft.get("slot") or draft.get("base") or "Search")).strip()[:60]
         kept = {"id": secrets.token_hex(4), "title": title, "links": links, "league": draft.get("league"), "slot": draft.get("slot"),
-                "lines": ([draft["base"]] if draft.get("only_base") else []) + [r["text"] for r in draft.get("must", []) + draft.get("nice", []) if r.get("on")], "added": Date.today().isoformat(), "notes": []}
+                "lines": ([draft["base"]] if draft.get("only_base") else []) + [r["text"] for r in draft.get("must", []) + draft.get("nice", []) if r.get("on")] or (["Item type only"] if draft.get("lines_note") else []), "added": Date.today().isoformat(), "notes": []}
     else:
         if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(price) or not 0 < price < 1e7:
             raise Problem("Type the price as a number above 0.")
@@ -1484,8 +1599,12 @@ def estimate(item_text, build=None):
         return unique(item, build)
     search = draft(None, build=build, item=item)
     good = next(t for t in search["tiers"] if t["name"] == "good")               # "great" asks for more than this item has
+    why = good["why_unknown"]
+    if why == RARE:                                                            # the sentence fits what stands on the page
+        why = f"{item['rarity'].title()} items have no permitted automatic price source."
+        why += " " + search["why_no_link"] if search["why_no_link"] else RARE[RARE.index(".") + 1:].replace("one of the searches", "the search" if len(search["tiers"]) == 1 else "one of the searches")
     return {"kind": "gear", "not_covered": [], "name": item["name"], "rarity": item["rarity"].title(), "wanted": wanted(item), "wanted_source": "General knowledge of what players buy, not market data.", "search": search, "price": good["price"],
-            "why_unknown": None if good["price"] else good["why_unknown"], "choices": good["choices"]}
+            "why_unknown": None if good["price"] else why, "choices": good["choices"]}
 
 
 def unlisted(why, name):

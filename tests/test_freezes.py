@@ -65,6 +65,23 @@ for name in ("Orb " * 1800 + "Orc", "A" + " " * 7000 + "(", "A" + ":" * 7800, "O
         print("refused")
 """), ["read", "refused", "read", "refused", "read"])
 
+    def test_a_line_that_the_player_names(self):
+        self.assertEqual(self.quick("""
+import market
+data = live.ENGINE / "Data"
+(data / "Bases").mkdir(parents=True)
+for name in ("TradeSiteStats", "ModItem", "ModItemExclusive", "ModRunes", "ModCorrupted", "ModVeiled", "ModJewel", "ModFlask", "ModCharm"):
+    (data / (name + ".lua")).write_text("return {}")
+(data / "Bases/a.lua").write_text(chr(10) + 'itemBases["x"] = { name = "Oak Club", type = "Bow", tags = { bow = true, }, }')
+for text in (" " * 200000 + "x", "(1" * 100000, "1" * 200000 + "x", "a " * 100000, "le " * 100000):
+    for need in ({"must": [], "add": {"text": text}}, {"must": [{"text": text}]}):
+        try:
+            market.draft({"slot": "Weapon 1", "base": "Oak Club"} | need, build={"path": None, "level": 30, "league": "Standard"})
+            print("read")
+        except market.Problem:
+            print("refused")
+"""), ["refused"] * 10)
+
     def test_a_slot_name_without_end(self):
         self.assertEqual(self.quick("""
 for size in (20, 100000):

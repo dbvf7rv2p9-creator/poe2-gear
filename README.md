@@ -46,7 +46,7 @@ A pasted code does not update by itself. Paste a new one when your gear changes.
 - **Home:** the next steps for your character, in order, and your resistances.
 - **Gear, Skills, Passive tree:** what you have now and what could be better.
 - **Craft:** five cheap recipes, step by step, and what each currency does. Crafting odds, and advice on what to add to your own item, are not in this version.
-- **Market:** searches for the official trade site, which open in your browser, and a look at an item you paste: its lines and their tiers.
+- **Market:** searches for the official trade site, which open in your browser. You can switch lines off and add your own. It also takes a look at an item you paste: its lines and their tiers.
 - **Prices:** not set up in this version yet. The app says so, and the rest still works.
 - **Planner:** what to aim for now and later.
 - **Farming, Look for:** where to go, and what to pick up.
@@ -61,7 +61,7 @@ A pasted code does not update by itself. Paste a new one when your gear changes.
 - If Path of Building cannot read an item, the app cannot judge it.
 - The app checks that the Path of Building download is the file that GitHub lists. It cannot check who made that file.
 - Not tested yet: Windows 10, a PC without Chrome, and the searches on the live trade site. Check the item type there before you buy, above all for shields.
-- With Path of Building 0.28.0 the app cannot suggest lines for shields and quarterstaves. You can still search for a line that you name.
+- With Path of Building 0.28.0 the app cannot suggest lines for shields and quarterstaves. The search then asks for the item type only, and under Market you can add the lines you want.
 - Known mistakes are on the [issue list](../../issues).
 
 ## What it reads

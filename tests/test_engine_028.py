@@ -17,7 +17,7 @@ NEW = "".join((base("Made-up Tower Shield", "Tower Shield", "Armour"), base("Mad
                base("Made-up Targe", "Targe", "Armour/Evasion"), base("Made-up Fine Targe", "Targe", "Armour/Evasion", level=60, str=40, dex=40),
                base("Made-up Buckler", "Buckler", "Evasion"), base("Made-up Fine Buckler", "Buckler", "Evasion", level=60, dex=80),
                base("Made-up Quarterstaff", "Quarterstaff", level=40, dex=50), base("Made-up Staff", "Staff", level=50)))
-OLD = "".join((base("Made-up Tower Shield", "Shield", "Armour"), base("Made-up Buckler", "Shield", "Evasion"), base("Made-up Fine Buckler", "Shield", "Evasion", level=60, dex=80),
+OLD = "".join((base("Made-up Tower Shield", "Shield", "Armour"), base("Made-up Buckler", "Shield", "Evasion").replace("default = true", "default = true, buckler = true"), base("Made-up Fine Buckler", "Shield", "Evasion", level=60, dex=80),
                base("Made-up Quarterstaff", "Staff", "Warstaff", level=40, dex=50), base("Made-up Staff", "Staff", level=50)))
 ENGINE, NOTHING = live.engine, "Path of Building gave me no modifier to search for"
 
@@ -81,6 +81,7 @@ class OldTypes(Types):
         self.files(OLD)
         got = market.bases()
         self.assertEqual([market.category_of(got[n]) for n in ("Made-up Tower Shield", "Made-up Quarterstaff", "Made-up Staff")], ["armour.shield", "weapon.warstaff", "weapon.staff"])
+        self.assertEqual(market.category_of(got["Made-up Buckler"]), "armour.buckler")          # as with 0.28.0
         self.assertEqual(market.typical_base("Staff", "Warstaff"), "Made-up Quarterstaff")
         self.reply(ok=True, result={"items": [{"kind": "Shield", "sub": "Armour"}, {"kind": "Staff", "sub": "Warstaff"}]})
         self.assertEqual([(i["kind"], i["sub"]) for i in live.engine("parts")["items"]], [("Shield", "Armour"), ("Staff", "Warstaff")])
