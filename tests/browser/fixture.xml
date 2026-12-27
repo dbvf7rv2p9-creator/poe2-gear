@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Made from scratch for this release check, not exported from a player. -->
+<PathOfBuilding2>
+  <Build className="Ranger" ascendClassName="None" level="42" mainSocketGroup="1" targetVersion="0_1"/>
+  <Skills activeSkillSet="1">
+    <SkillSet id="1"><Skill enabled="true" mainActiveSkill="1" mainActiveSkillCalcs="1" includeInFullDPS="true" set1="true">
+      <Gem nameSpec="Lightning Arrow" gemId="Metadata/Items/Gems/SkillGemLightningArrow" skillId="LightningArrowPlayer" variantId="LightningArrow" level="3" quality="0" count="1" enabled="true"/>
+    </Skill></SkillSet>
+  </Skills>
+  <Tree activeSpec="1"><Spec treeVersion="1_0" classId="2" classInternalId="2" ascendClassId="0" nodes="50459"/></Tree>
+  <Items activeItemSet="1">
+    <Item id="1">Rarity: NORMAL
+Shortbow
+Item Level: 20</Item>
+    <Item id="2">Rarity: MAGIC
+Lesser Life Flask of the Lizard
+Lesser Life Flask
+Item Level: 20
+20% increased Amount Recovered</Item>
+    <Item id="3">Rarity: MAGIC
+Lesser Mana Flask of the Mongoose
+Lesser Mana Flask
+Item Level: 20
+20% increased Amount Recovered</Item>
+    <Item id="4">Rarity: MAGIC
+Ruby Charm of the Lizard
+Ruby Charm
+Item Level: 20
+20% increased Duration</Item>
+    <Item id="5">Rarity: MAGIC
+Sapphire Charm of the Lizard
+Sapphire Charm
+Item Level: 20
+20% increased Duration</Item>
+    <Item id="6">Rarity: MAGIC
+Topaz Charm of the Lizard
+Topaz Charm
+Item Level: 20
+20% increased Duration</Item>
+    <Item id="7">Rarity: MAGIC
+Rawhide Belt of the Lizard
+Rawhide Belt
+Item Level: 20
++3 Charm Slots</Item>
+    <Item id="8">Rarity: RARE
+Fixture Loop
+Topaz Ring
+Item Level: 30
++20% to Lightning Resistance (implicit)
++25 to maximum Life</Item>
+    <ItemSet id="1">
+      <Slot name="Weapon 1" itemId="1"/><Slot name="Flask 1" itemId="2"/><Slot name="Flask 2" itemId="3"/>
+      <Slot name="Charm 1" itemId="4"/><Slot name="Charm 2" itemId="5"/><Slot name="Charm 3" itemId="6"/>
+      <Slot name="Belt" itemId="7"/><Slot name="Ring 1" itemId="8"/>
+    </ItemSet>
+  </Items>
+  <Config><Input name="enemyIsBoss" string="None"/></Config>
+</PathOfBuilding2>

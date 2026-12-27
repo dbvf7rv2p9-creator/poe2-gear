@@ -43,6 +43,18 @@ Tests are files named `test*.py` for Python's own `unittest`. They must not use 
 
 `--all` also looks at new files that are not in Git yet. Files in `.gitignore` are left out.
 
+## Packaged browser check (manual, before a Windows release)
+
+Build the ZIP with `py -3.12 app/tools/build_release.py`, then use the archive path it prints:
+
+```text
+py -3.12 -B tests/browser/check.py dist/PoE2-Gear-VERSION-windows.zip D:/PoB-portable
+```
+
+Use the unpacked **official PoE2** Path of Building folder containing `manifest.xml`. Close the game first; the check copies the engine and may take a few minutes. It launches the ZIP's Python and app entry point headlessly, blocks external connections and uses disposable browser and Windows folders. It runs Chrome, Edge and Firefox only when found, reporting absent browsers as **NOT TESTED**, and exits 1 on a failed check (or if none run). No driver download, Node or pip packages. The ordinary unit suite does not run this check.
+
+The check pastes a synthetic fixture, exercises controls revealed on its 13 routes, reads but never opens official trade links, verifies visible feedback for bad input and flask/charm details, and checks reload/restart. Controls are activated through the DOM; this is not a test of the launcher's default-browser handoff, live trade/prices, every quiz answer and possible build, pointer hit testing, touch/zoom layouts or in-game advice. `--browser` and `--gear-only` are for focused local debugging, not a substitute for the release run.
+
 ### Forbidden files
 
 The first command refuses pictures, sound, video, fonts, programs, archives, databases, logs, new Path of Building files, builds outside `tests/`, user folders, email addresses and some words. The words are stored only as checksums, so they are not published here. It is a helper, not a proof: look at your changes yourself, too.
