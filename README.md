@@ -62,7 +62,6 @@ A pasted code does not update by itself. Paste a new one when your gear changes.
 - The app checks that the Path of Building download is the file that GitHub lists. It cannot check who made that file.
 - Not tested yet: Windows 10, a PC without Chrome, and the searches on the live trade site.
 - Known mistakes in this version:
-  - Farming shows an open question about your Spirit in red, as if something were broken.
   - Skills says "Mana per use" where it should say per attack or per cast.
 
 ## What it reads

@@ -798,8 +798,10 @@ def farming(build, confirmed=()):
     checks = [{"what": e, "ok": None if None in (n[e], goal) else n[e] >= goal, "text": f"{e.title()} resistance is unknown." if n[e] is None else f"{e.title()} resistance is {math.floor(n[e])}%. {asks}"} for e in ELEMENTS]
     doubt = stage.spirit(plain) if plain else None
     doubt = doubt["text"] if doubt and not doubt["sure"] else ""
-    checks.append({"what": "build", "ok": None if not plain or doubt and not unusable or unusable and all(x.startswith(stage.UNCHECKED) for x in unusable) else not unusable,
-                   "text": "Your build could not be checked." if not plain else " ".join([*unusable, *([doubt] if doubt else [])]) or "Every requirement and the Spirit of your buffs are met."})
+    checks.append({"what": "build", "ok": None if not plain or unusable and all(x.startswith(stage.UNCHECKED) for x in unusable) else not unusable,
+                   "text": "Your build could not be checked." if not plain else " ".join(unusable) or ("Every requirement of your gear and gems is met." if doubt else "Every requirement and the Spirit of your buffs are met.")})
+    if doubt:
+        checks.append({"what": "spirit", "ok": None, "text": doubt})          # a line of its own: only the game can tell, so it is never red
     points = [f"{e} by {math.ceil(goal - n[e])}" for e in ELEMENTS if goal and n[e] is not None and n[e] < goal]
     unknown = [e for e in ELEMENTS if n[e] is None]
     raise_first = f"Raise {', '.join(points[:-1]) + ' and ' + points[-1] if len(points) > 1 else points[0]} first." if points else ""
