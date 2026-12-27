@@ -1,0 +1,9 @@
+PUBLIC-PLAN.md
+__pycache__/
+*.pyc
+/app/pob/engine/
+/app/pob/state/
+/dist/
+*.sqlite3
+*.log
+.env

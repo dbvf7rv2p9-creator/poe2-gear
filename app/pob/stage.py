@@ -1,0 +1,749 @@
+"""One truth about the character. Every module asks here first and measures the prepared copy, never the raw file.
+
+facts(build, area_level=None) -> {"ok", "class", "ascendancy", "level", "area_level", "area_known", "area_why", "stage", "penalty": {"in_file", "used", "why"},
+                                  "main_skill"|None, "unusable": [text], "warnings": [text], "xml": path of the prepared copy, "why_unknown"}
+    ok false:       the file could not be read or measured. Every number is None and why_unknown says why.
+    unusable:       what stops this build from working as written. While it is not empty, grade nothing as fine.
+    area_known false: area_level is assumed from the character level. Say so.
+measure(text, inputs=None, config=None)   one engine answer, kept in memory and on disk. All engine runs go through one limit shared by every request:
+                                          three side by side, one while the game is open.
+
+build is a path, or {"path", "level", "area_level"}. A level that differs from the file's is refused: the engine cannot level a character up.
+Path of Building uses -60 when a file names no penalty, and keeps whatever a file names. Neither is trusted. The penalty of the area is written once
+into every settings page of the copy, and a custom line that repeats it is taken out, so it is never subtracted twice. Afterwards confirm() compares it
+with the penalty the engine says it used; when they differ there are no numbers at all.
+Builds are read and changed as XML, so the way a file is spelled does not matter.
+"""
+from collections import OrderedDict
+from functools import lru_cache
+import hashlib
+import json
+from math import ceil
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+import threading
+import time
+import xml.etree.ElementTree as ET
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import live
+
+# Elemental penalty by area level: notes: defence, from PoE2DB.
+ACTS = ((65, "maps", -60), (60, "Act 6", -50), (54, "Act 5", -40), (45, "Act 4", -30), (33, "Act 3", -20), (16, "Act 2", -10), (1, "Act 1", 0))
+AREA_BY_LEVEL = ((65, 65), (66, 66), (75, 74), (85, 79), (90, 80), (100, 80))     # usual map for a character level, own estimate
+HIGHEST_AREA = 100
+KEEP = 300                # engine answers kept on disk
+IN_MEMORY = 60            # and in memory
+COPIES = 60               # prepared builds kept on disk
+ANSWER = b"4"             # change it when describe() adds something: older saved answers are not used then
+PARALLEL = 3              # engine runs side by side; one while the game is open
+# The attacks every weapon has without a gem: the PlayerDefault gems in the engine's Data/Gems.lua, and bare hands.
+BASIC = {"Punch", "Bow Shot", "Crossbow Shot", "Dagger Stab", "Grenade", "Mace Strike", "Quarterstaff Strike", "Spear Stab", "Spear Throw", "Sword Slash"}
+# One goal for resistances, the same on every page: 75% from the first maps on, none in the campaign, because no source gives one there.
+RESIST_GOAL = 75
+CHAOS_BY_LEVEL = ((65, 0), (66, 0), (75, 30), (85, 40), (90, 50), (100, 50))  # planning goals of notes: defence
+CAMPAIGN_SPIRIT = ((11, 30), (33, 30), (54, 40))       # from this area level on a quest gives this much: sources.json, Act 1, 3 and 5
+PENALTY = "resistancePenalty"
+ENGINE_DEFAULT = -60      # what Path of Building uses when nothing is set: engine/Modules/CalcSetup.lua
+PENALTY_LINE = re.compile(r"-(?:10|20|30|40|50|60)% to all Elemental Resistances(?:\r?\n)?", re.I)
+TAG = re.compile(r"""<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:[^<>"']|"[^"]*"|'[^']*')*>""", re.S)
+LOWERED = re.compile(r"-\d+% to (?:all Elemental|Fire|Cold|Lightning)[\w ]* Resistances?", re.I)
+FAILED = (OSError, ValueError, RuntimeError, live.subprocess.TimeoutExpired)
+
+
+class Unreadable(ValueError):
+    """Its text is written here and may be shown."""
+
+
+def between(table, level):
+    for (a, x), (b, y) in zip(table, table[1:]):
+        if a <= level <= b:
+            return round(x + (y - x) * (level - a) / (b - a))
+    return table[0][1] if level < table[0][0] else table[-1][1]
+
+
+def usual_area(level):
+    return max(1, level) if level < 65 else between(AREA_BY_LEVEL, level)
+
+
+def act(area):
+    return next((name, penalty) for start, name, penalty in ACTS if area >= start)
+
+
+def resist_goal(element, level, area):
+    """The one rule. None: no goal in this stage."""
+    return None if area < 65 else between(CHAOS_BY_LEVEL, level) if element == "chaos" else RESIST_GOAL
+
+
+def resist_words(element, now, level, area):
+    """{"goal", "short", "good", "say"}: how a resistance stands, in the words every page uses."""
+    goal = resist_goal(element, level, area)
+    out = {"goal": goal, "short": None, "good": None}
+    if goal is None:
+        return out | {"say": "Can wait until maps" if element == "chaos" else f"No goal yet. Maps ask for {RESIST_GOAL}%."}
+    out |= {"short": max(0, ceil(goal - now)), "good": now >= goal}
+    if element != "chaos":
+        return out | {"say": "At the goal" if now >= goal else f"{out['short']}% short"}
+    if now < goal:
+        return out | {"say": f"Aim for {goal}% for now"}
+    return out | {"say": f"Enough for now, the goal is {goal}%"} if goal else out | {"good": None, "say": "Can wait until later maps"}
+
+
+def stage_name(area):
+    name, _ = act(area)
+    return name if name != "maps" else f"maps, tier {min(area - 64, 16)}"
+
+
+def area_number(value):
+    """A usable area level, or None."""
+    if isinstance(value, bool) or not re.fullmatch(r"\d{1,3}", str(value).strip()):
+        return None
+    return int(value) if 1 <= int(value) <= HIGHEST_AREA else None
+
+
+# Reading and preparing a build. No engine yet.
+
+def parse(text):
+    """The file as a tree. Raises Unreadable when it is damaged."""
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", text)         # Path of Building lets them through, XML does not
+    # Path of Building writes line breaks inside attributes as they are. XML would turn them into spaces and join the lines.
+    keep = lambda tag: tag[0] if tag[0].startswith("<!") else re.sub(r"""=\s*("[^"]*"|'[^']*')""", lambda v: re.sub(r"\r?\n", "&#10;", v[0]).replace("\t", "&#9;"), tag[0])
+    try:
+        return ET.fromstring(TAG.sub(keep, text))
+    except (ET.ParseError, ValueError):
+        raise Unreadable("This build file is damaged or cut off. Export it again.") from None
+
+
+def write(tree):
+    """The spelling that Path of Building reads: it drops numeric entities, so line breaks stand as they are. Every & of the content is already escaped."""
+    text = ET.tostring(tree, encoding="unicode")
+    return text.replace("&#10;", "\n").replace("&#13;", "").replace("&#09;", "\t").replace(" />", "/>")
+
+
+def number(text):
+    try:
+        found = float(text)
+        return int(found) if found == int(found) else found
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def tidy_config(config):
+    """(<Config> with nothing but settings pages, the page in use), read the way Path of Building does: a second page with the same number replaces
+    the first, and settings outside a page belong to page 1. None gives an empty one."""
+    pages = {}
+    for child in config if config is not None else ():
+        if child.tag == "ConfigSet":
+            pages[number(child.get("id")) or 1] = child
+        else:
+            pages.setdefault(1, ET.Element("ConfigSet", id="1")).append(child)
+    pages = pages or {1: ET.Element("ConfigSet", id="1")}
+    active = number(config.get("activeConfigSet")) if config is not None else None
+    active = active if active in pages else 1 if active is None and 1 in pages else next(iter(pages))
+    out = ET.Element("Config", {**(config.attrib if config is not None else {}), "activeConfigSet": str(active)})
+    for name, page in pages.items():
+        page.set("id", str(name))
+        out.append(page)
+    return out, pages[active]
+
+
+def own_config(tree):
+    """The <Config> in use: Path of Building reads one after the other, so the last one counts."""
+    found = tree.findall("Config")
+    return found[-1] if found else None
+
+
+def set_inputs(config, inputs):
+    for page in config:
+        for old in [e for e in page if e.tag in ("Input", "Placeholder") and e.get("name") in inputs]:
+            page.remove(old)
+        for at, (name, value) in enumerate(inputs.items()):
+            page.insert(at, ET.Element("Input", {"name": name, "string" if isinstance(value, str) else "number": str(value)}))
+
+
+def put_config(tree, config):
+    for old in tree.findall("Config"):
+        tree.remove(old)
+    tree.append(config)
+
+
+def with_settings(text, config, inputs):
+    """The build with this <Config> block (None keeps its own) and these inputs in every settings page."""
+    tree = parse(text)
+    new, _ = tidy_config(own_config(tree) if config is None else parse(config) if config else None)
+    set_inputs(new, inputs)
+    put_config(tree, new)
+    return write(tree)
+
+
+def config_of(text):
+    found = own_config(parse(text))
+    return write(found).strip() if found is not None else ""
+
+
+def custom_lines(page):
+    """[(element, attribute or None for its text, the custom lines)] that are switched on in a settings page."""
+    return [(e, None, e.text or "") for e in page if e.tag == "CustomModifierBlock" and e.get("enabled", "true") == "true"] \
+        + [(e, "string", e.get("string") or "") for e in page if e.tag == "Input" and e.get("name") == "customMods"]
+
+
+def read_build(path):
+    try:
+        text = Path(path).read_bytes().decode("utf-8-sig")
+    except (OSError, ValueError, TypeError):
+        raise Unreadable("The build file could not be read.") from None
+    if not re.search(r"<PathOfBuilding2?\b", text):
+        raise Unreadable("This is not a Path of Building file with a character level.")
+    head = parse(text).find("Build")
+    level = number(head.get("level")) if head is not None else None
+    if not isinstance(level, int) or not 1 <= level <= 100:
+        raise Unreadable("This is not a Path of Building file with a character level.")
+    word = lambda key: head.get(key) if head.get(key) not in ("", "None") else None
+    return {"path": str(path), "name": Path(path).stem, "text": text, "level": level, "class": word("className"), "ascendancy": word("ascendClassName")}
+
+
+def _area(build, given):
+    """(area level, known, why)"""
+    wrong = ""
+    if given is not None:
+        level = area_number(given)
+        if level:
+            return level, True, "You gave this area."
+        wrong = "That is not an area level from 1 to 100. "
+    level = usual_area(build["level"])
+    where = f"maps because of level {build['level']}" if level >= 65 else f"{act(level)[0]} because of level {build['level']}"
+    return level, False, wrong + f"Your area is unknown: assumed {where}."
+
+
+def prepare(build, area_level=None):
+    """The build with the one right penalty. Raises Unreadable."""
+    given = build if isinstance(build, dict) else {"path": build}
+    if not given.get("path"):
+        raise Unreadable("No build was given.")
+    found = read_build(given["path"])
+    asked = given.get("level")
+    if asked is not None and asked != found["level"]:
+        raise Unreadable(f"This file is a level {found['level']} character. Export it again to see level {str(asked)[:5]}.")
+    area, known, why = _area(found, given.get("area_level") if area_level is None else area_level)
+    name, used = act(area)
+    tree, notes, removed = parse(found["text"]), [], 0
+    config, page = tidy_config(own_config(tree))
+    named = [number(e.get("number", e.get("string"))) for e in page if e.tag == "Input" and e.get("name") == PENALTY]
+    in_file = named[-1] if named else None
+    for each in config:
+        for element, attribute, lines in custom_lines(each):
+            left, count = PENALTY_LINE.subn("", lines)
+            if count:
+                removed += count
+                if attribute:
+                    element.set(attribute, left)
+                else:
+                    element.text = left
+    where = "In maps" if name == "maps" else f"In {name}"
+    text = f"{where} fire, cold and lightning resistance are {-used} lower." if used else "Act 1 has no resistance penalty."
+    if in_file is not None and in_file != used:
+        text += f" Your file says {-in_file}; that is not used."
+        notes.append(f"Your file uses a different resistance penalty ({in_file}). This page uses {used}. Compare the resistances in the game, inside the area.")
+    if removed:
+        notes.append("Your file also had a line of its own that lowers all resistances like the penalty does. It was left out, so that it does not count twice.")
+    if any(LOWERED.search(lines) for _, _, lines in custom_lines(page)):
+        notes.append("Your file has a line of its own that lowers a resistance. It is counted on top of the penalty.")
+    if name != "maps" and found["level"] >= 65:
+        notes.append("In maps your fire, cold and lightning resistance will be lower than shown here, because the penalty there is 60.")
+    set_inputs(config, {PENALTY: used})
+    put_config(tree, config)
+    return {**found, "text": write(tree), "area_level": area, "area_known": known, "area_why": why,
+            "stage": stage_name(area), "penalty": {"in_file": in_file, "used": used, "why": text}, "notes": notes}
+
+
+def confirm(prepared, summary):
+    """Raises Unreadable unless the engine used exactly the penalty that is claimed."""
+    seen = summary.get("config")
+    used = None if seen is None else seen.get(PENALTY, ENGINE_DEFAULT) if isinstance(seen, dict) else ENGINE_DEFAULT     # an empty table comes as a list
+    wanted = prepared["penalty"]["used"]
+    if used is None or number(used) != wanted:
+        said = "does not say which it used" if used is None else f"used {used}"
+        raise Unreadable(f"The resistance penalty of this area is {wanted}, but Path of Building {said}. No numbers are shown, because they would be wrong. Export the build again.")
+
+
+def _tidy(folder, pattern, keep):
+    ages = {}
+    for path in folder.glob(pattern):
+        try:
+            ages[path] = path.stat().st_mtime
+        except OSError:                                              # another request was quicker
+            pass
+    for old in sorted(ages, key=ages.get)[:-keep]:
+        try:
+            old.unlink(missing_ok=True)
+        except OSError:                                              # open elsewhere, so next time
+            pass
+
+
+def _write(path, data, pattern, keep):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    spare = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        spare.write_bytes(data)
+        for attempt in range(10):
+            try:
+                os.replace(spare, path)
+                break
+            except PermissionError:                                  # Windows, while another request writes or reads the same file
+                if attempt == 9:
+                    raise
+                time.sleep(0.02)
+    finally:
+        spare.unlink(missing_ok=True)
+    _tidy(path.parent, pattern, keep)
+
+
+def save_copy(prepared):
+    data = prepared["text"].encode("utf-8")
+    path = live.STATE / "prepared" / (hashlib.sha256(data).hexdigest()[:32] + ".xml")
+    if path.is_file():
+        os.utime(path)                                               # still in use, so not the next to be thrown away
+    else:
+        _write(path, data, "*.xml", COPIES)
+    return str(path)
+
+
+# The engine: one shared limit, one run per question, bounded memory.
+
+class Pending(RuntimeError):
+    """Not measured yet, and this call may not wait for it."""
+
+
+CACHE = OrderedDict()
+_memory = threading.Lock()
+_running = {}             # key: Event with the answer or the error of a run that is under way
+_free = threading.Condition()
+_busy = 0
+def game_running():
+    """True when the game is open."""
+    return live.playing()
+
+
+class Turn:
+    """Waits until one more engine may run."""
+    def __enter__(self):
+        global _busy
+        with _free:
+            while _busy and (_busy >= PARALLEL or game_running()):
+                _free.wait(2)
+            _busy += 1
+
+    def __exit__(self, *_):
+        global _busy
+        with _free:
+            _busy -= 1
+            _free.notify_all()
+
+
+@lru_cache(1)
+def engine_version():
+    """Answers of another engine version are never reused."""
+    return hashlib.sha256(b"".join(p.read_bytes() for p in (HERE / "host.lua", live.ENGINE / "manifest.xml") if p.is_file())).digest()
+
+
+def _remember(key, found):
+    with _memory:
+        CACHE[key] = found
+        CACHE.move_to_end(key)
+        while len(CACHE) > IN_MEMORY:
+            CACHE.popitem(last=False)
+
+
+def remembered(key):
+    with _memory:
+        if key in CACHE:
+            CACHE.move_to_end(key)
+            return CACHE[key]
+    try:
+        found = json.loads((live.STATE / "measured" / (key + ".json")).read_text(encoding="utf-8"))
+        if isinstance(found["stats"], dict):
+            _remember(key, found)
+            return found
+    except (OSError, ValueError, LookupError, TypeError):
+        pass
+    return None
+
+
+_reading = threading.Lock()
+
+
+def item_levels(path, summary, tree):
+    """{slot: the level the engine works out for the item worn there}, one more run for each set of items. None when the engine did not answer, or when
+    it would have to be asked and path is None."""
+    slots = [str(i["slot"]) for i in summary.get("gear") or [] if i.get("slot")]
+    items = tree.find("Items")
+    if not slots:
+        return {}
+    key = hashlib.sha256(ANSWER + engine_version() + json.dumps(slots).encode() + (ET.tostring(items) if items is not None else b"")).hexdigest()
+    with _reading:                                 # the same items are asked for once, also when several questions start together
+        found = remembered(key)
+        if found is None and path is None:
+            return None
+        if found is None:
+            try:
+                rows = live.engine("parts", timeout=120, xml=str(path), items=[{"slot": s} for s in slots])["items"]
+                needs = {r["slot"]: max(r["required_level"], base_level(r.get("base"))) for r in rows if isinstance(r.get("required_level"), (int, float))}
+            except (*FAILED, LookupError, TypeError, AttributeError):
+                return None
+            found = {"stats": {}, "needs": needs}
+            keep(key, found)
+        return found["needs"]
+
+
+@lru_cache(1)
+def _base_levels():
+    out = {}
+    for path in (live.ENGINE / "Data/Bases").glob("*.lua"):
+        for body in re.findall(r'^itemBases\["[^"]+"\] = \{\n(.*?)^\}', path.read_text(encoding="utf-8"), re.S | re.M):
+            name, need = re.search(r'^\tname = "([^"]+)"', body, re.M), re.search(r"^\treq = \{[^}]*\blevel = (\d+)", body, re.M)
+            if name:
+                out.setdefault(name[1], []).append(int(need[1]) if need else 0)
+    return {name: min(levels) for name, levels in out.items()}      # a few names stand for two bases: the lower one is certain
+
+
+def base_level(name):
+    """The level an item type needs. The engine lets a lower number in the item's text win."""
+    return _base_levels().get(name, 0)
+
+
+@lru_cache(1)
+def base_defences():
+    """{item type: {"type", "Armour", "Evasion", "EnergyShield"}} of everything that gives one of the three."""
+    out = {}
+    for path in (live.ENGINE / "Data/Bases").glob("*.lua"):
+        for body in re.findall(r'^itemBases\["[^"]+"\] = \{\n(.*?)^\}', path.read_text(encoding="utf-8"), re.S | re.M):
+            name, kind, gives = (re.search(p, body, re.M) for p in (r'^\tname = "([^"]+)"', r'^\ttype = "([^"]+)"', r"^\tarmour = \{([^}]*)\}"))
+            amount = {k: float(n) for k, n in re.findall(r"\b(Armour|Evasion|EnergyShield) = ([\d.]+)", gives[1])} if name and kind and gives else {}
+            if amount:
+                out[name[1]] = {"type": kind[1], "Armour": 0, "Evasion": 0, "EnergyShield": 0} | amount
+    return out
+
+
+def defence(summary, area):
+    """("armour", "evasion", "energy shield" or None, why there is none). What he builds on is what most of his defence comes from, when the armour he wears
+    says the same. One energy shield counts as three armour or evasion: about what bases of the same level give."""
+    stats, names = summary["stats"], {"Armour": "armour", "Evasion": "evasion", "EnergyShield": "energy shield"}
+    weigh = lambda d: {k: (d.get(k) or 0) * (3 if k == "EnergyShield" else 1) for k in names}
+    bases = [weigh(d) for i in summary.get("gear") or [] if (d := base_defences().get(i.get("base")))]
+    has, worn = weigh(stats), {k: sum(b[k] / sum(b.values()) for b in bases) for k in names}      # each piece counts once
+    top = max(has, key=has.get)
+    import defcheck
+    even = defcheck.MONSTER_ACCURACY[max(1, min(area, len(defcheck.MONSTER_ACCURACY))) - 1]
+    real = len(bases) >= 2 and has[top] >= 50 or sum(has.values()) and (defcheck.evade_chance(sum(has.values()), even) or 0) >= 10      # the size that would avoid one hit in ten
+    if not real:
+        return None, "You have too little armour, evasion or energy shield to tell what you build on, so there is no goal."
+    if has[top] >= .6 * sum(has.values()) and (not bases or worn[top] >= .5 * len(bases)):
+        return names[top], None
+    mix = [names[k] for k in names if has[k] >= .2 * sum(has.values()) or worn[k] >= .2 * len(bases)]
+    return None, f"Your defence is split between {', '.join(mix[:-1])} and {mix[-1]}, so there is no single goal."
+
+
+def keep(key, found):
+    _remember(key, found)
+    try:                                           # a full disk must not cost him the answer
+        _write(live.STATE / "measured" / (key + ".json"), json.dumps(found).encode("utf-8"), "*.json", KEEP)
+    except OSError:
+        pass
+
+
+def _run(key, data):
+    with Turn(), tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "build.xml"
+        path.write_bytes(data)
+        found = live.engine("summary", timeout=120, xml=str(path))
+        tree = parse(data.decode("utf-8"))
+        levels = item_levels(path, found, tree)
+    found = describe(found, tree, levels or {})
+    if levels is not None:                         # otherwise the next question tries again
+        keep(key, found)
+    return found
+
+
+def measure(text, inputs=None, config=None, wait=True):
+    """The engine's summary of a prepared build, optionally with other settings. Requests for the same question share one run and its failure."""
+    data = (with_settings(text, config, inputs or {}) if inputs or config is not None else text).encode("utf-8")
+    key = hashlib.sha256(ANSWER + engine_version() + data).hexdigest()
+    found = remembered(key)
+    if found is not None:
+        return found
+    if not wait:
+        raise Pending("Still being measured.")
+    with _memory:
+        theirs = _running.get(key)
+        mine = None if theirs else _running.setdefault(key, {"done": threading.Event()})
+    if theirs:
+        theirs["done"].wait()
+        if "error" in theirs:
+            raise theirs["error"]
+        return theirs["found"]
+    try:
+        mine["found"] = remembered(key) or _run(key, data)
+        return mine["found"]
+    except BaseException as exc:
+        mine["error"] = exc if isinstance(exc, FAILED) else RuntimeError("PoB engine stopped")
+        raise
+    finally:
+        with _memory:
+            del _running[key]
+        mine["done"].set()
+
+
+# What the engine's answer says about the build.
+
+def describe(summary, text, levels=None):
+    """Adds what the engine leaves out and the file knows. groups: granted (by an item or the tree, so without a level to reach). Gems: corrupt (levels
+    from corruption), off. Gear: required_level, the highest of the engine, the item type and the text; missing when the engine gave none. unread: slots
+    with an item that the engine could not read. text may be a tree already; without levels those of the same items are used when they are known."""
+    tree = parse(text) if isinstance(text, str) else text
+    levels = (item_levels(None, summary, tree) or {}) if levels is None else levels
+    skills, items = tree.find("Skills"), tree.find("Items")
+
+    def in_use(parent, kind, key):
+        sets = parent.findall(kind) if parent is not None else []
+        return next((x for x in sets if number(x.get("id")) == number(parent.get(key))), sets[0] if sets else parent)
+    page = in_use(skills, "SkillSet", "activeSkillSet")
+    left = page.findall("Skill") if page is not None else []
+    for group in summary.get("skills") or []:
+        names = [g["name"] for g in group["gems"]]
+        same = next((x for x in left if [g.get("nameSpec") for g in x.findall("Gem")] == names), None)
+        if same is None:
+            continue
+        left.remove(same)
+        if same.get("source"):
+            group["granted"] = True
+        for gem, saved in zip(group["gems"], same.findall("Gem")):
+            if number(saved.get("corruptLevel")):
+                gem["corrupt"] = number(saved.get("corruptLevel"))
+            if saved.get("enabled") == "false":
+                gem["off"] = True
+    page = in_use(items, "ItemSet", "activeItemSet")
+    needs = {}
+    for item in items.findall("Item") if items is not None else ():
+        said = re.search(r"^\s*(?:Level\s*Req|Requires\s*:?\s*Level|Level)\s*:?\s*(\d+)", item.text or "", re.M | re.I)
+        needs[item.get("id")] = int(said[1]) if said else 0
+    worn = {x.get("name"): needs[x.get("itemId")] for x in page.findall("Slot") if x.get("itemId") in needs} if page is not None else {}
+    for item in summary.get("gear") or []:
+        if levels.get(item.get("slot")) is not None:
+            item["required_level"] = max(levels[item["slot"]], worn.get(item["slot"], 0))
+        elif worn.get(item.get("slot"), 0) > summary["level"]:       # too high is certain even then
+            item["required_level"] = worn[item["slot"]]
+    summary["words"] = words(summary.get("main_kind"))
+    summary["unread"] = sorted(worn.keys() - {i.get("slot") for i in summary.get("gear") or []})
+    return summary
+
+
+def words(kind):
+    """How to speak of the main skill: a spell is cast, nothing is shot."""
+    kind = kind if kind in ("attack", "spell") else "other"
+    one, many = {"attack": ("attack", "Attacks"), "spell": ("cast", "Casts"), "other": ("use", "Uses")}[kind]
+    return {"kind": kind, "hit": "Damage per hit", "rate": f"{many} per second", "mana": f"Mana per {one}", "a_second": f"{many.lower()} a second"}
+
+
+def campaign_spirit(level):
+    """The most Spirit that quests can have given a character of this level."""
+    return sum(n for start, n in CAMPAIGN_SPIRIT if level >= start)
+
+
+def campaign_missing(summary):
+    """All Spirit comes from what he wears, so the file leaves out what the campaign gave. Path of Building files often do."""
+    lines = lambda i: (i.get("mods") or {}).values() if isinstance(i.get("mods") or {}, dict) else i["mods"]
+    worn = sum(float(n) for i in summary.get("gear") or [] for m in lines(i) for n in re.findall(r"^\+(\d+) to Spirit$", m))
+    return bool(campaign_spirit(summary["level"])) and (summary["stats"].get("Spirit") or 0) <= worn + 0.5
+
+
+def spirit(summary):
+    """The one verdict on Spirit: None when it is enough, else {"sure", "short", "text"}. Not sure: the file leaves out the campaign, and with it the Spirit
+    can be enough. Then only the game knows, and nothing is graded."""
+    s, free = summary["stats"], summary["stats"].get("SpiritUnreserved")
+    if not (free is not None and free < 0 or any("unreserved Spirit is negative" in str(w) for w in summary.get("warnings") or [])):
+        return None
+    if None in (free, s.get("Spirit")):
+        return {"sure": True, "short": None, "text": "Spirit: your buffs need more than you have."}
+    have, need, more = round(s["Spirit"]), round(s["Spirit"] - free), campaign_spirit(summary["level"])
+    if not campaign_missing(summary):
+        return {"sure": True, "short": need - have, "text": f"Spirit: your buffs need {need}, you have {have}."}
+    quests = {30: "the quest in Act 1", 60: "the quests in Act 1 and Act 3", 100: "the three quests"}[more]
+    if have + more < need:
+        return {"sure": True, "short": need - have - more, "text": f"Spirit: your buffs need {need}. Your file shows {have} without the campaign. Even with {quests} for it you have {have + more}, so {need - have - more} are missing."}
+    return {"sure": False, "short": need - have, "text": f"Spirit: check it in the game. Your buffs need {need} and your file shows {have}, without what the campaign gives. If you did {quests} for it, you have {have + more}, and that is enough."}
+
+
+def too_high(summary):
+    """([(gem, its level, the highest allowed)], [(item, slot, the level it needs)]) that the character level does not allow."""
+    level, gems = summary["level"], {}
+    for group in summary.get("skills") or []:
+        if group.get("granted") or not group.get("enabled", True):
+            continue
+        for gem in group["gems"]:
+            if gem.get("support") or gem.get("off") or gem["name"] in BASIC or not gem.get("level"):
+                continue
+            allowed, own = usable_gem_level(gem["name"], level), gem["level"] - max(0, gem.get("corrupt", 0))
+            if allowed and allowed < 20 and own > allowed:
+                gems[gem["name"]] = max(own, gems.get(gem["name"], (0,))[0]), allowed
+    gear = [(str(i.get("name")).removeprefix("Guide item, "), str(i.get("slot")), i["required_level"]) for i in summary.get("gear") or [] if i.get("required_level", 0) > level]
+    return [(name, *found) for name, found in gems.items()], gear
+
+
+def unchecked(summary):
+    """[(item, slot)] whose requirements nobody could tell. That is not the same as met."""
+    return [(str(i.get("name")).removeprefix("Guide item, "), str(i.get("slot"))) for i in summary.get("gear") or [] if i.get("required_level") is None] \
+        + [(f"the item in {slot}", slot) for slot in summary.get("unread") or []]
+
+
+@lru_cache(256)
+def usable_gem_level(skill, level):
+    """Highest natural level of this gem at a character level, from the engine's own skill files."""
+    for path in sorted((live.ENGINE / "Data/Skills").glob("*.lua")):
+        text = path.read_text(encoding="utf-8")
+        if f'name = "{skill}",' not in text:
+            continue
+        for body in re.findall(r'^skills\["[^"]+"\] = \{\n(.*?)^\}', text, re.S | re.M):
+            if re.search(r'^\tname = "%s",' % re.escape(skill), body, re.M):
+                found = [int(n) for n, need in re.findall(r"^\t\t\[(\d+)\] = \{.*?\blevelRequirement = (\d+)", body, re.M) if int(need) <= level and int(n) <= 20]
+                if found:
+                    return max(found)
+    return None
+
+
+def main_gem(summary):
+    return next((g for group in summary.get("skills", []) if group.get("main") and group.get("enabled", True) for g in group["gems"]
+                 if g["name"] == summary.get("main_skill") and not g.get("support")), None)
+
+
+@lru_cache(1)
+def gem_data():
+    """{gem name: {"needs": attributes it asks for, "support", "reserves": it takes Spirit}} from the engine's own files."""
+    out, reserving = {}, set()
+    for path in sorted((live.ENGINE / "Data/Skills").glob("act_*.lua")):
+        for name, body in re.findall(r'^skills\["([^"]+)"\] = \{\n(.*?)^\}', path.read_text(encoding="utf-8"), re.S | re.M):
+            if re.search(r"spiritReservationFlat = [1-9]", body):
+                reserving.add(name)
+    gems = live.ENGINE / "Data/Gems.lua"
+    for body in re.findall(r'^\t\["[^"]+"\] = \{\n(.*?)^\t\}', gems.read_text(encoding="utf-8") if gems.is_file() else "", re.S | re.M):
+        word = lambda key: (re.search(rf'^\t\t{key} = "([^"]*)"', body, re.M) or ["", ""])[1]
+        out[word("name")] = {"needs": {a for a in ("Str", "Dex", "Int") if re.search(rf"^\t\treq{a} = [1-9]", body, re.M)},
+                             "support": word("gemType") == "Support", "reserves": word("grantedEffectId") in reserving}
+    return out
+
+
+def fix_first(summary):
+    """The open problems as [{"text", "sure", "gems", "skills", "reach"}]. sure: False when only the game can tell. skills use those gems. gems: switch these off to see what the problem costs (without() does it).
+    reach "damage" or "all": a problem that cannot be measured that way, and what it may change. None: nothing beyond the gems."""
+    skill, unusable, _ = judge(summary)
+    groups = [g for g in summary.get("skills") or [] if g.get("enabled", True)]
+    known, slots = gem_data(), {str(i.get("name")): str(i.get("slot")) for i in summary.get("gear") or []}
+    said = [str(w) for w in summary.get("warnings") or []]
+    out = []
+    doubt = spirit(summary)
+    doubt = [] if not doubt or doubt["sure"] else [doubt["text"]]
+    for text in unusable + doubt:
+        word, gems, reach = text.split(":")[0], [], None
+        if word == "Spirit":
+            gems = [m["name"] for g in groups for m in g["gems"] if known.get(m["name"], {}).get("reserves")]
+            reach = None if gems else "damage"
+        elif word in ("Strength", "Dexterity", "Intelligence"):
+            for wanted in [w.split(" requirement of ", 1)[1].rstrip(".") for w in said if w.startswith(f"You do not meet the {word} requirement of ")] or [""]:
+                if wanted.endswith("support gems"):
+                    gems += [m["name"] for g in groups for m in g["gems"] if m.get("support") and word[:3] in known.get(m["name"], {}).get("needs", ())]
+                elif wanted == skill:
+                    reach = reach or "damage"
+                elif any(m["name"] == wanted for g in groups for m in g["gems"]):
+                    gems.append(wanted)
+                else:                                                # a piece of gear: a weapon carries the damage, anything else can carry every number
+                    reach = "damage" if reach != "all" and slots.get(wanted, "").startswith("Weapon") else "all"
+        elif word == "Gem level":
+            gems = [name for name, _, _ in too_high(summary)[0]]
+            reach = "damage" if skill in gems else None
+        elif word in ("Item level", UNCHECKED):
+            where = [x[1] for x in (too_high(summary)[1] if word == "Item level" else unchecked(summary))]
+            reach = "damage" if all(slot.startswith("Weapon") for slot in where) else "all"
+        elif skill:
+            reach = "damage" if text.startswith("You do not have enough") else "all"
+        gems = sorted(set(gems) - {skill})
+        skills = [m["name"] for g in groups if {x["name"] for x in g["gems"]} & set(gems) for m in g["gems"] if not m.get("support")]
+        out.append({"text": text, "sure": text not in doubt, "gems": gems, "skills": list(dict.fromkeys(skills)), "reach": reach})
+    return out
+
+
+def without(text, gems):
+    """The build with these gems switched off, and with them the whole group of a gem that is no support."""
+    tree = parse(text)
+    for group in tree.iter("Skill"):
+        for gem in group.findall("Gem"):
+            if gem.get("nameSpec") in gems:
+                gem.set("enabled", "false")
+                if not gem_data().get(gem.get("nameSpec"), {}).get("support"):
+                    group.set("enabled", "false")
+    return write(tree)
+
+
+def who(summary):
+    """Class and ascendancy as the passive tree has them. The words in the file's first line can be older than the tree."""
+    word = lambda key: summary.get(key) if summary.get(key) not in ("", "None") else None
+    return {"class": word("class"), "ascendancy": word("ascendancy")}
+
+
+UNCHECKED = "Item requirements"      # how a line in unusable starts that says "could not be checked"
+
+
+def judge(summary):
+    """(main skill or None, [what stops the build], [other remarks]) from one engine answer."""
+    s, unusable, warnings = summary["stats"], [], []
+    lines = [str(w).strip().rstrip(".") for w in summary.get("warnings") or []]
+    for word, key in (("Strength", "Str"), ("Dexterity", "Dex"), ("Intelligence", "Int")):
+        have, need = s.get(key), s.get("Req" + key)
+        said = [w.split(" requirement of ", 1)[1].removeprefix("your total ").replace(f"{word} support gems", "your support gems").replace("Guide item, ", "")
+                for w in lines if w.startswith(f"You do not meet the {word} requirement of ")]
+        if said or None not in (have, need) and need > have:
+            count = f"{round(need)} needed, you have {round(have)}" if None not in (have, need) and need > have else "too low"
+            unusable.append(f"{word}: {count}" + (f" ({', '.join(said)})" if said else "") + ".")
+    if found := spirit(summary):
+        (unusable if found["sure"] else warnings).append(found["text"])
+    gems, gear = too_high(summary)
+    if gems:
+        unusable.append(f"Gem level: character level {summary['level']} allows only {', '.join(f'{name} {allowed} (this file has {level})' for name, level, allowed in gems)}.")
+    if gear:
+        unusable.append(f"Item level: character level {summary['level']} is too low for {', '.join(f'{name} (needs {need})' for name, _, need in gear)}.")
+    if unchecked(summary):
+        unusable.append(f"{UNCHECKED}: could not be checked for {', '.join(name for name, _ in unchecked(summary))}. Compare them with your character in the game.")
+    for line in lines:
+        if re.search(r"^You do not meet the (Strength|Dexterity|Intelligence) requirement|unreserved Spirit", line):
+            continue
+        (unusable if re.search(r"do not meet|do not have enough|cannot|too many|exceed", line, re.I) else warnings).append(line + ".")
+    skill, damage = summary.get("main_skill"), s.get("AverageDamage")
+    if not skill or skill in BASIC or main_gem(summary) is None or not damage:
+        unusable.insert(0, "No main attack with damage was found. Choose your main damage skill in Path of Building and export again.")
+        return None, unusable, warnings
+    return skill, unusable, warnings
+
+
+def problem(exc):
+    if isinstance(exc, Unreadable):
+        return str(exc)
+    return "The Path of Building engine is not answering. Try again in a moment." if isinstance(exc, FAILED) else "Something went wrong here."
+
+
+def facts(build, area_level=None):
+    try:
+        found = prepare(build, area_level)
+        summary = measure(found["text"])
+        confirm(found, summary)
+        skill, unusable, warnings = judge(summary)
+        copy = save_copy(found)
+    except FAILED as exc:
+        return {"ok": False, "why_unknown": problem(exc), "class": None, "ascendancy": None, "level": None, "area_level": None, "area_known": False,
+                "area_why": "Area and stage unknown.", "stage": None, "penalty": {"in_file": None, "used": None, "why": "Unknown, because the build could not be read."},
+                "main_skill": None, "unusable": [], "warnings": [], "xml": None}
+    return {"ok": True, "why_unknown": None, **who(summary), "level": found["level"],
+            **{k: found[k] for k in ("area_level", "area_known", "area_why", "stage", "penalty")}, "main_skill": skill, "unusable": unusable,
+            "warnings": found["notes"] + warnings, "xml": copy}

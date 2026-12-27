@@ -1,0 +1,117 @@
+# PoE2 Gear
+
+PoE2 Gear is a companion app for Path of Exile 2 that runs on your own Windows PC.
+It reads a build from Path of Building and shows what to fix first, what to look for and what you can craft.
+You choose a saved build or paste a code, and you never sign in anywhere.
+
+**Status: early test version.** Expect mistakes. Please [report them](../../issues/new/choose).
+
+*This product isn't affiliated with or endorsed by Grinding Gear Games in any way.*
+
+> **Pictures will go here.** They are missing on purpose. We are still checking which game art may be shown in them.
+<!-- PICTURES: add only files that are listed in ALLOWED in .github/scripts/check_repository.py -->
+
+## Get the app
+
+You need Windows 10 or 11, 64 bit.
+
+1. Open the [releases page](../../releases) and download the zip file listed under "Assets" of the newest version. "Source code" is not the app. If the page is empty, there is no download yet.
+2. Right-click the zip, choose "Extract All" and pick a folder. Do not start the app from inside the zip.
+3. Open the new folder and double-click **Start PoE2 Gear.cmd**.
+4. On the first start, the app asks once if it may download Path of Building from its official GitHub page. The app needs it for all calculations. The download was about 500 MB in December 2026.
+
+Windows may warn you about a file from the internet. Continue only if you downloaded it from the releases page of this project.
+
+## Bring in your build
+
+**A saved build**
+
+1. In Path of Building for Path of Exile 2, open **Import/Export** and import your character.
+2. Press **Save** and give the build a name.
+3. In PoE2 Gear, choose your league, then pick the build from the list.
+
+When your gear changes, import the character again in Path of Building and save. The app takes the new version by itself.
+
+**A pasted code**
+
+1. In Path of Building, open **Import/Export**, then **Generate** and **Copy**.
+2. Paste the code into PoE2 Gear and press **Use this code**.
+
+A pasted code does not update by itself. Paste a new one when your gear changes.
+
+## What is in it
+
+- **Home:** the next steps for your character, in order, and your resistances.
+- **Gear, Skills, Passive tree:** what you have now and what could be better.
+- **Craft:** five cheap recipes, step by step, and what each currency does. Crafting odds, and advice on what to add to your own item, are not in this version.
+- **Market:** searches for the official trade site, which open in your browser, and a look at an item you paste: its lines and their tiers.
+- **Prices:** not set up in this version yet. The app says so, and the rest still works.
+- **Planner:** what to aim for now and later.
+- **Farming, Look for:** where to go, and what to pick up.
+- **Help:** questions such as "Why am I dying?", and the words of the game explained.
+
+## Limits
+
+- The numbers are estimates by Path of Building. They are not measured in the game.
+- Some advice uses rules and guides written by people. It can be wrong, or out of date after a patch.
+- The app was first made for a bow Deadeye with Lightning Arrow. Other builds get their own numbers, gear slots and searches. **Look for** then shows only what helps every character, and says so.
+- Prices are what others ask or paid. They do not promise what your item will sell for.
+- If Path of Building cannot read an item, the app cannot judge it.
+- The app checks that the Path of Building download is the file that GitHub lists. It cannot check who made that file.
+- Not tested yet: Windows 10, and a PC without Chrome or Edge.
+
+## What it reads
+
+- Builds in Path of Building's "Builds" folder, codes and items you paste, and what you type.
+- The names of running programs, to see whether the game is running. Large downloads wait until you stop playing.
+
+It does not read Path of Building's settings file, which can hold a sign-in.
+
+Your data stays on your PC, in `%LOCALAPPDATA%\PoE2 Gear`.
+
+## What it sends
+
+The app has no account and no usage tracking. It does not send your build, your items or your character's name. It asks these places for data:
+
+| Place | What for |
+| --- | --- |
+| GitHub | Path of Building and its updates |
+| The price source, if one is set up | Prices. The request can show your league |
+
+Like every website, they see your internet address.
+
+The official trade site opens only when you click a search. It then gets your league and what you search for, which can include your character's level.
+
+## What it never does
+
+- It never signs in and never asks for a password.
+- It never sends keys or clicks to the game.
+- It never changes the game's files, and it does not read your loot filter or the game's log.
+
+## Remove it
+
+1. Close the app.
+2. Delete the folder you unpacked.
+3. Press the Windows key and R, type `%LOCALAPPDATA%`, press Enter and delete the folder `PoE2 Gear`. This deletes your saved searches and settings, too.
+
+Your own Path of Building and your saved builds are not touched.
+
+## Problems and ideas
+
+- [Report a mistake or share an idea](../../issues/new/choose). **Issues are public.** Do not post account data. A Path of Building code shows your character, so use a made-up build.
+- Found a security problem? Do not open an issue. Read [SECURITY.md](SECURITY.md).
+
+## For developers
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first, then [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## Credits and licence
+
+- [Path of Building for Path of Exile 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), by the Path of Building Community, does the calculations. It is a separate project with its own licence. The app downloads it; only one small file of it is in this repository.
+- [PoE2DB](https://poe2db.tw/) and the [Path of Exile 2 Wiki](https://www.poe2wiki.net/): many facts about items and monsters.
+- [poe.ninja](https://poe.ninja/) provides the prices that `feed/` collects.
+- The people who wrote the guides that the advice names as its sources.
+
+Our own code is under the [MIT licence](LICENSE). Path of Exile 2, its names, texts, numbers and art belong to Grinding Gear Games. The MIT licence does not cover them. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists everything that comes from others.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.

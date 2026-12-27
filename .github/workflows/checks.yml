@@ -1,0 +1,68 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  repository:
+    name: Forbidden files and secrets
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Look for forbidden files
+        run: python .github/scripts/check_repository.py
+      - name: Look for secrets in all commits
+        if: ${{ !cancelled() }}
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e
+        run: |
+          $ErrorActionPreference = "Stop"
+          $folder = Join-Path $env:RUNNER_TEMP "gitleaks"
+          $zip = Join-Path $env:RUNNER_TEMP "gitleaks.zip"
+          Invoke-WebRequest "https://github.com/gitleaks/gitleaks/releases/download/v$env:GITLEAKS_VERSION/gitleaks_$($env:GITLEAKS_VERSION)_windows_x64.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:GITLEAKS_SHA256) { throw "The Gitleaks download does not match its checksum." }
+          Expand-Archive $zip $folder
+          & (Join-Path $folder "gitleaks.exe") git --redact --no-banner --verbose .
+          exit $LASTEXITCODE
+
+  tests:
+    name: Python 3.12 tests
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Run the tests
+        if: ${{ hashFiles('tests/**/test*.py') != '' }}
+        run: python -m unittest discover -s tests -v
+      - name: Run the price feed tests
+        if: ${{ !cancelled() && hashFiles('feed/test_*.py') != '' }}
+        run: python -m unittest discover -s feed -v
+      - name: Say that there are no tests
+        if: ${{ hashFiles('tests/**/test*.py') == '' }}
+        run: echo "::notice::There are no tests in tests/ yet, so none were run."

@@ -1,0 +1,249 @@
+{
+  "checked": "2026-12-21",
+  "tips": [
+    "Item level 65 is a priority, not a limit. Lower item levels can still be good, they only miss the top rolls.",
+    "Look at any rare ring you find: attack damage, life and resistances you lack count more than the base.",
+    "Look at any rare boots, not only the bases listed here. Speed, life and resistances decide.",
+    "This list helps you notice items. Compare it with yours in the game before you swap."
+  ],
+  "unidentified": {
+    "plain": "Nobody can see the rolls of an unidentified item. What you can see is its base, rarity, item level, quality, sockets and the unidentified tier.",
+    "tier": "Higher tiers improve the odds, not the fit. They cut away weak modifiers, but the rest can still be the wrong kind. An item without a tier can still be good.",
+    "table": [
+      {"tier": 2, "rare": "no modifiers below level 11"},
+      {"tier": 3, "rare": "no modifiers below level 23"},
+      {"tier": 4, "rare": "no modifiers below level 35"},
+      {"tier": 5, "rare": "no modifiers below level 48"}
+    ],
+    "sure": "The developer confirms that weak modifiers are cut. The exact numbers come from the community wiki, read only in a search excerpt, and may be out of date.",
+    "sources": [
+      {"text": "Official 0.2.0g patch notes", "url": "https://www.pathofexile.com/forum/view-thread/3774660"},
+      {"text": "Community wiki, item rarity (numbers)", "url": "https://www.poe2wiki.net/wiki/Item_rarity"}
+    ]
+  },
+  "only_for": "This list was made for bow characters, for a Lightning Arrow Deadeye.",
+  "other_build": {
+    "check": ["flask", "charm"],
+    "tips": [
+      "Item level 65 is a priority, not a limit. Lower item levels can still be good, they only miss the top rolls.",
+      "Life and the resistances you lack help every character. Look at any rare armour, ring, amulet or belt that has them.",
+      "This list helps you notice items. Compare it with yours in the game before you swap."
+    ],
+    "quick": ["I can't say which lines your build needs. Paste the item into the app to look up its price."],
+    "results": [["It has several lines that your main skill uses, or life and resistances you lack."], ["Any item that looks better than yours in one of these points."], ["Only when no line on it helps your build."]]
+  },
+  "defence": {"now": {}, "next": {}, "endgame": {"helmet": "Energy Shield", "gloves": "Evasion/Energy Shield", "boots": "Evasion/Energy Shield"}},
+  "slots": {
+    "bow": {
+      "class": "Bows", "worn": ["Weapon 1"], "pool": "Bows", "recipe": "bow",
+      "look_for": [["LocalPhysicalDamagePercent", ""], ["PhysicalDamage", ""], ["LightningDamage", ""], ["ColdDamage", ""], ["FireDamage", ""], ["IncreasedAttackSpeed", ""], ["IncreaseSocketedGemLevel", "Projectile"]],
+      "good": [["AdditionalArrows", ""], ["IncreasedWeaponElementalDamagePercent", ""], ["ManaGainedFromEnemyDeath", ""]],
+      "quick": ["Four things count: physical damage, elemental damage, attack speed and projectile levels.", "{wearing}"],
+      "closer": ["Any high damage line, physical or elemental.", "Attack speed or levels of all Projectile Skills."],
+      "compare": ["One strong damage line together with attack speed or projectile levels.", "Two or three strong elemental lines, even without any physical damage line.", "In the app, look at the damage of Lightning Arrow and at its mana cost. Projectile levels raise both."],
+      "vendor": ["Only if it has no good damage line of any kind, no attack speed and no projectile levels."],
+      "keep_base": ["Blue bow, one high % increased Physical Damage line, item level 75 or more: keep it blue. It is a crafting base, and a careless craft can ruin its value."],
+      "sell": ["Bows with high physical damage and attack speed or projectile levels are what others look for. Check a search for the price."],
+      "traps": ["\"Adds Lightning Damage\" on a bow only counts for that bow. On rings, gloves and quivers the same kind of line ends in \"to Attacks\".", "A high accuracy roll alone does not make a good bow."]
+    },
+    "quiver": {
+      "class": "Quivers", "worn": ["Weapon 2"], "pool": "Quivers", "recipe": "quiver",
+      "look_for": [["LightningDamage", ""], ["PhysicalDamage", ""], ["DamageWithWeaponTypeSkill", ""], ["IncreasedAttackSpeed", ""], ["IncreaseSocketedGemLevel", "Projectile"]],
+      "good": [["ColdDamage", ""], ["FireDamage", ""], ["ProjectileSpeed", ""], ["ManaGainedFromEnemyDeath", ""], ["Dexterity", ""]],
+      "quick": ["Look for flat damage to Attacks, damage with Bow Skills, attack speed and projectile levels.", "{wearing}"],
+      "closer": ["Any flat damage to Attacks, or damage with Bow Skills."],
+      "compare": ["Two or more of these lines.", "One top roll of flat damage together with attack speed or +1 projectile level."],
+      "vendor": ["Only if it has no damage to Attacks, no damage with Bow Skills, no attack speed and no projectile level."],
+      "keep_base": ["White Volant Quiver, item level 81 or more: keep it. A well-known loot filter rates it highly as a crafting base. Its price is not known here.", "Blue quiver with top flat damage and a good suffix: a crafting base."],
+      "sell": ["Flat damage with +1 projectile level or attack speed is what other bow players look for."],
+      "traps": ["Older guides show higher numbers. In version 1.0 damage with Bow Skills stops at 41-45%, and that needs item level 81.", "Projectile speed adds damage only with the right passive. Without it, it only makes arrows fly faster."]
+    },
+    "helmet": {
+      "class": "Helmets", "worn": ["Helmet"], "pool": "Helmets", "resist": true, "recipe": "helmet",
+      "look_for": [["IncreasedLife", ""]], "good": [["BaseLocalDefences", ""], ["DefencesPercent", ""], ["ItemFoundRarityIncrease", ""]],
+      "quick": ["Look for life and for the resistances you lack.", "{wearing}", "{need}"],
+      "closer": ["Good life, or any resistance you lack."],
+      "compare": ["Life with one resistance you lack.", "Two resistances you lack, even without life.", "Clearly more {defence} than yours."],
+      "vendor": ["Only if it has no useful life, no resistance you lack, no attribute you need and no better defence."],
+      "keep_base": ["Ancestral Tiara, item level 78 or more: a crafting base for the later energy shield helmet."],
+      "sell": ["High life with two or three resistances is what others look for."],
+      "traps": ["Levels of Minion Skills don't help this build, but other players may want them."]
+    },
+    "body": {
+      "class": "Body Armours", "worn": ["Body Armour"], "pool": "Body_Armours", "resist": true, "recipe": "chest-budget",
+      "look_for": [["DefencesPercent", ""], ["BaseLocalDefences", ""], ["IncreasedLife", ""]], "good": [["BaseSpirit", ""], ["EvasionAppliesToDeflection", ""]],
+      "quick": ["Look at the total {defence} at the top of the item, then at life.", "{wearing}", "{need}"],
+      "closer": ["More {defence} than yours, high life, Spirit, or a resistance you lack."],
+      "compare": ["More {defence} than yours.", "Less {defence}, but high life, Spirit or a resistance you lack. It can still fix a bigger problem."],
+      "vendor": ["Only if it has less {defence}, no useful life, no Spirit, no resistance you lack and no attribute you need."],
+      "keep_base": ["Blue Slipstrike Vest, or Swiftstalker Coat below level 70, with evasion and one resistance: base for the cheap chest recipe."],
+      "sell": ["Very high defence with life, or with Spirit, can sell."],
+      "traps": ["Your old chest may give Dexterity that other gear needs. Look at yours before you change it."]
+    },
+    "gloves": {
+      "class": "Gloves", "worn": ["Gloves"], "pool": "Gloves", "resist": true, "recipe": "gloves-budget",
+      "look_for": [["LightningDamage", ""], ["PhysicalDamage", ""], ["IncreasedAttackSpeed", ""], ["IncreasedLife", ""]], "good": [["ColdDamage", ""], ["FireDamage", ""], ["DefencesPercent", ""], ["BaseLocalDefences", ""]],
+      "quick": ["Look for damage \"to Attacks\" and attack speed. Life and resistances count too.", "{wearing}", "{need}"],
+      "closer": ["Any damage to Attacks, attack speed, good life, or a resistance you lack."],
+      "compare": ["One good damage line with attack speed.", "Life with a resistance you lack, even without damage."],
+      "vendor": ["Only if it has no damage to Attacks, no attack speed, no useful life and no resistance you lack."],
+      "keep_base": ["Blue evasion gloves with flat damage and attack speed: base for the cheap gloves recipe."],
+      "sell": ["Two flat damage lines with attack speed can sell."],
+      "traps": ["Levels of Melee Skills don't help a bow, but other players may want them."]
+    },
+    "boots": {
+      "class": "Boots", "worn": ["Boots"], "pool": "Boots", "resist": true, "recipe": "boots-budget",
+      "look_for": [["MovementVelocity", ""], ["IncreasedLife", ""]], "good": [["BaseLocalDefences", ""], ["DefencesPercent", ""], ["EvasionAppliesToDeflection", ""], ["Dexterity", ""]],
+      "quick": ["Look at movement speed first. It is the line you feel most.", "{wearing}", "Then life and the resistances you lack. {need}"],
+      "closer": ["More speed than yours, large life, or a resistance you lack."],
+      "compare": ["Faster boots than yours.", "Slower boots with large life or resistances you lack. They can be the better boots."],
+      "vendor": ["Only if they are not faster than yours and have no useful life, no resistance you lack and no attribute you need."],
+      "keep_base": ["Blue evasion boots with 30% movement speed and one resistance: base for the cheap boots recipe."],
+      "sell": ["Buyers mostly want 30% or more, says one creator. That is about selling, not about what helps you."],
+      "traps": ["Your old boots may give Dexterity that other gear needs. Look at yours before you change it."]
+    },
+    "ring": {
+      "class": "Rings", "worn": ["Ring 1", "Ring 2"], "pool": "Rings", "resist": true, "recipe": "ring-budget",
+      "look_for": [["LightningDamage", ""], ["PhysicalDamage", ""], ["IncreasedLife", ""]], "good": [["ColdDamage", ""], ["FireDamage", ""], ["AllResistances", ""], ["ManaGainedFromEnemyDeath", ""]],
+      "quick": ["Look for damage \"to Attacks\", life and resistances you lack. The base is only a bonus.", "{need}", "{wearing}", "Compare with both rings, not only the first."],
+      "closer": ["Any damage to Attacks, good life, or one resistance you lack."],
+      "compare": ["Damage to Attacks with life or a resistance you lack.", "Two or three resistances you lack, even without damage."],
+      "vendor": ["Only if it has no damage to Attacks, no useful life, no resistance you lack and no attribute you need."],
+      "keep_base": ["Blue Prismatic Ring with flat damage and one resistance: base for the cheap ring recipe."],
+      "sell": ["Attack damage with life, attributes or resistances is what others look for."],
+      "traps": ["Increased Lightning Damage in % only raises the lightning part of your hits. Flat damage to Attacks usually does more.", "Cast speed and Spell Damage don't help a bow, but other lines on the same ring may."]
+    },
+    "amulet": {
+      "class": "Amulets", "worn": ["Amulet"], "pool": "Amulets", "resist": true, "recipe": "amulet",
+      "look_for": [["IncreaseSocketedGemLevel", "Projectile"], ["BaseSpirit", ""], ["IncreasedLife", ""]], "good": [["AllAttributes", ""], ["CriticalStrikeMultiplier", ""]],
+      "quick": ["Look for levels of all Projectile Skills, Spirit and life.", "{wearing}", "{spirit}", "{need}"],
+      "closer": ["Projectile levels, Spirit, good life, or a resistance you lack."],
+      "compare": ["Projectile levels or Spirit with one more useful line.", "Life with resistances or attributes you lack."],
+      "vendor": ["Only if it has no projectile levels, no Spirit, no useful life, no resistance you lack and no attribute you need."],
+      "keep_base": ["Any amulet with +3 projectile levels: keep it. The amulet recipe starts from one where that line is fractured, which means locked."],
+      "sell": ["Levels of any skill type can be worth a price check, also for spells or minions."],
+      "traps": ["Your old amulet may give the attributes or Spirit that other things need. Look at yours before you change it."]
+    },
+    "belt": {
+      "class": "Belts", "worn": ["Belt"], "pool": "Belts", "resist": true, "recipe": "belt-budget",
+      "look_for": [["IncreasedLife", ""]], "good": [["BeltFlaskChargesGained", ""], ["Strength", ""]],
+      "quick": ["Look for life and the resistances you lack.", "{wearing}", "{need}", "Then compare the number of charm slots."],
+      "closer": ["Good life, or any resistance you lack."],
+      "compare": ["Life with one resistance you lack.", "Two resistances you lack, even without life."],
+      "vendor": ["Only if it has no useful life, no resistance you lack and no attribute you need."],
+      "keep_base": ["Blue Heavy or Utility Belt with life and Strength: base for the cheap belt recipe.", "White Heavy Belt and white Utility Belt: other players gamble on them with an Orb of Chance."],
+      "sell": ["High life with two or three resistances is what others look for."],
+      "traps": ["Armour, thorns and stun lines add little for this build."]
+    },
+    "jewel": {
+      "class": "Jewels", "worn": [], "pool": "Emerald", "recipe": null, "look_for": [], "good": [],
+      "pools": {
+        "Emerald": {"look_for": [["EquipmentModifierEffect", "Quiver"], ["ProjectileDamage", ""], ["ElementalDamagePercent", ""], ["AttackDamage", ""], ["IncreasedAttackSpeed", ""]], "good": [["SpecificWeaponDamage", "Bows"], ["LightningDamagePercentage", ""], ["LightningResistancePenetration", ""], ["HeraldDamage", ""]]},
+        "Sapphire": {"look_for": [["ManaGainedOnKillPercentage", ""], ["ElementalDamagePercent", ""]], "good": [["ManaRegeneration", ""], ["ShockEffect", ""]]}
+      },
+      "quick": ["Each jewel colour has its own lines. Emerald fits this build best, Sapphire can solve mana.", "Count the lines that help a bow: quiver bonuses, attack, projectile, elemental or lightning damage, attack speed."],
+      "closer": ["Any line that helps a bow, or \"Recover % of maximum Mana on Kill\"."],
+      "compare": ["Two or more useful lines.", "One useful line, when it solves a problem you have: mana on kill helps when you run dry on packs."],
+      "vendor": ["Only if no line helps a bow and none solves a problem you have."],
+      "keep_base": ["Rare jewel with \"+1 Prefix\" or \"+1 Suffix Modifier allowed\": keep it and check its price."],
+      "sell": ["Jewels with three lines for the same kind of build can sell. Time-Lost jewels need a price check."],
+      "traps": ["Item level does not matter here: every normal line has one tier.", "Critical hit chance no longer rolls on normal jewels since version 1.0."]
+    },
+    "flask": {
+      "class": "Life Flasks", "worn": ["Flask 1", "Flask 2"], "pool": null, "recipe": null, "look_for": [], "good": [],
+      "quick": ["Take the highest base you can use. Ultimate Flasks work from level 60.", "{wearing}", "Faster or instant recovery helps on the life flask, more recovery on the mana flask."],
+      "closer": ["A higher base than yours, or a useful line on the same base."],
+      "compare": ["The same base with faster, instant or more recovery."],
+      "vendor": ["Only if its base is lower than yours and its lines don't help you."],
+      "keep_base": ["Quality above 20% is worth keeping."], "sell": ["Look up unique flasks. Others have no known price here."],
+      "traps": ["On a boss there are few kills, so mana has to come from the flask."]
+    },
+    "charm": {
+      "class": "Charms", "worn": ["Charm 1", "Charm 2", "Charm 3"], "pool": null, "recipe": null, "look_for": [], "good": [],
+      "quick": ["Choose by what stops you: Thawing against freeze, Stone against stun, Silver against slows, Grounding against shock.", "{wearing}"],
+      "closer": ["It answers something that stops you, and you don't wear one like it."],
+      "compare": ["The same kind with a longer effect or more charges."],
+      "vendor": ["Only if you already wear a better one of the same kind, or the problem never comes up."],
+      "keep_base": ["Look out for uncorrupted blue and white charms with 18% quality or more at item level 82."], "sell": ["Look up unique charms. A unique Golden Charm can be very valuable."],
+      "traps": ["Your belt decides how many charms you can wear."]
+    },
+    "gem": {
+      "class": "Skill Gems", "worn": [], "pool": null, "recipe": null, "look_for": [], "good": [],
+      "quick": ["Look at the level of the uncut gem.", "{gem}"],
+      "closer": ["Its level is higher than that of one of your main skills."],
+      "compare": ["Check the level and attributes the new gem level asks for, and the higher mana cost."],
+      "vendor": ["Only when all skills you use already have this level or more. Look up the price first."],
+      "keep_base": ["Uncut Spirit Gems and Support Gems: keep them until you know which skills you still want."], "sell": ["High uncut gems can sell. Look them up first."],
+      "traps": ["A higher gem level also raises the mana cost and the Dexterity you need."]
+    },
+    "unique": {
+      "class": null, "worn": [], "pool": null, "recipe": null, "look_for": [], "good": [],
+      "quick": ["Pick up every unique and look up its name. The label only shows the base, so a cheap and a precious one can look the same on the ground."],
+      "closer": ["Your guide names it, or it changes something your build uses."],
+      "compare": ["You could wear it now. A good rare is often stronger, so let the app decide."],
+      "vendor": ["Only when it has a low current price for this version and its rolls, you have no use for it, and your guide does not name it."],
+      "keep_base": ["Keep one that your guide names."], "sell": ["Compare the variant, the rolls and whether it is corrupted, not just the name."],
+      "traps": ["Most uniques are weaker than a good rare. The colour alone says nothing."]
+    }
+  },
+  "drops": [
+    {"slot": "bow", "use": "wear", "auto": 2, "rarity": ["Rare"], "gate": ["LocalPhysicalDamagePercent", ""], "why": "One of the two bows with the most physical damage at this level. A bow with strong elemental damage can be just as good."},
+    {"slot": "bow", "use": "wear", "stage": ["endgame"], "bases": ["Obliterator Bow"], "rarity": ["Rare"], "gate": ["LocalPhysicalDamagePercent", ""], "why": "The bow in the later setups of the guide."},
+    {"slot": "bow", "use": "craft", "stage": ["next"], "bases": ["Obliterator Bow", "Warmonger Bow"], "rarity": ["Magic", "Normal"], "min": 75, "gate": ["LocalPhysicalDamagePercent", ""], "want": [["LocalPhysicalDamagePercent", ""], ["IncreaseSocketedGemLevel", "Projectile"], ["IncreasedAttackSpeed", ""]], "recipe": "bow", "why": "Only a crafting base. The physical bow recipe starts from a blue one with high % increased Physical Damage."},
+    {"slot": "bow", "use": "craft", "stage": ["endgame"], "bases": ["Warmonger Bow", "Obliterator Bow", "Guardian Bow"], "rarity": ["Magic", "Normal"], "min": 81, "gate": ["IncreaseSocketedGemLevel", "Projectile"], "want": [["LocalPhysicalDamagePercent", ""], ["IncreaseSocketedGemLevel", "Projectile"], ["IncreasedAttackSpeed", ""]], "recipe": "bow-budget", "why": "Only a crafting base. The budget bow recipe asks for item level 81."},
+    {"slot": "quiver", "use": "wear", "bases": ["Volant Quiver", "Primed Quiver"], "rarity": ["Rare"], "gate": ["LightningDamage", ""], "why": "Volant has projectile speed built in, Primed attack speed. Flat damage on it adds to every arrow."},
+    {"slot": "quiver", "use": "craft", "stage": ["next"], "bases": ["Volant Quiver", "Primed Quiver"], "rarity": ["Magic", "Normal"], "min": 75, "gate": ["PhysicalDamage", ""], "recipe": "quiver", "why": "Only a crafting base for the cheap quiver recipe. That recipe is a gamble."},
+    {"slot": "quiver", "use": "sell", "stage": ["now", "endgame"], "bases": ["Volant Quiver"], "rarity": ["Normal"], "min": 81, "gate": ["DamageWithWeaponTypeSkill", ""], "recipe": "quiver", "why": "A crafting base that a well-known loot filter rates highly from item level 81. Its price is not known here, so look at a search. It drops only in high maps."},
+    {"slot": "quiver", "use": "craft", "stage": ["endgame"], "bases": ["Volant Quiver", "Primed Quiver"], "rarity": ["Magic"], "min": 81, "gate": ["DamageWithWeaponTypeSkill", ""], "recipe": "quiver", "why": "Only a crafting base for the quiver recipes."},
+    {"slot": "helmet", "use": "wear", "auto": 2, "rarity": ["Rare"], "gate": ["IncreasedLife", ""], "why": "One of the two helmets with the most {defence} at this level. You want life and resistances on it."},
+    {"slot": "helmet", "use": "wear", "stage": ["endgame"], "bases": ["Ancestral Tiara"], "rarity": ["Rare"], "gate": ["DefencesPercent", ""], "why": "The helmet of the guide's later Hybrid setup with energy shield. Change to it together with the rest of that setup."},
+    {"slot": "helmet", "use": "craft", "stage": ["endgame"], "bases": ["Ancestral Tiara"], "rarity": ["Magic", "Normal"], "min": 78, "gate": ["DefencesPercent", ""], "want": [["BaseLocalDefences", ""], ["DefencesPercent", ""]], "recipe": "helmet", "why": "Only a crafting base, for the guide's later Hybrid setup with energy shield."},
+    {"slot": "body", "use": "wear", "auto": 2, "rarity": ["Rare"], "gate": ["DefencesPercent", ""], "why": "One of the two body armours with the most {defence} at this level."},
+    {"slot": "body", "use": "craft", "bases": ["Slipstrike Vest"], "below": [70, ["Swiftstalker Coat", "Slipstrike Vest"]], "rarity": ["Magic"], "min": 65, "gate": ["DefencesPercent", ""], "want": [["DefencesPercent", ""], ["BaseLocalDefences", ""]], "recipe": "chest-budget", "why": "Crafting base for the cheap chest recipe: blue, with evasion and one resistance."},
+    {"slot": "gloves", "use": "wear", "auto": 2, "rarity": ["Rare"], "gate": ["LightningDamage", ""], "why": "One of the two gloves with the most {defence} at this level. Damage to Attacks and attack speed matter most, life and resistances count too."},
+    {"slot": "gloves", "use": "wear", "stage": ["endgame"], "bases": ["Vaal Wraps"], "rarity": ["Rare"], "gate": ["LightningDamage", ""], "why": "The gloves of the guide's later Hybrid setup, with evasion and energy shield."},
+    {"slot": "gloves", "use": "craft", "bases": ["Grand Bracers"], "below": [70, ["Stalking Bracers", "Grand Bracers"]], "rarity": ["Magic"], "min": 65, "gate": ["LightningDamage", ""], "want": [["LightningDamage", ""], ["PhysicalDamage", ""], ["IncreasedAttackSpeed", ""]], "recipe": "gloves-budget", "why": "Crafting base for the cheap gloves recipe: blue, with flat damage and attack speed."},
+    {"slot": "boots", "use": "wear", "auto": 2, "rarity": ["Rare"], "gate": ["MovementVelocity", ""], "why": "One of the two boots with the most {defence} at this level. Other boots can be just as good: speed, life and resistances decide."},
+    {"slot": "boots", "use": "wear", "stage": ["endgame"], "bases": ["Quickslip Shoes"], "rarity": ["Rare"], "gate": ["MovementVelocity", ""], "why": "The boots of the guide's later Hybrid setup, with evasion and energy shield."},
+    {"slot": "boots", "use": "craft", "bases": ["Cinched Boots"], "rarity": ["Magic"], "min": 65, "gate": ["MovementVelocity", ""], "want": [["MovementVelocity", ""]], "recipe": "boots-budget", "why": "Crafting base for the cheap boots recipe: blue, with 30% movement speed and one resistance."},
+    {"slot": "ring", "use": "wear", "bases": ["Prismatic Ring"], "rarity": ["Rare", "Magic"], "gate": ["LightningDamage", ""], "recipe": "ring-budget", "why": "Gives all three elemental resistances before any modifier."},
+    {"slot": "ring", "use": "wear", "resist_rings": true, "rarity": ["Rare"], "gate": ["LightningDamage", ""], "why": "Its built-in {element} resistance helps while you lack it."},
+    {"slot": "ring", "use": "wear", "bases": ["Kinetic Ring"], "rarity": ["Rare"], "gate": ["LightningDamage", ""], "why": "Adds physical damage to Attacks before any modifier."},
+    {"slot": "amulet", "use": "wear", "bases": ["Solar Amulet", "Stellar Amulet"], "rarity": ["Rare"], "gate": ["IncreaseSocketedGemLevel", "Projectile"], "recipe": "amulet", "why": "Solar has Spirit built in, Stellar all attributes. The best line is levels of all Projectile Skills."},
+    {"slot": "belt", "use": "wear", "bases": ["Utility Belt", "Heavy Belt"], "rarity": ["Rare", "Magic"], "gate": ["IncreasedLife", ""], "want": [["IncreasedLife", ""], ["Strength", ""]], "recipe": "belt-budget", "why": "Life and two resistances come from here. The cheap belt recipe uses both bases."},
+    {"slot": "belt", "use": "sell", "bases": ["Heavy Belt", "Utility Belt"], "rarity": ["Normal"], "why": "White ones are gambled on with an Orb of Chance, because Headhunter and Mageblood use these bases. The chance is not known, so don't count on it."},
+    {"slot": "jewel", "use": "wear", "bases": ["Emerald"], "rarity": ["Rare"], "why": "The jewel colour that fits this build best. Item level does not matter."},
+    {"slot": "jewel", "use": "wear", "bases": ["Sapphire"], "rarity": ["Rare", "Magic"], "why": "One with \"Recover % of maximum Mana on Kill\" is a cheap answer when you run out of mana on packs."},
+    {"slot": "jewel", "use": "sell", "bases": ["Time-Lost Emerald"], "rarity": ["Rare"], "why": "Changes the passives around it. Hard to judge as a beginner, so check its price before you use it."},
+    {"slot": "flask", "use": "wear", "bases": ["Ultimate Life Flask", "Ultimate Mana Flask"], "rarity": ["Magic"], "addon": false, "all": true, "why": "The highest base, usable from level 60. Your mana flask matters on bosses."},
+    {"slot": "charm", "use": "wear", "bases": ["Thawing Charm", "Stone Charm", "Silver Charm"], "rarity": ["Magic"], "addon": false, "all": true, "why": "Protects against freeze, stun or slows. Pick the one for what stops you."},
+    {"slot": "gem", "use": "use", "gem": "Uncut Skill Gem", "all": "Raises your main skills.", "why": "Raises your main skills. Fubgun's order: Lightning Rod, then Lightning Arrow, then Herald of Thunder."},
+    {"slot": "gem", "use": "use", "gem": "Uncut Spirit Gem", "all": "For skills that stay on and hold Spirit.", "why": "For Herald of Thunder, Wind Dancer and the mirage skills."},
+    {"slot": "gem", "use": "use", "gem": "Uncut Support Gem", "all": true, "why": "New support gems are cheap damage. Pick up the first ones of each kind you still need."},
+    {"slot": "currency", "use": "money", "names": ["Divine Orb", "Perfect Exalted Orb", "Perfect Chaos Orb", "Fracturing Orb", "Orb of Annulment", "Perfect Jeweller's Orb", "Hinekora's Lock", "Mirror of Kalandra"], "all": true, "why": "Usually worth more sold than used at your stage."},
+    {"slot": "currency", "use": "use", "names": ["Exalted Orb", "Greater Exalted Orb", "Chaos Orb"], "all": true, "why": "Everyday money, and Exalted Orbs add modifiers to your rares."},
+    {"slot": "currency", "use": "use", "names": ["Greater Jeweller's Orb", "Artificer's Orb", "Gemcutter's Prism", "Regal Orb"], "all": true, "why": "Sockets and quality for your main skills, a rune socket for gear, or a blue item made rare."},
+    {"slot": "currency", "use": "use", "names": ["Orb of Transmutation", "Orb of Augmentation"], "all": true, "why": "Cheap, but you need many when you roll blue bases."},
+    {"slot": "currency", "use": "use", "names": ["Preserved Jawbone", "Preserved Rib"], "all": "Bones let you choose a modifier at the Well of Souls. Read on the bone which items it is for.", "why": "Bones let you choose a modifier at the Well of Souls. Jawbones are for bows and quivers, ribs for armour."},
+    {"slot": "omen", "use": "money", "class": "Omen", "names": ["Omen of Light", "Omen of Abyssal Echoes", "Omen of Whittling", "Omen of Sinistral Erasure"], "all": true, "why": "Used in expensive crafts. Look up the price before you use it."},
+    {"slot": "omen", "use": "use", "class": "Omen", "names": ["Omen of Greater Exaltation", "Omen of Sinistral Necromancy", "Omen of Dextral Necromancy", "Omen of Dextral Exaltation"], "all": "Steer what an orb or a bone does to an item. Look up the price before you use it.", "why": "Used in the bow and quiver recipes."},
+    {"slot": "essence", "use": "use", "names": ["Greater Essence of Abrasion", "Perfect Essence of Battle", "Greater Essence of the Body", "Essence of the Body", "Essence of Hysteria"], "why": "Gives one certain modifier. Used in your recipes."},
+    {"slot": "essence", "use": "use", "essence_resist": true, "all": true, "why": "Adds {element} resistance to a blue item and makes it rare."},
+    {"slot": "rune", "use": "use", "class": "Augment", "names": ["Greater Iron Rune", "Masterwork Rune", "Astrid's Creativity"], "why": "For your bow. Read the rune's text first, because replacing a rune destroys the old one."},
+    {"slot": "rune", "use": "money", "class": "Augment", "names": ["Aldur's Legacy", "Emergent Vigour", "Emergent Possibility", "Greater Rune of Alacrity", "Perfect Iron Rune"], "all": true, "why": "Look up the price before you socket it."},
+    {"slot": "unique", "use": "unique", "all": true, "why": "The label shows only the base. Look up the name after you identify it."}
+  ],
+  "uniques": [
+    ["Heavy Belt", "Belts", ["Headhunter"]], ["Utility Belt", "Belts", ["Mageblood", "Ingenuity"]], ["Wide Belt", "Belts", ["The Gnashing Sash", "Byrnabas"]],
+    ["Diamond", "Jewels", ["Heart of the Well", "Megalomaniac", "From Nothing"]], ["Golden Charm", "Charms", ["Rite of Passage"]],
+    ["Maji Platemail", "Body Armours", ["Pragmatism"]], ["Grand Regalia", "Body Armours", ["Morior Invictus"]],
+    ["Tribal Bow", "Bows", ["The Flame of Hope"]], ["Composite Bow", "Bows", ["Doomfletch"]],
+    ["Primed Quiver", "Quivers", ["Cadiro's Gambit"]], ["Volant Quiver", "Quivers", ["The Thaumic Draw"]]
+  ],
+  "yardstick": {
+    "Bows": ["Heavy Bow", "Militant Bow"], "Quivers": ["Volant Quiver", "Primed Quiver"], "Helmets": ["Woven Cap", "Plumed Cap"], "Body Armours": ["Swiftstalker Coat", "Lizardscale Coat"],
+    "Gloves": ["Stalking Bracers", "Engraved Bracers"], "Boots": ["Cinched Boots", "Embroidered Boots"], "Belts": ["Utility Belt", "Heavy Belt"],
+    "Rings": ["Prismatic Ring", "Topaz Ring", "Ruby Ring"], "Amulets": ["Solar Amulet", "Stellar Amulet"], "Jewels": ["Emerald", "Sapphire", "Time-Lost Emerald"]
+  },
+  "gem_levels": [[90, 20], [84, 19], [78, 18], [72, 17], [66, 16], [64, 15], [58, 14], [52, 13], [46, 12], [41, 11], [36, 10], [31, 9], [26, 8], [22, 7], [18, 6], [14, 5], [10, 4], [6, 3], [3, 2], [1, 1]]
+}

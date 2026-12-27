@@ -1,0 +1,3147 @@
+{
+ "version": "1.0.0c",
+ "checked": "2026-12-21",
+ "about": "What each crafting action needs, does and can never do in Path of Exile 2 1.0. craft.py, planner.py and the recipe test read the checks from here. status: confirmed, unconfirmed (shown, never recommended) or retired (cannot be obtained in the league). warn: say this before use. match: a pattern for the names an entry covers.",
+ "limits": {
+  "MAGIC": 1,
+  "RARE": 3,
+  "RARE_JEWEL": 2,
+  "source": "https://poe2db.tw/us/Keywords",
+  "jewel_source": "https://conquestcapped.com/guides/path-of-exile-2/crafting/",
+  "checked": "2026-12-21",
+  "quality": 20,
+  "sockets": {
+   "Bow": 2,
+   "Body Armour": 2,
+   "Helmet": 1,
+   "Gloves": 1,
+   "Boots": 1,
+   "Shield": 1
+  },
+  "sockets_source": "https://poe2dex.com/guides/how-to-change-runes-poe2",
+  "unplanned_runes": {
+   "Serle's Triumph": "Serle's Triumph gives this item a fourth suffix, and I can't plan for that yet."
+  },
+  "quality_over": 10
+ },
+ "rules": [
+  {
+   "id": "minimum_level",
+   "text": "Added random Modifiers are at least this level or higher, except if a specific Modifier type would be excluded entirely from being able to roll. Currency with a Minimum Modifier Level cannot be used on items with an item level below the Minimum Modifier Level.",
+   "source": "https://poe2db.tw/us/Minimum_Modifier_Level",
+   "status": "confirmed"
+  },
+  {
+   "id": "minimum_level_tiers",
+   "text": "Which tiers of such a saved modifier type can appear, all of them or only the best, is not stated. The planner works out both and shows the lower chance.",
+   "source": "https://poe2db.tw/us/Minimum_Modifier_Level",
+   "status": "unconfirmed"
+  },
+  {
+   "id": "one_crafted",
+   "text": "An item can only have one Crafted Modifier. Astrid's Creativity allows a second.",
+   "source": "https://poe2db.tw/us/Keywords",
+   "status": "confirmed"
+  },
+  {
+   "id": "one_desecrated",
+   "text": "Items with Desecrated Modifiers cannot be Desecrated again.",
+   "source": "https://poe2db.tw/us/Desecrated_Modifiers",
+   "status": "confirmed"
+  },
+  {
+   "id": "fractured",
+   "text": "A Fractured Modifier is locked onto the item permanently. It cannot be removed or altered. Desecrated Modifiers cannot be Fractured.",
+   "source": "https://poe2db.tw/us/Keywords",
+   "status": "confirmed"
+  },
+  {
+   "id": "weights",
+   "text": "GGG does not publish modifier weights. PoE2DB's numbers are estimates. A weight of 1 is a placeholder that means unknown, not rare: no chance is given for any result while such a modifier can appear.",
+   "source": "https://poe2db.tw/us/Body_Armours_str",
+   "status": "unconfirmed"
+  },
+  {
+   "id": "well_of_souls",
+   "text": "How often an Abyss-only modifier shows up among the three options is not known, so no chance is given where one can appear.",
+   "source": "https://poe2db.tw/us/Desecrated_Modifiers",
+   "status": "unconfirmed"
+  },
+  {
+   "id": "essence_level",
+   "text": "PoE2DB lists a level for each Essence. Whether the item needs that item level is unconfirmed, so a lower item is never recommended for it.",
+   "source": "https://poe2db.tw/us/Essence",
+   "status": "unconfirmed"
+  },
+  {
+   "id": "essence_no_room",
+   "text": "What a Perfect Essence does when the modifier it removes leaves no room on the side it adds to. No chance is given for that case.",
+   "source": "https://poe2db.tw/us/Stackable_Currency",
+   "status": "unconfirmed"
+  },
+  {
+   "id": "omens_on_better_orbs",
+   "text": "Omens that name an orb also work with its Greater and Perfect versions. One creator shows it on video for the Greater Exalted Orb and uses it in his other 1.0 crafts. The omens themselves don't print it.",
+   "source": "https://www.youtube.com/watch?v=21Sd4V1YLns",
+   "status": "one source"
+  },
+  {
+   "id": "attribute_essence",
+   "text": "Whether an Essence of the Infinite picks Strength, Dexterity or Intelligence at random or by a fixed rule is not stated, so no chance is given.",
+   "source": "https://poe2db.tw/us/Essence",
+   "status": "unconfirmed"
+  },
+  {
+   "id": "rune_overwrite",
+   "text": "Putting a rune in a used socket destroys the old one. Socket-bound runes cannot be replaced.",
+   "source": "https://poe2db.tw/us/Augment",
+   "status": "confirmed"
+  },
+  {
+   "id": "alchemy_draws",
+   "text": "How an Orb of Alchemy picks its four modifiers is not stated. The planner treats them as four ordinary draws with at most three a side, and an alchemy omen as three on its side and one on the other.",
+   "source": "https://poe2db.tw/us/Orb_of_Alchemy",
+   "status": "unconfirmed"
+  },
+  {
+   "id": "well_weights",
+   "text": "Whether the options at the Well of Souls follow the ordinary weights is unconfirmed. Where only ordinary modifiers can appear, the planner assumes it and says so.",
+   "source": "https://poe2db.tw/us/Desecrated_Modifiers",
+   "status": "unconfirmed"
+  },
+  {
+   "id": "forced_full_side",
+   "text": "Sources disagree on whether one full side alone is enough for a bone to cost you a modifier. The game text speaks of a full item, and one guide says a full side is enough. Nobody has proven what happens every time, so a bone is only planned with room on its side.",
+   "source": "https://guides.craftman.dev/poe2/1.0/crafting/how-it-works/",
+   "also": [
+    "https://poe2db.tw/us/Desecrated_Modifiers"
+   ],
+   "status": "conflicting"
+  },
+  {
+   "id": "bone_side",
+   "text": "Nothing says which side a bone picks without a Necromancy omen, even when only one side has room. The planner never uses a bone without that omen.",
+   "source": "https://poe2db.tw/us/Desecrated_Modifiers",
+   "status": "unconfirmed"
+  },
+  {
+   "id": "shared_family",
+   "text": "An item can hold only one modifier from a family. Some families hold different texts, such as Life and Mana Flask Recovery rate on belts, or all +Level lines on amulets.",
+   "source": "https://poe2db.tw/us/Belts",
+   "also": [
+    "https://poe2db.tw/us/Amulets",
+    "https://poe2db.tw/us/Boots_str",
+    "https://poe2db.tw/us/Body_Armours_str"
+   ],
+   "status": "one source"
+  },
+  {
+   "id": "random_removal",
+   "text": "The game only says that a random modifier is removed. Equal chances for every modifier that can be removed are assumed.",
+   "source": "https://poe2db.tw/us/Orb_of_Annulment",
+   "status": "unconfirmed"
+  },
+  {
+   "id": "reroll",
+   "text": "Omen of Abyssal Echoes gives one reroll of the three choices, not a choice of six. Whether the first three can still be taken is not stated, so count them as gone.",
+   "source": "https://poe2db.tw/us/Omen_of_Abyssal_Echoes",
+   "status": "unconfirmed"
+  },
+  {
+   "id": "erasure_side",
+   "text": "An Erasure or Crystallisation omen chooses the side that loses a modifier, not the side that gains one.",
+   "source": "https://poe2db.tw/us/Omen",
+   "status": "confirmed"
+  },
+  {
+   "id": "quality_steps",
+   "text": "How much quality one use adds at each rarity is not confirmed, so the number needed is unknown.",
+   "source": "https://poe2db.tw/us/Keywords",
+   "status": "unconfirmed"
+  },
+  {
+   "id": "second_omen",
+   "text": "An omen is used up when it triggers. Every retry needs a new one.",
+   "source": "https://poe2db.tw/us/Omen",
+   "status": "confirmed"
+  }
+ ],
+ "actions": [
+  {
+   "name": "Orb of Transmutation",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "NORMAL"
+    ],
+    "sanctified": false
+   },
+   "does": {
+    "op": "upgrade_add",
+    "least": 0,
+    "becomes": "MAGIC"
+   },
+   "never": [
+    "Cannot be used on a magic or rare item.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [],
+   "text": "Upgrades a Normal item to a Magic item with 1 modifier",
+   "source": "https://poe2db.tw/us/Orb_of_Transmutation",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Greater Orb of Transmutation",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "NORMAL"
+    ],
+    "min_item_level": 44,
+    "sanctified": false
+   },
+   "does": {
+    "op": "upgrade_add",
+    "least": 44,
+    "becomes": "MAGIC"
+   },
+   "never": [
+    "Cannot be used on a magic or rare item.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [],
+   "text": "Minimum Modifier Level : 44 Upgrades a Normal item to a Magic item with 1 modifier",
+   "source": "https://poe2db.tw/us/Greater_Orb_of_Transmutation",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Perfect Orb of Transmutation",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "NORMAL"
+    ],
+    "min_item_level": 70,
+    "sanctified": false
+   },
+   "does": {
+    "op": "upgrade_add",
+    "least": 70,
+    "becomes": "MAGIC"
+   },
+   "never": [
+    "Cannot be used on a magic or rare item.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [],
+   "text": "Minimum Modifier Level : 70 Upgrades a Normal item to a Magic item with 1 modifier",
+   "source": "https://poe2db.tw/us/Perfect_Orb_of_Transmutation",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Orb of Augmentation",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC"
+    ],
+    "open": 1,
+    "sanctified": false
+   },
+   "does": {
+    "op": "add",
+    "least": 0
+   },
+   "never": [
+    "Cannot replace a modifier. It needs a free spot.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [],
+   "text": "Augments a Magic item with a new random modifier",
+   "source": "https://poe2db.tw/us/Orb_of_Augmentation",
+   "checked": "2026-12-21",
+   "warn": [
+    "It fills a spot. A bad result stays until something removes it."
+   ]
+  },
+  {
+   "name": "Greater Orb of Augmentation",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC"
+    ],
+    "open": 1,
+    "min_item_level": 44,
+    "sanctified": false
+   },
+   "does": {
+    "op": "add",
+    "least": 44
+   },
+   "never": [
+    "Cannot replace a modifier. It needs a free spot.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [],
+   "text": "Minimum Modifier Level : 44 Augments a Magic item with a new random modifier",
+   "source": "https://poe2db.tw/us/Greater_Orb_of_Augmentation",
+   "checked": "2026-12-21",
+   "warn": [
+    "It fills a spot. A bad result stays until something removes it."
+   ]
+  },
+  {
+   "name": "Perfect Orb of Augmentation",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC"
+    ],
+    "open": 1,
+    "min_item_level": 70,
+    "sanctified": false
+   },
+   "does": {
+    "op": "add",
+    "least": 70
+   },
+   "never": [
+    "Cannot replace a modifier. It needs a free spot.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [],
+   "text": "Minimum Modifier Level : 70 Augments a Magic item with a new random modifier",
+   "source": "https://poe2db.tw/us/Perfect_Orb_of_Augmentation",
+   "checked": "2026-12-21",
+   "warn": [
+    "It fills a spot. A bad result stays until something removes it."
+   ]
+  },
+  {
+   "name": "Regal Orb",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC"
+    ],
+    "sanctified": false
+   },
+   "does": {
+    "op": "upgrade_add",
+    "least": 0,
+    "becomes": "RARE"
+   },
+   "never": [
+    "Cannot be undone. A rare item never becomes magic again.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [
+    "Omen of Sinistral Coronation",
+    "Omen of Dextral Coronation",
+    "Omen of Homogenising Coronation"
+   ],
+   "text": "Upgrades a Magic item to a Rare item, adding 1 modifier",
+   "source": "https://poe2db.tw/us/Regal_Orb",
+   "checked": "2026-12-21",
+   "warn": [
+    "It keeps the modifiers and opens more spots. Don't remove anything first.",
+    "It can't be undone."
+   ]
+  },
+  {
+   "name": "Greater Regal Orb",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC"
+    ],
+    "min_item_level": 35,
+    "sanctified": false
+   },
+   "does": {
+    "op": "upgrade_add",
+    "least": 35,
+    "becomes": "RARE"
+   },
+   "never": [
+    "Cannot be undone. A rare item never becomes magic again.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [
+    "Omen of Sinistral Coronation",
+    "Omen of Dextral Coronation",
+    "Omen of Homogenising Coronation"
+   ],
+   "text": "Minimum Modifier Level : 35 Upgrades a Magic item to a Rare item, adding 1 modifier",
+   "source": "https://poe2db.tw/us/Greater_Regal_Orb",
+   "checked": "2026-12-21",
+   "warn": [
+    "It keeps the modifiers and opens more spots. Don't remove anything first.",
+    "It can't be undone."
+   ]
+  },
+  {
+   "name": "Perfect Regal Orb",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC"
+    ],
+    "min_item_level": 50,
+    "sanctified": false
+   },
+   "does": {
+    "op": "upgrade_add",
+    "least": 50,
+    "becomes": "RARE"
+   },
+   "never": [
+    "Cannot be undone. A rare item never becomes magic again.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [
+    "Omen of Sinistral Coronation",
+    "Omen of Dextral Coronation",
+    "Omen of Homogenising Coronation"
+   ],
+   "text": "Minimum Modifier Level : 50 Upgrades a Magic item to a Rare item, adding 1 modifier",
+   "source": "https://poe2db.tw/us/Perfect_Regal_Orb",
+   "checked": "2026-12-21",
+   "warn": [
+    "It keeps the modifiers and opens more spots. Don't remove anything first.",
+    "It can't be undone."
+   ]
+  },
+  {
+   "name": "Orb of Alchemy",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "NORMAL",
+     "MAGIC"
+    ],
+    "sanctified": false
+   },
+   "does": {
+    "op": "alchemy",
+    "becomes": "RARE",
+    "count": 4
+   },
+   "never": [
+    "Never keeps the modifiers of a magic item."
+   ],
+   "omens": [
+    "Omen of Sinistral Alchemy",
+    "Omen of Dextral Alchemy"
+   ],
+   "text": "Upgrades a Normal or Magic item to a Rare item with 4 random modifiers",
+   "source": "https://poe2db.tw/us/Orb_of_Alchemy",
+   "checked": "2026-12-21",
+   "warn": [
+    "On a magic item it wipes the modifiers it has."
+   ]
+  },
+  {
+   "name": "Exalted Orb",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "open": 1,
+    "sanctified": false
+   },
+   "does": {
+    "op": "add",
+    "least": 0
+   },
+   "never": [
+    "Never removes or replaces a modifier. A full item cannot take one.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [
+    "Omen of Sinistral Exaltation",
+    "Omen of Dextral Exaltation",
+    "Omen of Greater Exaltation",
+    "Omen of Homogenising Exaltation",
+    "Omen of Catalysing Exaltation"
+   ],
+   "text": "Augments a Rare item with a new random modifier",
+   "source": "https://poe2db.tw/us/Exalted_Orb",
+   "checked": "2026-12-21",
+   "warn": [
+    "It fills a spot. A bad result stays until something removes it."
+   ]
+  },
+  {
+   "name": "Greater Exalted Orb",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "open": 1,
+    "min_item_level": 35,
+    "sanctified": false
+   },
+   "does": {
+    "op": "add",
+    "least": 35
+   },
+   "never": [
+    "Never removes or replaces a modifier. A full item cannot take one.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [
+    "Omen of Sinistral Exaltation",
+    "Omen of Dextral Exaltation",
+    "Omen of Greater Exaltation",
+    "Omen of Homogenising Exaltation",
+    "Omen of Catalysing Exaltation"
+   ],
+   "text": "Minimum Modifier Level : 35 Augments a Rare item with a new random modifier",
+   "source": "https://poe2db.tw/us/Greater_Exalted_Orb",
+   "checked": "2026-12-21",
+   "warn": [
+    "It fills a spot. A bad result stays until something removes it."
+   ]
+  },
+  {
+   "name": "Perfect Exalted Orb",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "open": 1,
+    "min_item_level": 50,
+    "sanctified": false
+   },
+   "does": {
+    "op": "add",
+    "least": 50
+   },
+   "never": [
+    "Never removes or replaces a modifier. A full item cannot take one.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [
+    "Omen of Sinistral Exaltation",
+    "Omen of Dextral Exaltation",
+    "Omen of Greater Exaltation",
+    "Omen of Homogenising Exaltation",
+    "Omen of Catalysing Exaltation"
+   ],
+   "text": "Minimum Modifier Level : 50 Augments a Rare item with a new random modifier",
+   "source": "https://poe2db.tw/us/Perfect_Exalted_Orb",
+   "checked": "2026-12-21",
+   "warn": [
+    "It fills a spot. A bad result stays until something removes it."
+   ]
+  },
+  {
+   "name": "Chaos Orb",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "removable": 1,
+    "sanctified": false
+   },
+   "does": {
+    "op": "swap",
+    "least": 0
+   },
+   "never": [
+    "Never rerolls the whole item. It takes one modifier and adds one.",
+    "Never lets you choose the modifier that leaves without an omen.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [
+    "Omen of Whittling",
+    "Omen of Sinistral Erasure",
+    "Omen of Dextral Erasure"
+   ],
+   "text": "Removes a random modifier and augments a Rare item with a new random modifier",
+   "source": "https://poe2db.tw/us/Chaos_Orb",
+   "checked": "2026-12-21",
+   "warn": [
+    "The game picks the modifier at random. Equal chances are assumed.",
+    "The new modifier can land on the other side, so check the item again before a second try."
+   ]
+  },
+  {
+   "name": "Greater Chaos Orb",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "removable": 1,
+    "min_item_level": 35,
+    "sanctified": false
+   },
+   "does": {
+    "op": "swap",
+    "least": 35
+   },
+   "never": [
+    "Never rerolls the whole item. It takes one modifier and adds one.",
+    "Never lets you choose the modifier that leaves without an omen.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [
+    "Omen of Whittling",
+    "Omen of Sinistral Erasure",
+    "Omen of Dextral Erasure"
+   ],
+   "text": "Minimum Modifier Level : 35 Removes a random modifier and augments a Rare item with a new random modifier",
+   "source": "https://poe2db.tw/us/Greater_Chaos_Orb",
+   "checked": "2026-12-21",
+   "warn": [
+    "The game picks the modifier at random. Equal chances are assumed.",
+    "The new modifier can land on the other side, so check the item again before a second try."
+   ]
+  },
+  {
+   "name": "Perfect Chaos Orb",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "removable": 1,
+    "min_item_level": 50,
+    "sanctified": false
+   },
+   "does": {
+    "op": "swap",
+    "least": 50
+   },
+   "never": [
+    "Never rerolls the whole item. It takes one modifier and adds one.",
+    "Never lets you choose the modifier that leaves without an omen.",
+    "Greater and Perfect versions add only modifiers of at least their level, except that a modifier type which would be shut out completely can still appear."
+   ],
+   "omens": [
+    "Omen of Whittling",
+    "Omen of Sinistral Erasure",
+    "Omen of Dextral Erasure"
+   ],
+   "text": "Minimum Modifier Level : 50 Removes a random modifier and augments a Rare item with a new random modifier",
+   "source": "https://poe2db.tw/us/Perfect_Chaos_Orb",
+   "checked": "2026-12-21",
+   "warn": [
+    "The game picks the modifier at random. Equal chances are assumed.",
+    "The new modifier can land on the other side, so check the item again before a second try."
+   ]
+  },
+  {
+   "name": "Orb of Annulment",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "removable": 1,
+    "sanctified": false
+   },
+   "does": {
+    "op": "remove"
+   },
+   "never": [
+    "Never adds anything back.",
+    "Never removes a fractured modifier, an implicit, an enchantment or a rune."
+   ],
+   "omens": [
+    "Omen of Sinistral Annulment",
+    "Omen of Dextral Annulment",
+    "Omen of Greater Annulment",
+    "Omen of Light"
+   ],
+   "text": "Removes a random modifier from an item",
+   "source": "https://poe2db.tw/us/Orb_of_Annulment",
+   "checked": "2026-12-21",
+   "warn": [
+    "The game picks the modifier at random. Equal chances are assumed."
+   ]
+  },
+  {
+   "name": "Divine Orb",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE",
+     "UNIQUE"
+    ],
+    "modifiers": 1,
+    "sanctified": false
+   },
+   "does": {
+    "op": "reroll"
+   },
+   "never": [
+    "Never changes which modifiers or tiers are there.",
+    "Never promises a better number. Values can go down, on every line at once.",
+    "Never changes a fractured modifier or a number without a range."
+   ],
+   "omens": [
+    "Omen of the Blessed",
+    "Omen of Sanctification"
+   ],
+   "text": "Randomises the numeric values of modifiers on an item",
+   "source": "https://poe2db.tw/us/Divine_Orb",
+   "checked": "2026-12-21",
+   "also": [
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "Every number that can still change is rolled again and can go down."
+   ]
+  },
+  {
+   "name": "Fracturing Orb",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "fractured": false,
+    "fracturable": 4,
+    "sanctified": false
+   },
+   "does": {
+    "op": "fracture"
+   },
+   "never": [
+    "Never lets you choose which modifier is locked.",
+    "Never locks a desecrated modifier, and those do not count towards the four.",
+    "Cannot be used on an item that already has a fractured modifier."
+   ],
+   "omens": [],
+   "text": "Fracture a random modifier on a rare item with at least 4 Fracturable modifiers, locking it in place.",
+   "source": "https://poe2db.tw/us/Fracturing_Orb",
+   "checked": "2026-12-21",
+   "also": [
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "It locks one modifier at random for good, not the one you want. It can lock a bad one."
+   ]
+  },
+  {
+   "name": "Vaal Orb",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "sanctified": false
+   },
+   "does": {
+    "op": "corrupt"
+   },
+   "never": [
+    "Never use it to add or remove one chosen modifier. The result is random and ends normal crafting.",
+    "It works on unique items too, with the same risk."
+   ],
+   "omens": [],
+   "text": "Modifies an item unpredictably and Corrupts it",
+   "source": "https://poe2db.tw/us/Vaal_Orb",
+   "checked": "2026-12-21",
+   "warn": [
+    "It can change the item for the worse and ends normal crafting."
+   ]
+  },
+  {
+   "name": "Gnawed Jawbone",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "kinds": [
+     "Bow",
+     "Quiver"
+    ],
+    "max_desecrated": 0,
+    "max_item_level": 64,
+    "sanctified": false,
+    "free_side": true
+   },
+   "does": {
+    "op": "desecrate",
+    "least": 0
+   },
+   "never": [
+    "Never guarantees the modifier you want. You pick one of three at the Well of Souls.",
+    "Cannot be used while the item has a desecrated modifier.",
+    "Not safe on a full item: a random modifier is removed.",
+    "Not safe when its side is full, even if the other side is open: one guide says a random modifier is removed then.",
+    "Always replaces a Mark of the Abyssal Lord, even with free spots.",
+    "Never used without a Necromancy omen here, because nothing says which side the bone picks."
+   ],
+   "omens": [
+    "Omen of Sinistral Necromancy",
+    "Omen of Dextral Necromancy",
+    "Omen of Abyssal Echoes",
+    "Omen of Putrefaction",
+    "Omen of the Sovereign",
+    "Omen of the Liege",
+    "Omen of the Blackblooded"
+   ],
+   "text": "Maximum Item Level : 64 Desecrates a Rare Weapon or Quiver",
+   "source": "https://poe2db.tw/us/Gnawed_Jawbone",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Desecrated_Modifiers"
+   ],
+   "warn": [
+    "Check for a free spot on its side first, or it can cost you a modifier.",
+    "It reveals three choices at the Well of Souls. None of them is promised."
+   ]
+  },
+  {
+   "name": "Preserved Jawbone",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "kinds": [
+     "Bow",
+     "Quiver"
+    ],
+    "max_desecrated": 0,
+    "sanctified": false,
+    "free_side": true
+   },
+   "does": {
+    "op": "desecrate",
+    "least": 0
+   },
+   "never": [
+    "Never guarantees the modifier you want. You pick one of three at the Well of Souls.",
+    "Cannot be used while the item has a desecrated modifier.",
+    "Not safe on a full item: a random modifier is removed.",
+    "Not safe when its side is full, even if the other side is open: one guide says a random modifier is removed then.",
+    "Always replaces a Mark of the Abyssal Lord, even with free spots.",
+    "Never used without a Necromancy omen here, because nothing says which side the bone picks."
+   ],
+   "omens": [
+    "Omen of Sinistral Necromancy",
+    "Omen of Dextral Necromancy",
+    "Omen of Abyssal Echoes",
+    "Omen of Putrefaction",
+    "Omen of the Sovereign",
+    "Omen of the Liege",
+    "Omen of the Blackblooded"
+   ],
+   "text": "Desecrates a Rare Weapon or Quiver",
+   "source": "https://poe2db.tw/us/Preserved_Jawbone",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Desecrated_Modifiers"
+   ],
+   "warn": [
+    "Check for a free spot on its side first, or it can cost you a modifier.",
+    "It reveals three choices at the Well of Souls. None of them is promised."
+   ]
+  },
+  {
+   "name": "Ancient Jawbone",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "kinds": [
+     "Bow",
+     "Quiver"
+    ],
+    "max_desecrated": 0,
+    "min_item_level": 40,
+    "sanctified": false,
+    "free_side": true
+   },
+   "does": {
+    "op": "desecrate",
+    "least": 40
+   },
+   "never": [
+    "Never guarantees the modifier you want. You pick one of three at the Well of Souls.",
+    "Cannot be used while the item has a desecrated modifier.",
+    "Not safe on a full item: a random modifier is removed.",
+    "Not safe when its side is full, even if the other side is open: one guide says a random modifier is removed then.",
+    "Always replaces a Mark of the Abyssal Lord, even with free spots.",
+    "Never used without a Necromancy omen here, because nothing says which side the bone picks."
+   ],
+   "omens": [
+    "Omen of Sinistral Necromancy",
+    "Omen of Dextral Necromancy",
+    "Omen of Abyssal Echoes",
+    "Omen of Putrefaction",
+    "Omen of the Sovereign",
+    "Omen of the Liege",
+    "Omen of the Blackblooded"
+   ],
+   "text": "Minimum Modifier Level : 40 Desecrates a Rare Weapon or Quiver",
+   "source": "https://poe2db.tw/us/Ancient_Jawbone",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Desecrated_Modifiers"
+   ],
+   "warn": [
+    "Check for a free spot on its side first, or it can cost you a modifier.",
+    "It reveals three choices at the Well of Souls. None of them is promised."
+   ]
+  },
+  {
+   "name": "Gnawed Rib",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "kinds": [
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield"
+    ],
+    "max_desecrated": 0,
+    "max_item_level": 64,
+    "sanctified": false,
+    "free_side": true
+   },
+   "does": {
+    "op": "desecrate",
+    "least": 0
+   },
+   "never": [
+    "Never guarantees the modifier you want. You pick one of three at the Well of Souls.",
+    "Cannot be used while the item has a desecrated modifier.",
+    "Not safe on a full item: a random modifier is removed.",
+    "Not safe when its side is full, even if the other side is open: one guide says a random modifier is removed then.",
+    "Always replaces a Mark of the Abyssal Lord, even with free spots.",
+    "Never gives a special Abyss-only prefix on armour. Its prefixes are ordinary ones.",
+    "Never used without a Necromancy omen here, because nothing says which side the bone picks."
+   ],
+   "omens": [
+    "Omen of Sinistral Necromancy",
+    "Omen of Dextral Necromancy",
+    "Omen of Abyssal Echoes",
+    "Omen of Putrefaction"
+   ],
+   "text": "Maximum Item Level : 64 Desecrates a Rare Armour",
+   "source": "https://poe2db.tw/us/Gnawed_Rib",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Desecrated_Modifiers"
+   ],
+   "warn": [
+    "Check for a free spot on its side first, or it can cost you a modifier.",
+    "It reveals three choices at the Well of Souls. None of them is promised."
+   ]
+  },
+  {
+   "name": "Preserved Rib",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "kinds": [
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield"
+    ],
+    "max_desecrated": 0,
+    "sanctified": false,
+    "free_side": true
+   },
+   "does": {
+    "op": "desecrate",
+    "least": 0
+   },
+   "never": [
+    "Never guarantees the modifier you want. You pick one of three at the Well of Souls.",
+    "Cannot be used while the item has a desecrated modifier.",
+    "Not safe on a full item: a random modifier is removed.",
+    "Not safe when its side is full, even if the other side is open: one guide says a random modifier is removed then.",
+    "Always replaces a Mark of the Abyssal Lord, even with free spots.",
+    "Never gives a special Abyss-only prefix on armour. Its prefixes are ordinary ones.",
+    "Never used without a Necromancy omen here, because nothing says which side the bone picks."
+   ],
+   "omens": [
+    "Omen of Sinistral Necromancy",
+    "Omen of Dextral Necromancy",
+    "Omen of Abyssal Echoes",
+    "Omen of Putrefaction"
+   ],
+   "text": "Desecrates a Rare Armour",
+   "source": "https://poe2db.tw/us/Preserved_Rib",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Desecrated_Modifiers"
+   ],
+   "warn": [
+    "Check for a free spot on its side first, or it can cost you a modifier.",
+    "It reveals three choices at the Well of Souls. None of them is promised."
+   ]
+  },
+  {
+   "name": "Ancient Rib",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "kinds": [
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield"
+    ],
+    "max_desecrated": 0,
+    "min_item_level": 40,
+    "sanctified": false,
+    "free_side": true
+   },
+   "does": {
+    "op": "desecrate",
+    "least": 40
+   },
+   "never": [
+    "Never guarantees the modifier you want. You pick one of three at the Well of Souls.",
+    "Cannot be used while the item has a desecrated modifier.",
+    "Not safe on a full item: a random modifier is removed.",
+    "Not safe when its side is full, even if the other side is open: one guide says a random modifier is removed then.",
+    "Always replaces a Mark of the Abyssal Lord, even with free spots.",
+    "Never gives a special Abyss-only prefix on armour. Its prefixes are ordinary ones.",
+    "Never used without a Necromancy omen here, because nothing says which side the bone picks."
+   ],
+   "omens": [
+    "Omen of Sinistral Necromancy",
+    "Omen of Dextral Necromancy",
+    "Omen of Abyssal Echoes",
+    "Omen of Putrefaction"
+   ],
+   "text": "Minimum Modifier Level : 40 Desecrates a Rare Armour",
+   "source": "https://poe2db.tw/us/Ancient_Rib",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Desecrated_Modifiers"
+   ],
+   "warn": [
+    "Check for a free spot on its side first, or it can cost you a modifier.",
+    "It reveals three choices at the Well of Souls. None of them is promised."
+   ]
+  },
+  {
+   "name": "Gnawed Collarbone",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "kinds": [
+     "Ring",
+     "Amulet",
+     "Belt"
+    ],
+    "max_desecrated": 0,
+    "max_item_level": 64,
+    "sanctified": false,
+    "free_side": true
+   },
+   "does": {
+    "op": "desecrate",
+    "least": 0
+   },
+   "never": [
+    "Never guarantees the modifier you want. You pick one of three at the Well of Souls.",
+    "Cannot be used while the item has a desecrated modifier.",
+    "Not safe on a full item: a random modifier is removed.",
+    "Not safe when its side is full, even if the other side is open: one guide says a random modifier is removed then.",
+    "Always replaces a Mark of the Abyssal Lord, even with free spots.",
+    "Never used without a Necromancy omen here, because nothing says which side the bone picks."
+   ],
+   "omens": [
+    "Omen of Sinistral Necromancy",
+    "Omen of Dextral Necromancy",
+    "Omen of Abyssal Echoes",
+    "Omen of Putrefaction",
+    "Omen of the Sovereign",
+    "Omen of the Liege",
+    "Omen of the Blackblooded"
+   ],
+   "text": "Maximum Item Level : 64 Desecrates a Rare Amulet, Ring or Belt",
+   "source": "https://poe2db.tw/us/Gnawed_Collarbone",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Desecrated_Modifiers"
+   ],
+   "warn": [
+    "Check for a free spot on its side first, or it can cost you a modifier.",
+    "It reveals three choices at the Well of Souls. None of them is promised."
+   ]
+  },
+  {
+   "name": "Preserved Collarbone",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "kinds": [
+     "Ring",
+     "Amulet",
+     "Belt"
+    ],
+    "max_desecrated": 0,
+    "sanctified": false,
+    "free_side": true
+   },
+   "does": {
+    "op": "desecrate",
+    "least": 0
+   },
+   "never": [
+    "Never guarantees the modifier you want. You pick one of three at the Well of Souls.",
+    "Cannot be used while the item has a desecrated modifier.",
+    "Not safe on a full item: a random modifier is removed.",
+    "Not safe when its side is full, even if the other side is open: one guide says a random modifier is removed then.",
+    "Always replaces a Mark of the Abyssal Lord, even with free spots.",
+    "Never used without a Necromancy omen here, because nothing says which side the bone picks."
+   ],
+   "omens": [
+    "Omen of Sinistral Necromancy",
+    "Omen of Dextral Necromancy",
+    "Omen of Abyssal Echoes",
+    "Omen of Putrefaction",
+    "Omen of the Sovereign",
+    "Omen of the Liege",
+    "Omen of the Blackblooded"
+   ],
+   "text": "Desecrates a Rare Amulet, Ring or Belt",
+   "source": "https://poe2db.tw/us/Preserved_Collarbone",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Desecrated_Modifiers"
+   ],
+   "warn": [
+    "Check for a free spot on its side first, or it can cost you a modifier.",
+    "It reveals three choices at the Well of Souls. None of them is promised."
+   ]
+  },
+  {
+   "name": "Ancient Collarbone",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "kinds": [
+     "Ring",
+     "Amulet",
+     "Belt"
+    ],
+    "max_desecrated": 0,
+    "min_item_level": 40,
+    "sanctified": false,
+    "free_side": true
+   },
+   "does": {
+    "op": "desecrate",
+    "least": 40
+   },
+   "never": [
+    "Never guarantees the modifier you want. You pick one of three at the Well of Souls.",
+    "Cannot be used while the item has a desecrated modifier.",
+    "Not safe on a full item: a random modifier is removed.",
+    "Not safe when its side is full, even if the other side is open: one guide says a random modifier is removed then.",
+    "Always replaces a Mark of the Abyssal Lord, even with free spots.",
+    "Never used without a Necromancy omen here, because nothing says which side the bone picks."
+   ],
+   "omens": [
+    "Omen of Sinistral Necromancy",
+    "Omen of Dextral Necromancy",
+    "Omen of Abyssal Echoes",
+    "Omen of Putrefaction",
+    "Omen of the Sovereign",
+    "Omen of the Liege",
+    "Omen of the Blackblooded"
+   ],
+   "text": "Minimum Modifier Level : 40 Desecrates a Rare Amulet, Ring or Belt",
+   "source": "https://poe2db.tw/us/Ancient_Collarbone",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Desecrated_Modifiers"
+   ],
+   "warn": [
+    "Check for a free spot on its side first, or it can cost you a modifier.",
+    "It reveals three choices at the Well of Souls. None of them is promised."
+   ]
+  },
+  {
+   "name": "Preserved Cranium",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "kinds": [
+     "Jewel"
+    ],
+    "max_desecrated": 0,
+    "sanctified": false,
+    "free_side": true,
+    "max_note": "An ordinary jewel is full at two prefixes and two suffixes."
+   },
+   "does": {
+    "op": "desecrate",
+    "least": 0
+   },
+   "never": [
+    "Never guarantees the modifier you want. You pick one of three at the Well of Souls.",
+    "Cannot be used while the item has a desecrated modifier.",
+    "Not safe on a full item: a random modifier is removed.",
+    "Not safe when its side is full, even if the other side is open: one guide says a random modifier is removed then.",
+    "Always replaces a Mark of the Abyssal Lord, even with free spots.",
+    "Never used without a Necromancy omen here, because nothing says which side the bone picks."
+   ],
+   "omens": [
+    "Omen of Sinistral Necromancy",
+    "Omen of Dextral Necromancy",
+    "Omen of Abyssal Echoes",
+    "Omen of Putrefaction"
+   ],
+   "text": "Desecrates a Rare Jewel",
+   "source": "https://poe2db.tw/us/Preserved_Cranium",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Desecrated_Modifiers"
+   ],
+   "warn": [
+    "Check for a free spot on its side first, or it can cost you a modifier.",
+    "It reveals three choices at the Well of Souls. None of them is promised."
+   ],
+   "exceptions": "A jewel with Unstable Desecration can be desecrated again, with a rising chance to be destroyed."
+  },
+  {
+   "name": "Lesser, normal or Greater Essence",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC"
+    ],
+    "max_crafted": 0,
+    "sanctified": false
+   },
+   "does": {
+    "op": "essence",
+    "group": "essence",
+    "becomes": "RARE"
+   },
+   "never": [
+    "Cannot be used on a normal or rare item.",
+    "Never plan a second Essence or Alloy on the same item. What happens then is unconfirmed."
+   ],
+   "omens": [],
+   "text": "Upgrades a Magic item to a Rare item, adding a guaranteed modifier",
+   "source": "https://poe2db.tw/us/Essence",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Keywords"
+   ],
+   "match": "^(Lesser |Greater )?Essence of (?!(Hysteria|Delirium|Horror|Insanity|the Abyss|the Breach)$)",
+   "warn": [
+    "It uses the item's one Crafted spot, so no other Essence or Alloy can follow.",
+    "It can't be undone."
+   ]
+  },
+  {
+   "name": "Perfect or corrupted Essence, or Alloy",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "removable": 1,
+    "max_crafted": 0,
+    "sanctified": false
+   },
+   "does": {
+    "op": "perfect_essence",
+    "group": "perfect_essence"
+   },
+   "never": [
+    "Cannot be used on a normal or magic item.",
+    "Never lets you choose the modifier that leaves. A Crystallisation omen only chooses the side that loses one, not the side that gains one.",
+    "Never plan a second Essence or Alloy on the same item. What happens then is unconfirmed."
+   ],
+   "omens": [
+    "Omen of Sinistral Crystallisation",
+    "Omen of Dextral Crystallisation"
+   ],
+   "text": "Removes a random modifier and augments a Rare item with a new guaranteed modifier",
+   "source": "https://poe2db.tw/us/Essence",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Keywords",
+    "https://poe2db.tw/us/Sovereign_Alloy"
+   ],
+   "match": "^Perfect Essence of |^Essence of (Hysteria|Delirium|Horror|Insanity|the Abyss|the Breach)$|Alloy$",
+   "warn": [
+    "The game picks the modifier that leaves at random. Equal chances are assumed.",
+    "It uses the item's one Crafted spot, so no other Essence or Alloy can follow."
+   ],
+   "special": {
+    "Essence of the Breach": {
+     "fractured": true,
+     "warn": "Its modifier is locked for good. After it, no Fracturing Orb or Forgemark works on the item."
+    },
+    "Essence of the Abyss": {
+     "either_side": true,
+     "warn": "Its Mark of the Abyssal Lord can land as a prefix or a suffix. The next bone always replaces it."
+    }
+   }
+  },
+  {
+   "name": "Crimson Iron",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "kinds": [
+     "Bow",
+     "Quiver"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "unconfirmed_above_item_level": 64,
+    "sanctified": false
+   },
+   "does": {
+    "op": "forgemark",
+    "least": 0
+   },
+   "never": [
+    "Never lets you choose what arrives. The new modifier is random and fractured for good.",
+    "Cannot be used once the item has a fractured modifier, so mark every bad line before reforging.",
+    "Whether the new modifier stays on the same side is not stated."
+   ],
+   "omens": [],
+   "text": "Applies a Forgemark in place of a modifier of your choice on a Weapon or Quiver",
+   "source": "https://poe2db.tw/us/Crimson_Iron",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Forgemarks",
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "You choose the modifier that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Sanguine Iron",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "kinds": [
+     "Bow",
+     "Quiver"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "min_item_level": 35,
+    "sanctified": false
+   },
+   "does": {
+    "op": "forgemark",
+    "least": 35
+   },
+   "never": [
+    "Never lets you choose what arrives. The new modifier is random and fractured for good.",
+    "Cannot be used once the item has a fractured modifier, so mark every bad line before reforging.",
+    "Whether the new modifier stays on the same side is not stated."
+   ],
+   "omens": [],
+   "text": "Applies a Greater Forgemark in place of a modifier of your choice on a Weapon or Quiver",
+   "source": "https://poe2db.tw/us/Sanguine_Iron",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Forgemarks",
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "You choose the modifier that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Sovereign Iron",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "kinds": [
+     "Bow",
+     "Quiver"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "min_item_level": 50,
+    "sanctified": false
+   },
+   "does": {
+    "op": "forgemark",
+    "least": 50
+   },
+   "never": [
+    "Never lets you choose what arrives. The new modifier is random and fractured for good.",
+    "Cannot be used once the item has a fractured modifier, so mark every bad line before reforging.",
+    "Whether the new modifier stays on the same side is not stated."
+   ],
+   "omens": [],
+   "text": "Applies a Perfect Forgemark in place of a modifier of your choice on a Weapon or Quiver",
+   "source": "https://poe2db.tw/us/Sovereign_Iron",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Forgemarks",
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "You choose the modifier that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Scarlet Hide",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "kinds": [
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield",
+     "Belt"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "unconfirmed_above_item_level": 64,
+    "sanctified": false
+   },
+   "does": {
+    "op": "forgemark",
+    "least": 0
+   },
+   "never": [
+    "Never lets you choose what arrives. The new modifier is random and fractured for good.",
+    "Cannot be used once the item has a fractured modifier, so mark every bad line before reforging.",
+    "Whether the new modifier stays on the same side is not stated."
+   ],
+   "omens": [],
+   "text": "Applies a Forgemark in place of a modifier of your choice on an Armour or Belt",
+   "source": "https://poe2db.tw/us/Scarlet_Hide",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Forgemarks",
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "You choose the modifier that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Incurable Hide",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "kinds": [
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield",
+     "Belt"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "min_item_level": 35,
+    "sanctified": false
+   },
+   "does": {
+    "op": "forgemark",
+    "least": 35
+   },
+   "never": [
+    "Never lets you choose what arrives. The new modifier is random and fractured for good.",
+    "Cannot be used once the item has a fractured modifier, so mark every bad line before reforging.",
+    "Whether the new modifier stays on the same side is not stated."
+   ],
+   "omens": [],
+   "text": "Applies a Greater Forgemark in place of a modifier of your choice on an Armour or Belt",
+   "source": "https://poe2db.tw/us/Incurable_Hide",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Forgemarks",
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "You choose the modifier that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Undying Hide",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "kinds": [
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield",
+     "Belt"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "min_item_level": 50,
+    "sanctified": false
+   },
+   "does": {
+    "op": "forgemark",
+    "least": 50
+   },
+   "never": [
+    "Never lets you choose what arrives. The new modifier is random and fractured for good.",
+    "Cannot be used once the item has a fractured modifier, so mark every bad line before reforging.",
+    "Whether the new modifier stays on the same side is not stated."
+   ],
+   "omens": [],
+   "text": "Applies a Perfect Forgemark in place of a modifier of your choice on an Armour or Belt",
+   "source": "https://poe2db.tw/us/Undying_Hide",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Forgemarks",
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "You choose the modifier that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Vermilion Gold",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "kinds": [
+     "Ring",
+     "Amulet"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "unconfirmed_above_item_level": 64,
+    "sanctified": false
+   },
+   "does": {
+    "op": "forgemark",
+    "least": 0
+   },
+   "never": [
+    "Never lets you choose what arrives. The new modifier is random and fractured for good.",
+    "Cannot be used once the item has a fractured modifier, so mark every bad line before reforging.",
+    "Whether the new modifier stays on the same side is not stated."
+   ],
+   "omens": [],
+   "text": "Applies a Forgemark in place of a modifier of your choice on an Amulet or Ring",
+   "source": "https://poe2db.tw/us/Vermilion_Gold",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Forgemarks",
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "You choose the modifier that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Auric Gold",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "kinds": [
+     "Ring",
+     "Amulet"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "min_item_level": 35,
+    "sanctified": false
+   },
+   "does": {
+    "op": "forgemark",
+    "least": 35
+   },
+   "never": [
+    "Never lets you choose what arrives. The new modifier is random and fractured for good.",
+    "Cannot be used once the item has a fractured modifier, so mark every bad line before reforging.",
+    "Whether the new modifier stays on the same side is not stated."
+   ],
+   "omens": [],
+   "text": "Applies a Greater Forgemark in place of a modifier of your choice on an Amulet or Ring",
+   "source": "https://poe2db.tw/us/Auric_Gold",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Forgemarks",
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "You choose the modifier that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Eternal Gold",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "kinds": [
+     "Ring",
+     "Amulet"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "min_item_level": 50,
+    "sanctified": false
+   },
+   "does": {
+    "op": "forgemark",
+    "least": 50
+   },
+   "never": [
+    "Never lets you choose what arrives. The new modifier is random and fractured for good.",
+    "Cannot be used once the item has a fractured modifier, so mark every bad line before reforging.",
+    "Whether the new modifier stays on the same side is not stated."
+   ],
+   "omens": [],
+   "text": "Applies a Perfect Forgemark in place of a modifier of your choice on an Amulet or Ring",
+   "source": "https://poe2db.tw/us/Eternal_Gold",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Forgemarks",
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "You choose the modifier that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Raw Bloodstone",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "RARE"
+    ],
+    "kinds": [
+     "Jewel"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "sanctified": false
+   },
+   "does": {
+    "op": "forgemark",
+    "least": 0
+   },
+   "never": [
+    "Never lets you choose what arrives. The new modifier is random and fractured for good.",
+    "Cannot be used once the item has a fractured modifier, so mark every bad line before reforging.",
+    "Whether the new modifier stays on the same side is not stated."
+   ],
+   "omens": [],
+   "text": "Applies a Forgemark in place of a modifier of your choice on a Jewel",
+   "source": "https://poe2db.tw/us/Raw_Bloodstone",
+   "checked": "2026-12-21",
+   "also": [
+    "https://poe2db.tw/us/Forgemarks",
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "You choose the modifier that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Blazing Flux",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "sanctified": false
+   },
+   "does": {
+    "op": "flux",
+    "to": "fire",
+    "from": [
+     "cold",
+     "lightning"
+    ]
+   },
+   "never": [
+    "Changes one random matching resistance, never two.",
+    "Never creates two resistances of the same type.",
+    "Never improves the tier. The new resistance has the equivalent roll, see flux_equivalents."
+   ],
+   "omens": [],
+   "text": "Transforms a random Cold or Lightning Resistance modifier on an item to an equivalent Fire Resistance modifier",
+   "source": "https://poe2db.tw/us/Blazing_Flux",
+   "checked": "2026-12-21",
+   "also": [
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "With more than one matching resistance, the game picks one at random."
+   ]
+  },
+  {
+   "name": "Chilling Flux",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "sanctified": false
+   },
+   "does": {
+    "op": "flux",
+    "to": "cold",
+    "from": [
+     "fire",
+     "lightning"
+    ]
+   },
+   "never": [
+    "Changes one random matching resistance, never two.",
+    "Never creates two resistances of the same type.",
+    "Never improves the tier. The new resistance has the equivalent roll, see flux_equivalents."
+   ],
+   "omens": [],
+   "text": "Transforms a random Fire or Lightning Resistance modifier on an item to an equivalent Cold Resistance modifier",
+   "source": "https://poe2db.tw/us/Chilling_Flux",
+   "checked": "2026-12-21",
+   "also": [
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "With more than one matching resistance, the game picks one at random."
+   ]
+  },
+  {
+   "name": "Crackling Flux",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "sanctified": false
+   },
+   "does": {
+    "op": "flux",
+    "to": "lightning",
+    "from": [
+     "fire",
+     "cold"
+    ]
+   },
+   "never": [
+    "Changes one random matching resistance, never two.",
+    "Never creates two resistances of the same type.",
+    "Never improves the tier. The new resistance has the equivalent roll, see flux_equivalents."
+   ],
+   "omens": [],
+   "text": "Transforms a random Fire or Cold Resistance modifier on an item to an equivalent Lightning Resistance modifier",
+   "source": "https://poe2db.tw/us/Crackling_Flux",
+   "checked": "2026-12-21",
+   "also": [
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "With more than one matching resistance, the game picks one at random."
+   ]
+  },
+  {
+   "name": "Void Flux",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "sanctified": false
+   },
+   "does": {
+    "op": "flux",
+    "to": "chaos",
+    "from": [
+     "fire",
+     "cold",
+     "lightning"
+    ]
+   },
+   "never": [
+    "Changes one random matching resistance, never two.",
+    "Never creates two resistances of the same type.",
+    "Never improves the tier. The new resistance has the equivalent roll, see flux_equivalents."
+   ],
+   "omens": [],
+   "text": "Transforms a random Fire , Cold or Lightning Resistance modifier on an item to an equivalent Chaos resistance modifier",
+   "source": "https://poe2db.tw/us/Void_Flux",
+   "checked": "2026-12-21",
+   "also": [
+    "https://pathofexile2.com/community/post/683"
+   ],
+   "warn": [
+    "With more than one matching resistance, the game picks one at random."
+   ]
+  },
+  {
+   "name": "Recombinator",
+   "status": "retired",
+   "needs": {},
+   "does": {
+    "op": "none"
+   },
+   "never": [
+    "Not in the game since 0.5.0. Never plan around it."
+   ],
+   "omens": [],
+   "text": "Disabled in 0.5.0. The 1.0.0 notes do not bring it back.",
+   "source": "https://www.pathofexile.com/forum/view-thread/3932540",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Second Essence or Alloy",
+   "status": "unconfirmed",
+   "needs": {},
+   "does": {
+    "op": "none"
+   },
+   "never": [
+    "Never recommended without Astrid's Creativity. Nobody has confirmed whether a second one is refused or replaces the first."
+   ],
+   "omens": [],
+   "text": "An item can only have one Crafted Modifier.",
+   "source": "https://poe2db.tw/us/Keywords",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Bloodmark",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "sanctified": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "removable_side": "suffix",
+    "max_bloodmarks": 0
+   },
+   "does": {
+    "op": "bloodmark"
+   },
+   "never": [
+    "Only replaces a suffix, with a modifier from its own special list. One per item.",
+    "Never lets you choose what arrives."
+   ],
+   "omens": [],
+   "text": "Bloodmarks behave identically to Forgemarks, but transform into exclusive Bloodforged Modifiers when the item is Reforged. An item may only have a single Bloodmark.",
+   "source": "https://poe2db.tw/us/Forgemarks",
+   "checked": "2026-12-21",
+   "warn": [
+    "You choose the suffix that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Bloodvial of Komaki",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "sanctified": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "removable_side": "suffix",
+    "max_bloodmarks": 0,
+    "kinds": [
+     "Bow"
+    ]
+   },
+   "does": {
+    "op": "bloodmark"
+   },
+   "never": [
+    "Only replaces a suffix, with a modifier from its own special list. One per item.",
+    "Never lets you choose what arrives."
+   ],
+   "omens": [],
+   "text": "Applies a Bloodmark in place of a suffix of your choice on a Weapon",
+   "source": "https://poe2db.tw/us/Bloodmarks",
+   "checked": "2026-12-21",
+   "warn": [
+    "You choose the suffix that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Bloodvial of Eldra",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "sanctified": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "removable_side": "suffix",
+    "max_bloodmarks": 0,
+    "kinds": [
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield"
+    ]
+   },
+   "does": {
+    "op": "bloodmark"
+   },
+   "never": [
+    "Only replaces a suffix, with a modifier from its own special list. One per item.",
+    "Never lets you choose what arrives."
+   ],
+   "omens": [],
+   "text": "Applies a Bloodmark in place of a suffix of your choice on an Armour Item",
+   "source": "https://poe2db.tw/us/Bloodmarks",
+   "checked": "2026-12-21",
+   "warn": [
+    "You choose the suffix that goes. What replaces it is random and locked for good."
+   ],
+   "exceptions": "Its use text says armour or belt, its effect line says armour only. A belt is not planned."
+  },
+  {
+   "name": "Bloodvial of Rithva",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "sanctified": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "removable_side": "suffix",
+    "max_bloodmarks": 0,
+    "kinds": [
+     "Ring",
+     "Amulet"
+    ]
+   },
+   "does": {
+    "op": "bloodmark"
+   },
+   "never": [
+    "Only replaces a suffix, with a modifier from its own special list. One per item.",
+    "Never lets you choose what arrives."
+   ],
+   "omens": [],
+   "text": "Applies a Bloodmark in place of a suffix of your choice on an Amulet or Ring",
+   "source": "https://poe2db.tw/us/Bloodmarks",
+   "checked": "2026-12-21",
+   "warn": [
+    "You choose the suffix that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Bloodvial of Sevira",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "sanctified": false,
+    "rarity": [
+     "MAGIC",
+     "RARE"
+    ],
+    "fractured": false,
+    "removable": 1,
+    "removable_side": "suffix",
+    "max_bloodmarks": 0,
+    "kinds": [
+     "Amulet",
+     "Belt"
+    ]
+   },
+   "does": {
+    "op": "bloodmark"
+   },
+   "never": [
+    "Only replaces a suffix, with a modifier from its own special list. One per item.",
+    "Never lets you choose what arrives."
+   ],
+   "omens": [],
+   "text": "Applies a Bloodmark in place of a suffix of your choice on an Amulet or Belt",
+   "source": "https://poe2db.tw/us/Bloodmarks",
+   "checked": "2026-12-21",
+   "warn": [
+    "You choose the suffix that goes. What replaces it is random and locked for good."
+   ]
+  },
+  {
+   "name": "Artificer's Orb",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "sanctified": false,
+    "kinds": [
+     "Bow",
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield"
+    ],
+    "socket_below_limit": true
+   },
+   "does": {
+    "op": "socket"
+   },
+   "never": [
+    "Never adds a socket beyond the normal limit.",
+    "Never works on rings, amulets, belts or quivers."
+   ],
+   "omens": [],
+   "warn": [
+    "Use it before any corruption."
+   ],
+   "text": "Adds an Augment Socket to a Martial Weapon, wand, staff or Armour",
+   "source": "https://poe2db.tw/us/Artificers_Orb",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Blacksmith's Whetstone",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "sanctified": false,
+    "kinds": [
+     "Bow"
+    ],
+    "quality_below_limit": true
+   },
+   "does": {
+    "op": "quality"
+   },
+   "never": [
+    "Never goes past 20% on an ordinary item."
+   ],
+   "omens": [],
+   "warn": [
+    "Reaching 20% usually takes several."
+   ],
+   "text": "Raises quality, normally up to 20%, on a martial weapon",
+   "source": "https://poe2db.tw/us/Stackable_Currency",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Armourer's Scrap",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "sanctified": false,
+    "kinds": [
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield"
+    ],
+    "quality_below_limit": true
+   },
+   "does": {
+    "op": "quality"
+   },
+   "never": [
+    "Never goes past 20% on an ordinary item."
+   ],
+   "omens": [],
+   "warn": [
+    "Reaching 20% usually takes several."
+   ],
+   "text": "Raises quality, normally up to 20%, on an armour",
+   "source": "https://poe2db.tw/us/Armourers_Scrap",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Refined Catalyst",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "sanctified": false,
+    "kinds": [
+     "Jewel"
+    ],
+    "catalyst_below_limit": true
+   },
+   "does": {
+    "op": "catalyst"
+   },
+   "never": [
+    "Never adds a modifier. It only strengthens one type."
+   ],
+   "omens": [],
+   "warn": [
+    "A different type replaces the quality that is there."
+   ],
+   "text": "Adds quality that enhances one type of modifier on a jewel. Replaces other quality types",
+   "source": "https://poe2db.tw/us/Stackable_Currency",
+   "checked": "2026-12-21",
+   "match": "^Refined (Flesh|Neural|Carapace|Uul-Netol's|Xoph's|Tul's|Esh's|Chayula's|Reaver|Sibilant|Skittering|Adaptive|Necrotic) Catalyst$"
+  },
+  {
+   "name": "Vaal Infuser",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "sanctified": false,
+    "kinds": [
+     "Bow",
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield",
+     "Ring",
+     "Amulet"
+    ],
+    "quality_at_limit": true
+   },
+   "does": {
+    "op": "infuse"
+   },
+   "never": [
+    "Never works below maximum quality.",
+    "Never goes more than 10% over the maximum."
+   ],
+   "omens": [],
+   "warn": [
+    "Each use can corrupt the item, which ends normal crafting for good. Finish everything else first."
+   ],
+   "text": "Can raise quality up to 10% over the maximum, with a chance to corrupt",
+   "source": "https://poe2db.tw/us/Vaal_Armourers_Infuser",
+   "checked": "2026-12-21",
+   "match": "^Vaal (Armourer's|Blacksmith's|Catalysing) Infuser$",
+   "tools": {
+    "Vaal Armourer's Infuser": [
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield"
+    ],
+    "Vaal Blacksmith's Infuser": [
+     "Bow"
+    ],
+    "Vaal Catalysing Infuser": [
+     "Ring",
+     "Amulet"
+    ]
+   }
+  },
+  {
+   "name": "Masterwork Rune",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "sanctified": false,
+    "kinds": [
+     "Bow",
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield"
+    ],
+    "rune": true
+   },
+   "does": {
+    "op": "upgrade_rune"
+   },
+   "never": [
+    "Never works without a rune in a socket."
+   ],
+   "omens": [],
+   "warn": [],
+   "text": "Upgrades a socketed rune",
+   "source": "https://poe2db.tw/us/Augment",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Socket-bound rune",
+   "status": "confirmed",
+   "needs": {
+    "mirrored": false,
+    "kinds": [
+     "Bow",
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield"
+    ],
+    "empty_socket": true
+   },
+   "does": {
+    "op": "rune",
+    "bound": true
+   },
+   "never": [
+    "Never comes out again and can never be replaced.",
+    "Most of them are limited to one worn."
+   ],
+   "omens": [],
+   "warn": [
+    "It fills the socket for good.",
+    "Most work only once across everything you wear. Check your other items first."
+   ],
+   "text": "Socket-bound",
+   "source": "https://poe2db.tw/us/Augment",
+   "checked": "2026-12-21",
+   "special": {
+    "Cadigan's Epiphany": {
+     "warn": "It destroys every rune socket on the gloves to make one jewel socket."
+    },
+    "Passion of Aldur": {
+     "warn": "It turns the bow's elemental modifiers into fire ones for good."
+    },
+    "Breath of Aldur": {
+     "warn": "It turns the bow's elemental modifiers into cold ones for good."
+    },
+    "Ire of Aldur": {
+     "warn": "It turns the bow's elemental modifiers into lightning ones for good."
+    },
+    "Betrayal of Aldur": {
+     "warn": "It turns the bow's elemental modifiers into chaos ones for good."
+    }
+   },
+   "match": "^(Astrid's Creativity|Serle's Triumph|Cadigan's Epiphany|Uhtred's Sidereus|Kolr's Hunt|Vorana's Carnage|Thrud's Might|Medved's Tending|Katla's Gloom|(Passion|Breath|Ire|Betrayal) of Aldur)$",
+   "tools": {
+    "Kolr's Hunt": [
+     "Gloves"
+    ],
+    "Katla's Gloom": [
+     "Gloves"
+    ],
+    "Cadigan's Epiphany": [
+     "Gloves"
+    ],
+    "Uhtred's Sidereus": [
+     "Boots"
+    ],
+    "Vorana's Carnage": [
+     "Helmet"
+    ],
+    "Medved's Tending": [
+     "Body Armour"
+    ],
+    "Thrud's Might": [
+     "Bow"
+    ],
+    "Passion of Aldur": [
+     "Bow"
+    ],
+    "Breath of Aldur": [
+     "Bow"
+    ],
+    "Ire of Aldur": [
+     "Bow"
+    ],
+    "Betrayal of Aldur": [
+     "Bow"
+    ]
+   }
+  },
+  {
+   "name": "Orb of Extraction",
+   "status": "confirmed",
+   "needs": {},
+   "does": {
+    "op": "destroy"
+   },
+   "never": [
+    "Never use it on an item you want to keep. It destroys the item to return its runes, and Socket-bound ones are lost."
+   ],
+   "omens": [],
+   "warn": [
+    "It destroys the item, and Socket-bound runes are lost with it."
+   ],
+   "text": "Destroys an equipment item and returns every augment that is not Socket-bound",
+   "source": "https://poe2db.tw/us/Orb_of_Extraction",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Vision Rune",
+   "status": "retired",
+   "needs": {},
+   "does": {
+    "op": "none"
+   },
+   "never": [
+    "It can no longer be obtained since 1.0.0."
+   ],
+   "omens": [],
+   "warn": [],
+   "text": "Removed from drops in 1.0.0.",
+   "source": "https://pathofexile2.com/community/post/683",
+   "checked": "2026-12-21",
+   "match": "^(Lesser |Greater |Perfect )?Vision Rune$"
+  },
+  {
+   "name": "Legacy of Kingsguard",
+   "status": "retired",
+   "needs": {},
+   "does": {
+    "op": "none"
+   },
+   "never": [
+    "It can no longer be obtained since 1.0.0."
+   ],
+   "omens": [],
+   "warn": [],
+   "text": "Disabled in 1.0.0. Existing ones are unaffected.",
+   "source": "https://pathofexile2.com/community/post/683",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Preserved Vertebrae",
+   "status": "retired",
+   "needs": {},
+   "does": {
+    "op": "none"
+   },
+   "never": [
+    "It can no longer be obtained since 0.4.0, and it only worked on Waystones."
+   ],
+   "omens": [],
+   "text": "Desecrates a Rare Waystone",
+   "source": "https://www.pathofexile.com/forum/view-thread/3883495",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Catalyst",
+   "status": "confirmed",
+   "needs": {
+    "corrupted": false,
+    "mirrored": false,
+    "sanctified": false,
+    "kinds": [
+     "Ring",
+     "Amulet"
+    ],
+    "catalyst_below_limit": true
+   },
+   "does": {
+    "op": "catalyst"
+   },
+   "never": [
+    "Never adds a modifier. It only strengthens one type.",
+    "Never works on belts."
+   ],
+   "omens": [],
+   "warn": [
+    "A different type replaces the quality that is there.",
+    "Reaching 20% usually takes several."
+   ],
+   "text": "Adds quality that enhances one type of modifier on a ring or amulet. Replaces other quality types",
+   "source": "https://poe2db.tw/us/Flesh_Catalyst",
+   "checked": "2026-12-21",
+   "match": "^(Flesh|Neural|Carapace|Uul-Netol's|Xoph's|Tul's|Esh's|Chayula's|Reaver|Sibilant|Skittering|Adaptive|Necrotic) Catalyst$"
+  },
+  {
+   "name": "Rune",
+   "status": "confirmed",
+   "needs": {
+    "mirrored": false,
+    "kinds": [
+     "Bow",
+     "Body Armour",
+     "Gloves",
+     "Boots",
+     "Helmet",
+     "Shield"
+    ],
+    "empty_socket": true
+   },
+   "does": {
+    "op": "rune"
+   },
+   "never": [
+    "Never comes out whole. A new rune destroys the old one.",
+    "Never replaces a Socket-bound one."
+   ],
+   "omens": [],
+   "warn": [
+    "A rune put into a used socket destroys the old rune."
+   ],
+   "text": "Goes into an empty Augment Socket. Also works in the sockets of a corrupted item",
+   "source": "https://poe2db.tw/us/Augment",
+   "checked": "2026-12-21",
+   "match": "^((Lesser |Greater |Perfect )?(Adept|Body|Charging|Desert|Glacial|Inspiration|Iron|Mind|Rebirth|Resolve|Robust|Stone|Storm|Ward)|(Lesser |Greater )?Tempered) Rune$"
+  }
+ ],
+ "omens": [
+  {
+   "name": "Omen of Sinistral Exaltation",
+   "status": "confirmed",
+   "effect": {
+    "add": "prefix"
+   },
+   "text": "Exalted Orb will add only prefix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Sinistral_Exaltation",
+   "checked": "2026-12-21",
+   "never": [
+    "Never use it together with the omen for the other side."
+   ]
+  },
+  {
+   "name": "Omen of Sinistral Erasure",
+   "status": "confirmed",
+   "effect": {
+    "remove": "prefix"
+   },
+   "text": "Chaos Orb will remove only prefix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Sinistral_Erasure",
+   "checked": "2026-12-21",
+   "warn": [
+    "Any prefix that isn't locked can go, good ones too.",
+    "The new modifier can land on the other side."
+   ]
+  },
+  {
+   "name": "Omen of Sinistral Annulment",
+   "status": "confirmed",
+   "effect": {
+    "remove": "prefix"
+   },
+   "text": "Orb of Annulment will remove only prefix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Sinistral_Annulment",
+   "checked": "2026-12-21",
+   "warn": [
+    "Any prefix that isn't locked can go, good ones too."
+   ]
+  },
+  {
+   "name": "Omen of Sinistral Coronation",
+   "status": "confirmed",
+   "effect": {
+    "add": "prefix"
+   },
+   "text": "Regal Orb will add only prefix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Sinistral_Coronation",
+   "checked": "2026-12-21",
+   "never": [
+    "Never use it together with the omen for the other side."
+   ]
+  },
+  {
+   "name": "Omen of Sinistral Crystallisation",
+   "status": "confirmed",
+   "effect": {
+    "remove": "prefix"
+   },
+   "text": "Your next Alloy, Perfect or Corrupted Essence will remove only Prefix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Sinistral_Crystallisation",
+   "checked": "2026-12-21",
+   "warn": [
+    "Any prefix that isn't locked can go, good ones too. It doesn't choose the side of the new modifier."
+   ]
+  },
+  {
+   "name": "Omen of Sinistral Necromancy",
+   "status": "confirmed",
+   "effect": {
+    "add": "prefix"
+   },
+   "text": "Your next Desecration attempt will add only prefix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Sinistral_Necromancy",
+   "checked": "2026-12-21",
+   "warn": [
+    "Leave a free prefix spot first."
+   ],
+   "never": [
+    "Never use it together with the omen for the other side."
+   ]
+  },
+  {
+   "name": "Omen of Sinistral Alchemy",
+   "status": "confirmed",
+   "effect": {
+    "most": "prefix"
+   },
+   "text": "Orb of Alchemy will result in the maximum number of prefix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Sinistral_Alchemy",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Omen of Dextral Exaltation",
+   "status": "confirmed",
+   "effect": {
+    "add": "suffix"
+   },
+   "text": "Exalted Orb will add only suffix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Dextral_Exaltation",
+   "checked": "2026-12-21",
+   "never": [
+    "Never use it together with the omen for the other side."
+   ]
+  },
+  {
+   "name": "Omen of Dextral Erasure",
+   "status": "confirmed",
+   "effect": {
+    "remove": "suffix"
+   },
+   "text": "Chaos Orb will remove only suffix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Dextral_Erasure",
+   "checked": "2026-12-21",
+   "warn": [
+    "Any suffix that isn't locked can go, good ones too.",
+    "The new modifier can land on the other side."
+   ]
+  },
+  {
+   "name": "Omen of Dextral Annulment",
+   "status": "confirmed",
+   "effect": {
+    "remove": "suffix"
+   },
+   "text": "Orb of Annulment will remove only suffix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Dextral_Annulment",
+   "checked": "2026-12-21",
+   "warn": [
+    "Any suffix that isn't locked can go, good ones too."
+   ]
+  },
+  {
+   "name": "Omen of Dextral Coronation",
+   "status": "confirmed",
+   "effect": {
+    "add": "suffix"
+   },
+   "text": "Regal Orb will add only suffix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Dextral_Coronation",
+   "checked": "2026-12-21",
+   "never": [
+    "Never use it together with the omen for the other side."
+   ]
+  },
+  {
+   "name": "Omen of Dextral Crystallisation",
+   "status": "confirmed",
+   "effect": {
+    "remove": "suffix"
+   },
+   "text": "Your next Alloy, Perfect or Corrupted Essence will remove only Suffix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Dextral_Crystallisation",
+   "checked": "2026-12-21",
+   "warn": [
+    "Any suffix that isn't locked can go, good ones too. It doesn't choose the side of the new modifier."
+   ]
+  },
+  {
+   "name": "Omen of Dextral Necromancy",
+   "status": "confirmed",
+   "effect": {
+    "add": "suffix"
+   },
+   "text": "Your next Desecration attempt will add only suffix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Dextral_Necromancy",
+   "checked": "2026-12-21",
+   "warn": [
+    "Leave a free suffix spot first."
+   ],
+   "never": [
+    "Never use it together with the omen for the other side."
+   ]
+  },
+  {
+   "name": "Omen of Dextral Alchemy",
+   "status": "confirmed",
+   "effect": {
+    "most": "suffix"
+   },
+   "text": "Orb of Alchemy will result in the maximum number of suffix modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Dextral_Alchemy",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Omen of Whittling",
+   "status": "confirmed",
+   "effect": {
+    "lowest": true
+   },
+   "text": "Chaos Orb will remove the lowest level modifier",
+   "source": "https://poe2db.tw/us/Omen_of_Whittling",
+   "checked": "2026-12-21",
+   "warn": [
+    "Lowest modifier level is not the same as the worst line. Which one goes when two share the lowest level is not known."
+   ]
+  },
+  {
+   "name": "Omen of Greater Exaltation",
+   "status": "confirmed",
+   "effect": {
+    "count": 2
+   },
+   "text": "Exalted Orb will add two random modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Greater_Exaltation",
+   "checked": "2026-12-21",
+   "warn": [
+    "It fills two spots at once."
+   ]
+  },
+  {
+   "name": "Omen of Greater Annulment",
+   "status": "confirmed",
+   "effect": {
+    "count": 2
+   },
+   "text": "Orb of Annulment will remove two modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Greater_Annulment",
+   "checked": "2026-12-21",
+   "warn": [
+    "It removes two modifiers at once."
+   ]
+  },
+  {
+   "name": "Omen of Light",
+   "status": "confirmed",
+   "effect": {
+    "remove": "desecrated"
+   },
+   "text": "Orb of Annulment will remove only Desecrated modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_Light",
+   "checked": "2026-12-21",
+   "warn": [
+    "Activate it before the Orb of Annulment. Without it the orb removes a random modifier."
+   ]
+  },
+  {
+   "name": "Omen of Abyssal Echoes",
+   "status": "confirmed",
+   "effect": {
+    "looks": 2
+   },
+   "text": "The next time you reveal Desecrated modifiers you can reroll the options once",
+   "source": "https://poe2db.tw/us/Omen_of_Abyssal_Echoes",
+   "checked": "2026-12-21",
+   "warn": [
+    "Activate it before you reveal. It rerolls the three choices once. Don't count on getting the first three back."
+   ]
+  },
+  {
+   "name": "Omen of the Blessed",
+   "status": "confirmed",
+   "effect": {
+    "implicit": true
+   },
+   "text": "Divine Orb will only reroll Implicit Modifiers",
+   "source": "https://poe2db.tw/us/Omen_of_the_Blessed",
+   "checked": "2026-12-21"
+  },
+  {
+   "name": "Omen of Sanctification",
+   "status": "confirmed",
+   "effect": {
+    "sanctify": true,
+    "multiplier": [
+     78,
+     122
+    ]
+   },
+   "text": "Your next Divine Orb used on a Rare item will Sanctify it",
+   "source": "https://poe2db.tw/us/Omen",
+   "checked": "2026-12-21",
+   "needs": {
+    "rarity": [
+     "RARE"
+    ]
+   },
+   "warn": [
+    "It multiplies every value by 78% to 122%, so values can drop, and it ends normal crafting."
+   ]
+  },
+  {
+   "name": "Omen of Catalysing Exaltation",
+   "status": "confirmed",
+   "effect": {
+    "unknown": "The game does not say how much the chance goes up."
+   },
+   "text": "Your next Exalted Orb will consume all Catalyst Quality to increase the chance of the corresponding type of Modifier",
+   "source": "https://poe2db.tw/us/Omen_of_Catalysing_Exaltation",
+   "checked": "2026-12-21",
+   "needs": {
+    "kinds": [
+     "Ring",
+     "Amulet"
+    ],
+    "catalyst_quality": true
+   },
+   "warn": [
+    "It uses up all catalyst quality on the item, whatever you get. The result is more likely, not certain."
+   ]
+  },
+  {
+   "name": "Omen of the Sovereign",
+   "status": "confirmed",
+   "effect": {
+    "lich": "Ulaman"
+   },
+   "text": "Your next Weapon or Jewellery Desecration attempt will guarantee a random Ulaman modifier",
+   "source": "https://poe2db.tw/us/Omen",
+   "checked": "2026-12-21",
+   "needs": {
+    "kinds": [
+     "Bow",
+     "Ring",
+     "Amulet",
+     "Belt"
+    ],
+    "min_item_level": 65
+   },
+   "warn": [
+    "It guarantees a random Ulaman modifier, not the one you want. How often each appears is not known."
+   ],
+   "unconfirmed": "Nothing says that it works on a quiver, or on an item below level 65, where these modifiers are not listed."
+  },
+  {
+   "name": "Omen of the Liege",
+   "status": "confirmed",
+   "effect": {
+    "lich": "Amanamu"
+   },
+   "text": "Your next Weapon or Jewellery Desecration attempt will guarantee a random Amanamu modifier",
+   "source": "https://poe2db.tw/us/Omen_of_the_Liege",
+   "checked": "2026-12-21",
+   "needs": {
+    "kinds": [
+     "Bow",
+     "Ring",
+     "Amulet",
+     "Belt"
+    ],
+    "min_item_level": 65
+   },
+   "warn": [
+    "It guarantees a random Amanamu modifier, not the one you want. How often each appears is not known."
+   ],
+   "unconfirmed": "Nothing says that it works on a quiver, or on an item below level 65, where these modifiers are not listed."
+  },
+  {
+   "name": "Omen of the Blackblooded",
+   "status": "confirmed",
+   "effect": {
+    "lich": "Kurgal"
+   },
+   "text": "Your next Weapon or Jewellery Desecration attempt will guarantee a random Kurgal modifier",
+   "source": "https://poe2db.tw/us/Omen",
+   "checked": "2026-12-21",
+   "needs": {
+    "kinds": [
+     "Bow",
+     "Ring",
+     "Amulet",
+     "Belt"
+    ],
+    "min_item_level": 65
+   },
+   "warn": [
+    "It guarantees a random Kurgal modifier, not the one you want. How often each appears is not known."
+   ],
+   "unconfirmed": "Nothing says that it works on a quiver, or on an item below level 65, where these modifiers are not listed."
+  },
+  {
+   "name": "Omen of Putrefaction",
+   "status": "confirmed",
+   "effect": {
+    "destroys": "It replaces every modifier on the item with up to six hidden ones and corrupts it."
+   },
+   "text": "attempt will replace all modifiers on the item",
+   "source": "https://poe2db.tw/us/Omen",
+   "checked": "2026-12-21",
+   "warn": [
+    "It replaces every modifier on the item and corrupts it."
+   ]
+  },
+  {
+   "name": "Omen of Homogenising Exaltation",
+   "status": "retired",
+   "effect": {
+    "same_type": true
+   },
+   "text": "Exalted Orb will add a Modifier of the same type",
+   "source": "https://www.pathofexile.com/forum/view-thread/3883495",
+   "checked": "2026-12-21",
+   "why": "It stopped dropping in 0.4.0. Only Standard still has old ones, so it can't be had in the league."
+  },
+  {
+   "name": "Omen of Homogenising Coronation",
+   "status": "retired",
+   "effect": {
+    "same_type": true
+   },
+   "text": "Regal Orb will add a Modifier of the same type",
+   "source": "https://www.pathofexile.com/forum/view-thread/3883495",
+   "checked": "2026-12-21",
+   "why": "It stopped dropping in 0.4.0. Only Standard still has old ones, so it can't be had in the league."
+  },
+  {
+   "name": "Omen of Chaotic Rarity",
+   "status": "retired",
+   "effect": {
+    "waystone": true
+   },
+   "text": "Chaos Orb will replace all Modifiers on a Waystone",
+   "source": "https://pathofexile2.com/community/post/683",
+   "checked": "2026-12-21",
+   "why": "It can no longer be obtained since 1.0.0, and it only worked on Waystones."
+  },
+  {
+   "name": "Omen of Chaotic Quantity",
+   "status": "retired",
+   "effect": {
+    "waystone": true
+   },
+   "text": "Chaos Orb will replace all Modifiers on a Waystone",
+   "source": "https://pathofexile2.com/community/post/683",
+   "checked": "2026-12-21",
+   "why": "It can no longer be obtained since 1.0.0, and it only worked on Waystones."
+  },
+  {
+   "name": "Omen of Chaotic Monsters",
+   "status": "retired",
+   "effect": {
+    "waystone": true
+   },
+   "text": "Chaos Orb will replace all Modifiers on a Waystone",
+   "source": "https://pathofexile2.com/community/post/683",
+   "checked": "2026-12-21",
+   "why": "It can no longer be obtained since 1.0.0, and it only worked on Waystones."
+  },
+  {
+   "name": "Omen of Chaotic Effectiveness",
+   "status": "retired",
+   "effect": {
+    "waystone": true
+   },
+   "text": "Chaos Orb will replace all Modifiers on a Waystone",
+   "source": "https://pathofexile2.com/community/post/683",
+   "checked": "2026-12-21",
+   "why": "It can no longer be obtained since 1.0.0, and it only worked on Waystones."
+  },
+  {
+   "name": "Omen of Corruption",
+   "status": "retired",
+   "effect": {
+    "corrupt": true
+   },
+   "text": "Vaal Orb will always result in change",
+   "source": "https://www.pathofexile.com/forum/view-thread/3932540",
+   "checked": "2026-12-21",
+   "why": "It can no longer be obtained since 0.5.0. Only Standard still has old ones."
+  },
+  {
+   "name": "Omen of Recombination",
+   "status": "retired",
+   "effect": {},
+   "text": "Removed from the game.",
+   "source": "https://www.pathofexile.com/forum/view-thread/3932540",
+   "checked": "2026-12-21",
+   "why": "It was removed in 0.5.0 and existing ones were deleted."
+  }
+ ],
+ "corrections": [
+  {
+   "kind": "Belt",
+   "from": "(0.57-0.62) charges per Second",
+   "to": "(0.56-0.62) charges per Second",
+   "why": "GGG's 1.0.0 notes print 0.56-0.62, PoE2DB prints 0.57-0.62.",
+   "source": "https://pathofexile2.com/community/post/683",
+   "checked": "2026-12-21"
+  }
+ ],
+ "odds": {
+  "placeholder_weight": 1,
+  "placeholder": "PoE2DB has only a placeholder for the weight of some modifiers that can appear here, so nobody can say how likely any result is.",
+  "hidden_level": 65,
+  "hidden_level_jewel": 1,
+  "hidden": "Abyss-only modifiers can be among the choices, and how often is not known.",
+  "no_level": "The copy doesn't show the item level, and that decides what can appear.",
+  "source": "https://poe2db.tw/us/Desecrated_Modifiers",
+  "checked": "2026-12-21",
+  "pool_runes": [
+   "Kolr's Hunt",
+   "Uhtred's Sidereus",
+   "Katla's Gloom",
+   "Vorana's Carnage",
+   "Medved's Tending",
+   "Thrud's Might",
+   "Passion of Aldur",
+   "Breath of Aldur",
+   "Ire of Aldur",
+   "Betrayal of Aldur"
+  ],
+  "pool": "A rune in this item changes which modifiers it can get, so there are no reliable odds."
+ },
+ "omen_pairs": {
+  "add": [
+   [
+    "add",
+    "count"
+   ],
+   [
+    "add",
+    "unknown"
+   ]
+  ],
+  "desecrate": [
+   [
+    "add",
+    "looks"
+   ],
+   [
+    "add",
+    "lich"
+   ]
+  ],
+  "why": "Two omens are planned together only when they do different things and a 1.0 guide uses them that way. Two omens of the same kind, such as Sinistral and Dextral, contradict each other.",
+  "source": "https://www.youtube.com/watch?v=21Sd4V1YLns",
+  "checked": "2026-12-21"
+ },
+ "flux_equivalents": {
+  "elemental": [
+   [
+    6,
+    10
+   ],
+   [
+    11,
+    15
+   ],
+   [
+    16,
+    20
+   ],
+   [
+    21,
+    25
+   ],
+   [
+    26,
+    30
+   ],
+   [
+    31,
+    35
+   ],
+   [
+    36,
+    40
+   ],
+   [
+    41,
+    45
+   ]
+  ],
+  "chaos": [
+   [
+    4,
+    7
+   ],
+   [
+    8,
+    11
+   ],
+   [
+    12,
+    15
+   ],
+   [
+    16,
+    19
+   ],
+   [
+    16,
+    19
+   ],
+   [
+    20,
+    23
+   ],
+   [
+    20,
+    23
+   ],
+   [
+    24,
+    27
+   ]
+  ],
+  "source": "https://poe2db.tw/us/Void_Flux",
+  "checked": "2026-12-21"
+ }
+}

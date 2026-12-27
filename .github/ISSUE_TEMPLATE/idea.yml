@@ -1,0 +1,36 @@
+name: Share an idea
+description: Something that would help you as a player.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This form is public.** Do not post account names, passwords, session IDs, email addresses or other private data.
+        A Path of Building code shows your character. Please use a made-up build instead.
+
+        The app will not sign in for you, send input to the game or change the files of the game.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is hard or missing today?
+      description: Tell us what you want to do in the game.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Sources
+      description: If it is about game rules or advice, where can we read about it?
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: There is no account data or other private data here.
+          required: true

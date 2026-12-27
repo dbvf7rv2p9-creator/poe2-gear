@@ -1,0 +1,320 @@
+{
+ "checked": "2026-12-21",
+ "patch": "1.0.0c Hotfix 5",
+ "about": "Taken from the corrected notes farming.md, atlas.md, economy.md and bosses.md. price_of names what rates.py looks up; no price is stored here. from_level is our own planning mark: no source gives a minimum level for any farm. area_level is the area we judge it at, not a proven minimum.",
+ "reports_warning": "Each report is what one player said he made, often with a much stronger character. It is not what you will make. No report from a fresh bow Deadeye was found.",
+ "sources": {
+  "raiddex_currency": {"url": "https://raiddex.com/en/path-of-exile-2/guides/currency-farming", "date": "2026-12-15"},
+  "raiddex_death": {"url": "https://raiddex.com/en/path-of-exile-2/guides/death-penalty", "date": "2026-12-03"},
+  "raiddex_arbiters": {"url": "https://raiddex.com/en/path-of-exile-2/guides/arbiters", "date": "2026-12-12"},
+  "mgn_endgame": {"url": "https://mgn.gg/poe2/endgame", "date": "2026-12-20"},
+  "ninth_trade": {"url": "https://ninthskygames.com/en/poe2/guides/poe2-trading-guide", "date": "2026-12-14"},
+  "maxroll_currency": {"url": "https://maxroll.gg/poe2/resources/currency-guide", "date": "2026-12-11"},
+  "maxroll_atlas": {"url": "https://maxroll.gg/poe2/getting-started/atlas-tips-and-tricks", "date": "2026-12-11"},
+  "maxroll_martyr": {"url": "https://maxroll.gg/poe2/getting-started/how-to-get-the-martyr-passive-point", "date": "2026-12-11"},
+  "maxroll_conquerors": {"url": "https://maxroll.gg/poe2/resources/conquerors-of-wraeclast-overview", "date": "2026-12-11"},
+  "maxroll_tablets": {"url": "https://maxroll.gg/poe2/currency/tablet-farming-strategy", "date": "2026-12-20"},
+  "maxroll_delirium": {"url": "https://maxroll.gg/poe2/currency/200-delirium-abyss-farming-strategy", "date": "2026-12-19"},
+  "maxroll_breach": {"url": "https://maxroll.gg/poe2/currency/breach-rare-monster-farming-strategy", "date": "2026-12-11"},
+  "maxroll_gold": {"url": "https://maxroll.gg/poe2/currency/gold-farming-strategy", "date": "2026-12-17"},
+  "neversink": {"url": "https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2", "date": "undated, read 2026-12-21"},
+  "ggg_trade_level": {"url": "https://www.pathofexile.com/forum/view-thread/3942709", "date": "2026-06-03"},
+  "poe2db_exchange": {"url": "https://poe2db.tw/us/Currency_Exchange", "date": "live page, read 2026-12-21"},
+  "exiles_beginner": {"url": "https://exilesbase.com/blog/poe2-crafting-for-beginners", "date": "2026-12-20"},
+  "exiles_leveling": {"url": "https://exilesbase.com/blog/poe2-leveling-crafting-1-0", "date": "2026-12-20"},
+  "ggg_100": {"url": "https://pathofexile2.com/community/post/683", "date": "2026-12-07"},
+  "poe2db_boss": {"url": "https://poe2db.tw/us/Powerful_Map_Boss", "date": "undated, read 2026-12-21"},
+  "farmofexile_essence": {"url": "https://farmofexile.com/poe2/article/essence-farming-while-progressing-the-atlas", "date": "2026-12-21"},
+  "junkgg_essence": {"url": "https://junkgg.fun/poe2/essence-farming/", "date": "2026-12-15"},
+  "poe2db_expedition": {"url": "https://poe2db.tw/us/The_Grand_Expedition", "date": "live page, read 2026-12-21"},
+  "junkgg_expedition": {"url": "https://junkgg.fun/poe2/grand-expedition-chests/", "date": "2026-12-17"},
+  "raidrelay_expedition": {"url": "https://raidrelay.com/poe-2-grand-expedition-farming", "date": "2026-12-21"},
+  "poe2db_logbook": {"url": "https://poe2db.tw/us/Expedition_Logbook", "date": "live page, read 2026-12-21"},
+  "junkgg_missions": {"url": "https://junkgg.fun/poe2/endgame-missions/", "date": "2026-12-17"},
+  "ggg_patches": {"url": "https://pathofexile2.com/community/patch-notes/new", "date": "1.0.0c Hotfix 5"},
+  "poe2db_055": {"url": "https://poe2db.tw/us/Version_0.5.5", "date": "patch 0.5.5"},
+  "kami_tiers": {"url": "https://kami-labs.fr/en/path-of-exile-2/meilleurs-farms-de-poe2-tier-list-1-0/", "date": "2026-12-20"},
+  "kami_divines": {"url": "https://kami-labs.fr/en/path-of-exile-2/farmer-des-divines-poe2-1-0/", "date": "2026-12-19"},
+  "dving_maps": {"url": "https://dving.net/guides/poe-2-anomaly-maps-guide", "date": "2026-12-16"},
+  "exiles_abyss": {"url": "https://exilesbase.com/blog/poe2-abyss-farm-1-0", "date": "2026-12-19"},
+  "raidrelay_abyss": {"url": "https://raidrelay.com/poe-2-abyss-farming", "date": "2026-12-21"},
+  "farmofexile_amanamu": {"url": "https://farmofexile.com/poe2/article/amanamu-abyss-farming-for-omens-and-invitations", "date": "2026-12-21"},
+  "farmofexile_city": {"url": "https://farmofexile.com/poe2/article/abyss-city-farm-with-ulaman", "date": "live page, read 2026-12-21"},
+  "farmofexile_ritual": {"url": "https://farmofexile.com/poe2/article/ritual-omen-farming-with-head-of-the-king-chains", "date": "about 2026-12-19"},
+  "farmofexile_kulemak": {"url": "https://farmofexile.com/poe2/article/vessel-of-kulemak-empowered", "date": "live page, read 2026-12-21"},
+  "albmn": {"url": "https://albmn12.hatenablog.com/", "date": "2026-12-19"},
+  "conquest_citadels": {"url": "https://conquestcapped.com/guides/path-of-exile-2/citadels/", "date": "undated 1.0 guide"},
+  "conquest_kulemak": {"url": "https://conquestcapped.com/guides/path-of-exile-2/vessel-of-kulemak/", "date": "undated 1.0 guide"},
+  "poe2db_citadel": {"url": "https://poe2db.tw/us/Citadel", "date": "undated, read 2026-12-21"},
+  "poe2db_precursors": {"url": "https://poe2db.tw/us/Legacy_of_the_Precursors", "date": "undated, read 2026-12-21"},
+  "poe2db_monolith": {"url": "https://poe2db.tw/us/The_Burning_Monolith", "date": "undated, read 2026-12-21"},
+  "poe2db_west": {"url": "https://poe2db.tw/us/Western_Enigma_Chamber", "date": "undated, read 2026-12-21"},
+  "poe2db_halls": {"url": "https://poe2db.tw/us/The_Patriarch_Halls", "date": "undated, read 2026-12-21"},
+  "poe2db_origin": {"url": "https://poe2db.tw/us/The_Origin_Tower", "date": "undated, read 2026-12-21"},
+  "poe2db_sanctuary": {"url": "https://poe2db.tw/us/The_Sanguar_Sanctuary", "date": "undated, read 2026-12-21"},
+  "poe2db_sevira": {"url": "https://poe2db.tw/us/Sevira%2C_Sovereign_of_Silas", "date": "undated, read 2026-12-21"},
+  "ninth_pinnacle": {"url": "https://ninthskygames.com/en/poe2/guides/poe2-pinnacle-bosses", "date": "2026-12-15"},
+  "wiki_waystone": {"url": "https://www.poe2wiki.net/wiki/Waystone", "date": "undated, last version entry 0.5.0"},
+  "steam_temple": {"url": "https://store.steampowered.com/news/app/2694490/view/295712334915043786", "date": "2026-12-17"}
+ },
+ "activities": [
+  {
+   "id": "loot_basics", "title": "Pick up the small things", "stage": "campaign_end", "where": "any", "area_level": 1, "from_level": 1,
+   "needs": [{"kind": "access", "text": "An item filter. Its author suggests Semi-Strict for beginners."}],
+   "steps": ["Follow the filter on the official website, so that it updates itself.", "Pick up every orb, essence, rune and omen while you level.", "Look at uniques, boots with movement speed, high-damage weapons, good jewels and gear with high resistance before you sell them to a vendor."],
+   "pick_up": ["Divine, Exalted, Chaos and Annulment Orbs", "Omens, essences, catalysts, liquid emotions, runes, soul cores and splinters", "Logbooks, invitations, tablets and useful waystones"],
+   "skip": ["Very Strict filters while climbing: they hide small gold", "Uber Strict filters while climbing: they also hide low waystones"],
+   "risk": {"dying": "low", "why": "It adds nothing to the danger of what you already do."}, "reports": [], "price_of": ["Divine Orb", "Orb of Annulment", "Chaos Orb", "Exalted Orb"], "confidence": "creator opinion",
+   "source": [{"id": "ninth_trade", "note": "farming.md"}, {"id": "maxroll_currency", "note": "farming.md"}, {"id": "neversink", "note": "economy.md"}]
+  },
+  {
+   "id": "sell_stackables", "title": "Sell stackable drops on the Currency Exchange", "stage": "campaign_end", "where": "town", "area_level": 1, "from_level": 25,
+   "needs": [{"kind": "access", "text": "One character of level 25 or higher on the account."}, {"kind": "access", "text": "The exchange is open. Most sources say Ange in Act 4 unlocks it, one names earlier merchants. If another character of yours has it in this league, you have it too."}, {"kind": "gold", "text": "Some gold for the fee."}],
+   "steps": ["Put essences, omens, runes and orbs you will not use on the exchange.", "Hold Alt over the Market Ratio to see the competing offers.", "Sell big stacks in several steps, and read the ratio twice.", "You can have 10 open orders. Cancelling does not give the gold fee back."],
+   "pick_up": ["Anything stackable you do not need for your own gear"], "skip": ["Breaking a big orb into small ones: that costs far more gold than the other way", "Gear: the exchange does not take it"],
+   "risk": {"dying": "low", "why": "You do it in town."}, "reports": [], "price_of": [], "confidence": "confirmed",
+   "source": [{"id": "poe2db_exchange", "note": "economy.md"}, {"id": "ggg_trade_level", "note": "economy.md"}, {"id": "ninth_trade", "note": "farming.md"}]
+  },
+  {
+   "id": "save_orbs", "title": "Keep the orbs that are worth more than a levelling item", "stage": "campaign_end", "where": "town", "area_level": 1, "from_level": 1,
+   "needs": [],
+   "steps": ["Use Transmutation and Augmentation Orbs freely on fresh bases.", "Keep Divine and Perfect orbs. While you are still levelling, sell omens.", "Before maps, spend on cheap belts, rings and armour that bring fire, cold and lightning resistance towards 75%."],
+   "pick_up": ["Divine Orbs, Perfect orbs and omens"], "skip": ["Vaal Orbs on gear you wear: the result is random and ends normal crafting", "Random Exalted Orbs on early gear"],
+   "risk": {"dying": "low", "why": "It is only about spending."}, "reports": [], "price_of": ["Divine Orb", "Perfect Exalted Orb", "Vaal Orb"], "confidence": "creator opinion",
+   "source": [{"id": "exiles_leveling", "note": "economy.md"}, {"id": "exiles_beginner", "note": "economy.md"}, {"id": "raiddex_currency", "note": "farming.md"}]
+  },
+  {
+   "id": "easy_maps", "title": "Repeat a tier you already survive", "stage": "early_maps", "where": "map", "repeat": true, "area_level": 65, "from_level": 65,
+   "needs": [{"kind": "survival", "text": "There is a tier where you rarely die. If there is none, start with the town options."}, {"kind": "keys", "text": "Waystones of that tier with two modifiers or fewer."}],
+   "steps": ["Keep waystones at two modifiers or fewer. Guides say that leaves at least 4 base revives.", "Read the Revives Available line before you enter.", "Kill the boss first if you only need the map finished. Loot first if you care about the side content, because it normally goes away when the boss kills you.", "Go up a tier when you rarely die, and down one when you do not."],
+   "pick_up": ["Stackable drops and waystones"], "skip": ["Waystones with lower maximum resistance, penetration, extra critical hits, extra chaos damage, faster monsters or less recovery", "Lower maximum resistance together with penetration", "Six modifiers: plan for no base revive"],
+   "risk": {"dying": "medium", "why": "No map is safe by itself, but you choose the tier and keep several revives. A death in an ordinary map costs experience, reported as 10% of the level."}, "reports": [], "price_of": [], "confidence": "inferred",
+   "source": [{"id": "raiddex_death", "note": "farming.md"}, {"id": "mgn_endgame", "note": "farming.md"}, {"id": "maxroll_atlas", "note": "farming.md"}]
+  },
+  {
+   "id": "fortress_maps", "title": "Fortress icon maps for Atlas points", "stage": "early_maps", "where": "map", "area_level": 65, "from_level": 65,
+   "needs": [{"kind": "access", "text": "One finished map and the nearest Precursor Tower: kill its boss and start the beacon, then enter the Ancient Gateway."}],
+   "steps": ["Follow the icons instead of random maps.", "Finish each icon map at its Precursor Relay for one point.", "Spend points on waystone drops and map bosses first."],
+   "pick_up": ["Tablets and higher waystones"], "skip": ["Maps without an icon, unless you need waystones"],
+   "risk": {"dying": "medium", "why": "The route decides the map, not you. Use low-modifier waystones."}, "reports": [], "price_of": [], "confidence": "confirmed",
+   "source": [{"id": "ggg_100", "note": "atlas.md"}, {"id": "maxroll_martyr", "note": "atlas.md"}, {"id": "raiddex_currency", "note": "farming.md"}]
+  },
+  {
+   "id": "easy_essences", "title": "Easy essences on the way", "stage": "early_maps", "where": "map", "area_level": 65, "from_level": 66,
+   "needs": [{"kind": "clear_speed", "text": "You kill the trapped monster quickly. The creator gives no level or damage for this."}],
+   "steps": ["Stay at two modifiers, with one essence tablet at most.", "Open only the essences whose monster you can kill quickly.", "Sell the essences that are wanted that day. Three matching essences of some kinds upgrade into one stronger one at the Forgemaster's Bench. Read the result before you confirm."],
+   "pick_up": ["Every essence", "Perfect Essences first"], "skip": ["Vaal Orbs on essences at tier 10 or below, and in any tier before you have the Atlas passive for it: they can free the monster at once", "Monsters with extra damage of a type you do not resist"],
+   "risk": {"dying": "low", "why": "You can leave a dangerous monster frozen in place."},
+   "reports": [{"who": "A player", "build": "not stated", "tier": "T1 to T15", "sample": "about 35 maps", "date": "2026-12-14", "said": "about 15 divines from essence sales and 11 raw divines, before costs. He used three modifiers, two tablets and about 70 Vaal Orbs, which is riskier than the steps here; the best essence has since lost about 65% of its price"}],
+   "price_of": ["Perfect Essence of Battle", "Vaal Orb"], "confidence": "one source", "source": [{"id": "farmofexile_essence", "note": "farming.md"}, {"id": "junkgg_essence", "note": "farming.md"}]
+  },
+  {
+   "id": "farrow_quest", "title": "Start Farrow's quest for free logbooks", "stage": "early_maps", "where": "town", "area_level": 65, "from_level": 65,
+   "needs": [{"kind": "access", "text": "You have reached the Ziggurat Refuge, where Farrow stands."}],
+   "steps": ["Talk to Farrow and travel to the Ruins of Kingsmarch.", "Speak to Dannig, then to Makoru, and take Makoru's Logbook. It is free.", "This part is only talking and travelling. Sail to the islands, where you fight, when tier 6 maps go well."],
+   "pick_up": ["The four quest logbooks: Makoru, Vorana, Uhtred and Olroth"], "skip": ["Buying an ordinary logbook before the quest islands are used up"],
+   "risk": {"dying": "low", "why": "This step is talking and travelling. The islands come later."}, "reports": [], "price_of": ["Expedition Logbook"], "confidence": "confirmed",
+   "source": [{"id": "poe2db_expedition", "note": "farming.md"}, {"id": "junkgg_expedition", "note": "farming.md"}]
+  },
+  {
+   "id": "commanders", "title": "Give spare waystones to your commanders", "stage": "early_maps", "where": "town", "area_level": 65, "from_level": 66,
+   "needs": [{"kind": "access", "text": "Varric's line: The Last Bastion claimed, the Besieged Village cleared and a faction chosen."}, {"kind": "gold", "text": "Gold for troops, again and again: every fight costs some of them."}],
+   "steps": ["Hand commanders your low-tier waystones. They clear maps in real time.", "Expect no gold from those maps: the commanders keep it.", "Keep gold back for gear and waystones."],
+   "pick_up": ["What the commanders bring back"], "skip": ["Your best waystones: keep them for maps with a Powerful Map Boss"],
+   "risk": {"dying": "low", "why": "The troops fight, not you."}, "reports": [], "price_of": [], "confidence": "confirmed",
+   "source": [{"id": "ggg_100", "note": "atlas.md"}, {"id": "maxroll_conquerors", "note": "atlas.md"}]
+  },
+  {
+   "id": "conquerors_missions", "title": "Conquerors missions with low waystones", "stage": "early_maps", "where": "map", "area_level": 66, "from_level": 68,
+   "needs": [{"kind": "access", "text": "Varric's line started and a faction chosen."}, {"kind": "gold", "text": "Supplies, gold and troops."}, {"kind": "access", "text": "Enough army power: since Hotfix 5 the enemy has at least 1,800."}],
+   "steps": ["Hire troops with gold.", "Spend supplies and a waystone on a mission, and fight beside your troops.", "Choose one reward from each treasury chest. Stop when supplies run low and gather more in normal maps."],
+   "pick_up": ["Divine Orbs when offered; some chests offer none", "Sanguine Iron and Perfect Exalted Orbs, which sell on the exchange"], "skip": ["Missions far above your army power"],
+   "risk": {"dying": "medium", "why": "You can respawn and try again, but dead troops cost gold."},
+   "reports": [{"who": "A player", "build": "not stated", "tier": "T2", "sample": "6 missions", "date": "2026-12-14", "said": "about 7 divines an hour, recorded before patch 1.0.0c and not retested since"}],
+   "price_of": ["Divine Orb", "Sanguine Iron", "Perfect Exalted Orb"], "confidence": "one source", "source": [{"id": "junkgg_missions", "note": "farming.md"}, {"id": "ggg_patches", "note": "farming.md"}]
+  },
+  {
+   "id": "climb_with_bosses", "title": "Climb tiers with Powerful Map Bosses", "stage": "middle_maps", "where": "map", "area_level": 70, "from_level": 70,
+   "needs": [{"kind": "keys", "text": "Several tier 5 or 6 waystones."}, {"kind": "keys", "text": "A free tablet slot, if you want to add an Overseer Tablet."}],
+   "steps": ["Travel with low waystones and use your best ones on Powerful Map Bosses.", "Add an Overseer Tablet to turn a map boss into a powerful one.", "Combine three waystones of a tier into one of the next at the Forgemaster's Bench. That ends at tier 15: tier 16 only comes from corrupting."],
+   "pick_up": ["Higher waystones: only the last Powerful Map Boss in a map can drop a higher tier, and it is not guaranteed"], "skip": ["Spending your last high waystone as if it were sure to come back"],
+   "risk": {"dying": "medium", "why": "These bosses are harder than normal map bosses, and dying to one removes the rest of the map."}, "reports": [], "price_of": [], "confidence": "confirmed",
+   "source": [{"id": "poe2db_boss", "note": "atlas.md"}, {"id": "maxroll_atlas", "note": "atlas.md"}]
+  },
+  {
+   "id": "quest_islands", "title": "Currency chests on the quest islands", "stage": "middle_maps", "where": "map", "area_level": 70, "from_level": 72,
+   "needs": [{"kind": "access", "text": "Farrow's quest started."}, {"kind": "keys", "text": "A waystone for each island. Two guides give tier 6 as the minimum; read the requirement on the island."}],
+   "steps": ["Lead the explosives through the gold currency-chest symbols.", "Keep remnants outside the blast circles: one changes everything in its own blast and in the later ones.", "Kill only what stops the chain, open the chests and leave.", "Count your orbs, costs and minutes over about 10 islands before you judge it. Nobody has measured this for a beginner."],
+   "pick_up": ["Divine, Chaos and Exalted Orbs from chests", "Greater Exalted Orbs start at area level 72, Perfect ones at 79"], "skip": ["Remnants, at first all of them", "Tablets"],
+   "risk": {"dying": "medium", "why": "Lower than other farms if you skip remnants, because you fight less."}, "reports": [], "price_of": ["Greater Exalted Orb", "Perfect Exalted Orb"], "confidence": "creator opinion",
+   "source": [{"id": "raidrelay_expedition", "note": "farming.md"}, {"id": "raiddex_currency", "note": "farming.md"}, {"id": "junkgg_expedition", "note": "farming.md"}]
+  },
+  {
+   "id": "bought_logbooks", "title": "Expedition chests with bought logbooks", "stage": "middle_maps", "where": "map", "area_level": 70, "from_level": 76,
+   "needs": [{"kind": "gold", "text": "Your own count from the quest islands, so you know whether a logbook pays for itself. Ordinary logbooks only drop from area level 78, so below that you buy them."}, {"kind": "keys", "text": "A waystone for each map. An Orb of Alchemy on it is optional."}, {"kind": "access", "text": "A finished map beside a boat icon."}],
+   "steps": ["Check today's logbook price first.", "Read the island rumours before you use a logbook.", "Run chests only, as on the quest islands. Check the revives if you used an Orb of Alchemy."],
+   "pick_up": ["Raw orbs, logbooks and splinters"], "skip": ["Chains of remnants", "Paying extra for item rarity: sources disagree whether it helps chests"],
+   "risk": {"dying": "medium", "why": "An Orb of Alchemy adds several modifiers, which cost revives."},
+   "reports": [
+    {"who": "A player", "build": "Beetle Army Varashta", "tier": "not stated", "sample": "one session of just over 5 hours", "date": "2026-12-17", "said": "23 raw divines from chests and selected remnants, with two logbooks worth 85 to 90 exalted"},
+    {"who": "A streamer", "build": "not clear", "tier": "not clear", "sample": "3 to 4 hours, from memory", "date": "2026-12-13", "said": "over 20 raw divines"}],
+   "price_of": ["Expedition Logbook", "Orb of Alchemy"], "confidence": "one source", "source": [{"id": "raidrelay_expedition", "note": "farming.md"}, {"id": "junkgg_expedition", "note": "farming.md"}, {"id": "poe2db_logbook", "note": "farming.md"}]
+  },
+  {
+   "id": "trial_of_chaos", "title": "Trial of Chaos", "stage": "middle_maps", "where": "map", "area_level": 75, "from_level": 78,
+   "needs": [{"kind": "keys", "text": "An Inscribed Ultimatum of level 75 to 80. It is not in the saved prices, so look it up before you buy."}, {"kind": "survival", "text": "You know which trial modifiers hurt your build."}],
+   "steps": ["One key covers 10 rooms. More rooms are a run that you chose to continue.", "Pick the modifier you can live with, not the one with the best reward.", "Open the chest after every finished room before you go on.", "Stop while you are ahead."],
+   "pick_up": ["The reward chest of each room"], "skip": ["The optional double or nothing wager"],
+   "risk": {"dying": "high", "why": "A death ends the run and costs the key and the later rewards. Since 0.5.5 you keep what you already opened."},
+   "reports": [{"who": "A player", "build": "called a weak build, not named", "tier": "level 75 to 80 key", "sample": "number of runs not given", "date": "2026-12-16", "said": "5 to 10 divines from a good run continued to 24 floors, about 1 from a poor 10-floor run"}],
+   "price_of": [], "confidence": "creator opinion", "source": [{"id": "kami_tiers", "note": "farming.md"}, {"id": "poe2db_055", "note": "farming.md"}]
+  },
+  {
+   "id": "hidden_maps", "title": "Hidden-map bosses for Lineage gems", "stage": "middle_maps", "where": "map", "area_level": 70, "from_level": 80,
+   "needs": [{"kind": "keys", "text": "A tier 6 or higher waystone."}, {"kind": "survival", "text": "You know the boss. Guides disagree on how many deaths are allowed, so plan for one try and check the revives shown."}, {"kind": "resistance", "text": "Some chaos resistance for Derelict Mansion."}],
+   "steps": ["Go in with few modifiers and full flasks.", "In Sealed Vault kill Ytzara first. In Derelict Mansion separate the two and kill Avelyne first.", "In The Jade Isles sidestep the axe hook after the red flash, and stay away from the jade statues, which explode.", "In Sacred Reservoir watch the hit, not the wind-up."],
+   "pick_up": ["Lineage Support gems"], "skip": ["These maps while you still learn boss attacks"],
+   "risk": {"dying": "high", "why": "The Jade Isles, Sacred Reservoir, Derelict Mansion and Sealed Vault can be lost on death."}, "reports": [], "price_of": [], "confidence": "one source",
+   "source": [{"id": "dving_maps", "note": "bosses.md"}, {"id": "ggg_100", "note": "bosses.md"}]
+  },
+  {
+   "id": "abyss_ulaman", "title": "Abyss with cheap tablets (Ulaman)", "stage": "high_tiers", "where": "map", "area_level": 79, "from_level": 85,
+   "needs": [{"kind": "survival", "text": "Six-modifier waystones that you survive: three tablet slots need them, and you should plan for no base revive."}, {"kind": "clear_speed", "text": "Fast clear speed."}, {"kind": "keys", "text": "Three Abyss tablets for each map."}],
+   "steps": ["Use three Abyss tablets with a higher chance of an Abyssal Depths, and Doryani as master.", "Set Balance of Power to Ulaman and Vile Treasures to Omens.", "Enter the Depths only if your build survives there, and open every coffer."],
+   "pick_up": ["Omens and Abyssal bones for the exchange", "Heart of the Well jewels, sold one by one"], "skip": ["Older Abyss guides: Omens were made rarer in 1.0"],
+   "risk": {"dying": "high", "why": "Plan for no base revive with six modifiers, and the Depths can kill a fragile bow character."},
+   "reports": [{"who": "A player", "build": "not stated", "tier": "T15, 8 modifiers", "sample": "30 maps", "date": "2026-12-18", "said": "about 1 raw divine every 3 maps, and an Omen of Light or Abyssal Echoes every 7 to 9 maps; two other players found no Omen of Light at all in about 30 and 40 maps"}],
+   "price_of": ["Omen of Light", "Omen of Abyssal Echoes"], "confidence": "one source", "source": [{"id": "exiles_abyss", "note": "farming.md"}, {"id": "raidrelay_abyss", "note": "farming.md"}]
+  },
+  {
+   "id": "abyss_amanamu", "title": "Abyss for invitations (Amanamu)", "stage": "high_tiers", "where": "map", "area_level": 79, "from_level": 85,
+   "needs": [{"kind": "survival", "text": "Six-modifier waystones that you survive, and the Depths too: check them separately. The creator gave no tier, so tier 15 is our own assumption."}, {"kind": "keys", "text": "Three cheap Abyss tablets for each map."}],
+   "steps": ["Run regular maps with three Abyss tablets.", "Enter the Depths. There the number of tablets matters, not what they say."],
+   "pick_up": ["Kulemak's Invitations, Omens and Heart of the Well jewels"], "skip": ["Expensive tablet modifiers"],
+   "risk": {"dying": "high", "why": "With six modifiers, plan for no base revive."},
+   "reports": [{"who": "A player", "build": "not stated", "tier": "not stated", "sample": "20 maps", "date": "2026-12-19", "said": "38.9 chaos a map after costs, raw orbs not counted; he calls the result early and not competitive with the top farms"}],
+   "price_of": ["Kulemak's Invitation", "Omen of Light"], "confidence": "one source", "source": [{"id": "farmofexile_amanamu", "note": "farming.md"}, {"id": "raidrelay_abyss", "note": "farming.md"}]
+  },
+  {
+   "id": "tablet_farming", "title": "Farm tablets to sell", "stage": "high_tiers", "where": "map", "area_level": 79, "from_level": 88,
+   "needs": [{"kind": "access", "text": "A finished Atlas tree."}, {"kind": "gold", "text": "About 100% item rarity on gear, without losing resistance."}, {"kind": "keys", "text": "Three Irradiated Tablets, and tier 15 waystones with 100% or more waystone drop chance."}],
+   "steps": ["Put in three Irradiated Tablets, with Jado as master.", "Take Mountain Mastery for more tablets.", "List tablets one by one through trade."],
+   "pick_up": ["Tablets with all uses left"], "skip": ["Buying tablets that are nearly used up: check the remaining uses"],
+   "risk": {"dying": "high", "why": "Three tablet slots mean six modifiers, so the first death may end the map."}, "reports": [], "price_of": [], "confidence": "one source", "source": [{"id": "maxroll_tablets", "note": "farming.md"}]
+  },
+  {
+   "id": "citadel_bosses", "title": "Citadel bosses for Crisis Fragments", "stage": "high_tiers", "where": "map", "area_level": 79, "from_level": 88,
+   "needs": [{"kind": "keys", "text": "Tier 15 or higher waystones."}, {"kind": "clear_speed", "text": "Strong damage against one boss, and time to search for Citadels."}, {"kind": "resistance", "text": "Cold at 75% and a Thawing Charm for the Iron Citadel: Count Geonor freezes quickly."}],
+   "steps": ["Iron drops the Ancient, Copper the Faded and Stone the Weathered fragment.", "Learn one boss at a time. In the Copper Citadel only Asala's shield protects you from the sandstorm.", "Sell the fragment, or keep one of each for the Arbiter of Ash."],
+   "pick_up": ["The guaranteed fragment"], "skip": ["Tablet bonuses for fragments: since 1.0 only the waystone's own bonus counts"],
+   "risk": {"dying": "high", "why": "Each boss has slams that cannot be blocked. If you run out of revives you can come back with a new waystone."},
+   "reports": [{"who": "market price only", "build": "none", "tier": "T15 and up", "sample": "price on one day, no runs", "date": "2026-12-15", "said": "one fragment cost about 2 to 2.5 divines. That is an old price, not an income"}],
+   "price_of": ["Ancient Crisis Fragment", "Faded Crisis Fragment", "Weathered Crisis Fragment"], "confidence": "one source", "source": [{"id": "albmn", "note": "farming.md"}, {"id": "poe2db_citadel", "note": "bosses.md"}, {"id": "conquest_citadels", "note": "bosses.md"}]
+  },
+  {
+   "id": "temple", "title": "Temple of Atziri rooms", "stage": "high_tiers", "where": "map", "area_level": 79, "from_level": 88,
+   "needs": [{"kind": "keys", "text": "Crystals, Temple tablets and time to set up."}, {"kind": "keys", "text": "Tier 15 waystones."}],
+   "steps": ["Read the latest patch notes first: GGG is reviewing the passive that unlocks the Terraforming room.", "Collect crystals, then run them in one go. Farming rooms is not the same as beating Atziri.", "If you do meet Atziri: stay out from under the falling blood spear, and save damage for the red bubble at 20% life.", "Note crystals, tablets and time as costs."],
+   "pick_up": ["Currency from the temple rooms"], "skip": ["A big investment before that review is finished"],
+   "risk": {"dying": "medium", "why": "The reported run used waystones without modifiers. A death to Atziri can remove most of the temple's other content."},
+   "reports": [{"who": "A player", "build": "not stated", "tier": "T15", "sample": "one 60-crystal run", "date": "2026-12-13 to 2026-12-19", "said": "about 20 divines"}],
+   "price_of": [], "confidence": "creator opinion", "source": [{"id": "kami_divines", "note": "farming.md"}, {"id": "steam_temple", "note": "farming.md"}]
+  },
+  {
+   "id": "ritual_chains", "title": "Ritual with Head of the King", "stage": "high_tiers", "where": "map", "area_level": 80, "from_level": 92,
+   "avoid": {"skills": ["Lightning Arrow", "Ice Shot", "Tornado Shot", "Lightning Rod", "Electrocuting Arrow", "Gas Arrow", "Freezing Salvo", "Snipe", "Rain of Arrows", "Barrage"], "why": "You must stand and fight in a small circle. The note calls that a poor fit for a fragile bow character."},
+   "needs": [{"kind": "keys", "text": "Corrupted tier 16 waystones, Head of the King, and reroll and defer tablets."}, {"kind": "survival", "text": "A character that can stand and fight in a small circle."}, {"kind": "gold", "text": "Money for the setup. The creator paid about 17 chaos a map in December; look up today's prices."}],
+   "steps": ["Use Head of the King with reroll and defer tablets, and Jado as master.", "Defer costly Omens until you can pay for them."],
+   "pick_up": ["Omens such as Whittling, Dextral Annulment and Sinistral Annulment"], "skip": ["This farm with a fragile bow character"],
+   "risk": {"dying": "high", "why": "The creator lost whole maps to heavy stun."},
+   "reports": [{"who": "A player", "build": "not stated", "tier": "T16 corrupted", "sample": "10 maps", "date": "about 2026-12-19", "said": "about 3.2 divines a map after costs"}],
+   "price_of": ["Head of the King", "Omen of Whittling", "Omen of Dextral Annulment", "Omen of Sinistral Annulment"], "confidence": "one source", "source": [{"id": "farmofexile_ritual", "note": "farming.md"}]
+  },
+  {
+   "id": "abyss_city", "title": "Abyss in city maps", "stage": "high_tiers", "where": "map", "area_level": 79, "from_level": 92,
+   "needs": [{"kind": "access", "text": "A full Atlas tree. The setup uses four tablets and a map has three slots. PoE2DB says the passive History of the Precursors adds one in cities, with 25% less tablet effect; other guides differ, so check it before you buy."}, {"kind": "gold", "text": "A very high cost: about 100% rarity on gear and the unique tablet Unforeseen Consequences."}, {"kind": "keys", "text": "Tier 15 waystones with six or more modifiers. Plan for no base revive."}],
+   "steps": ["Price the setup and the drops on the same day.", "Use Hilda as master and run city maps only."],
+   "pick_up": ["Raw divines, Omens and Diamond jewels"], "skip": ["Copying it at old prices: the unique tablet rose about 86% after the video"],
+   "risk": {"dying": "high", "why": "Maxroll rates it extreme difficulty."},
+   "reports": [{"who": "A player", "build": "not stated", "tier": "T15, 8 modifiers", "sample": "30 maps", "date": "2026-12-18", "said": "about 5 divines of loot for 1.5 of cost on each map"}],
+   "price_of": ["Unforeseen Consequences", "Omen of Light"], "confidence": "one source", "source": [{"id": "farmofexile_city", "note": "farming.md"}, {"id": "exiles_abyss", "note": "farming.md"}, {"id": "maxroll_delirium", "note": "farming.md"}]
+  },
+  {
+   "id": "remnant_chains", "title": "Expedition remnant chains", "stage": "high_tiers", "where": "map", "area_level": 79, "from_level": 93,
+   "avoid": {"skills": ["Lightning Arrow", "Ice Shot", "Tornado Shot", "Lightning Rod", "Electrocuting Arrow", "Freezing Salvo"], "why": "Your damage is elemental. Adaptive and Prismatic remnants cut it, and Protective ones force you close."},
+   "needs": [{"kind": "survival", "text": "A very strong character that does not depend on one element. Plan for no base revive."}, {"kind": "keys", "text": "Corrupted tier 15 waystones with 8 modifiers and three Irradiated Tablets."}, {"kind": "gold", "text": "Money for tablets and for maps that you lose."}],
+   "steps": ["Chain strong remnants for rare monsters. Each one also changes all later blasts.", "Check every remnant for damage types and immunities before you detonate."],
+   "pick_up": ["Raw orbs and good rares"], "skip": ["This with an elemental bow: Adaptive and Prismatic remnants cut that damage, and Protective ones force you close", "Older advice to pick Desert: it was weakened in 1.0.0c"],
+   "risk": {"dying": "high", "why": "The creator calls it the hardest content in the game."},
+   "reports": [{"who": "A streamer", "build": "very strong Gas Arrow Infiltrator", "tier": "T15, 8 modifiers", "sample": "since league start, hours not given", "date": "2026-12-17 to 2026-12-19", "said": "more than 400 raw divines in all"}],
+   "price_of": ["Divine Orb"], "confidence": "creator opinion", "source": [{"id": "kami_divines", "note": "farming.md"}, {"id": "raidrelay_expedition", "note": "farming.md"}]
+  },
+  {
+   "id": "breach", "title": "Breach for rare items, or for gold", "stage": "high_tiers", "where": "map", "area_level": 79, "from_level": 92,
+   "needs": [{"kind": "access", "text": "Full Breach and Delirium trees for the rare-item route."}, {"kind": "gold", "text": "The unique tablet Wraeclast Besieged for the rare-item route."}, {"kind": "survival", "text": "Cities with 200% Delirium, which is a big risk."}],
+   "steps": ["Choose one: these are two separate ways to play.", "Rare items: tier 15 cities with 200% Delirium and the unique tablet.", "Gold: tier 15 maps with several Breaches. Treat the headline figure as a best case.", "Keep each Breach open only as long as you are in control, and count what you sold, not what you listed."],
+   "pick_up": ["Good rare items, or gold"], "skip": ["The advice to use Desert Adept: it was weakened after that guide was written", "Claims of a daily income without a counted sample"],
+   "risk": {"dying": "high", "why": "Many monsters at once, in maps with many modifiers."}, "reports": [],
+   "price_of": ["Wraeclast Besieged"], "confidence": "creator opinion", "source": [{"id": "maxroll_breach", "note": "farming.md"}, {"id": "maxroll_gold", "note": "farming.md"}, {"id": "kami_tiers", "note": "farming.md"}]
+  },
+  {
+   "id": "kulemak", "title": "Vessel of Kulemak for loot", "stage": "high_tiers", "where": "map", "area_level": 82, "from_level": 90,
+   "needs": [{"kind": "keys", "text": "Kulemak's Invitation. In the one sample it cost most of what the fight returned."}, {"kind": "survival", "text": "The fight learned at its easiest setting. The repeat fight is level 82."}],
+   "steps": ["Choose Jump In at the Well of Souls.", "Take the Finger to end the fight with loot. Do not assume that this easy way pays the same as the full fight.", "Price the invitation, the loot and your failures today. The sample is undated.", "Move clear of the place where he lands."],
+   "pick_up": ["Ancient Jawbone and the other Abyss drops"], "skip": ["The full-power fight while you learn"],
+   "risk": {"dying": "high", "why": "His teleport slam ignores the protection of a dodge roll."},
+   "reports": [{"who": "A player", "build": "not stated", "tier": "Vessel of Kulemak", "sample": "100 recorded runs", "date": "sample date not stated", "said": "the invitation took about 82% of the return at the prices of that time"}],
+   "price_of": ["Kulemak's Invitation", "Ancient Jawbone"], "confidence": "one source", "source": [{"id": "farmofexile_kulemak", "note": "farming.md"}, {"id": "conquest_kulemak", "note": "bosses.md"}]
+  }
+ ],
+ "goals": [
+  {
+   "id": "tier_ten", "title": "Tier 6 to tier 10", "kind": "high tiers", "area_level": 70, "from_level": 70,
+   "needs": [{"kind": "resistance", "text": "Fire, cold and lightning at 75% inside a map."}, {"kind": "resistance", "text": "Some chaos resistance. Maxroll suggests 40% to 50% by tier 6; that is advice, not a gate."}],
+   "steps": ["Open the Western and Eastern Gateways with tier 5 or higher.", "Climb with Powerful Map Bosses.", "The two Enigma Chambers behind the Gateways need tier 10."], "why": "It opens the two Enigma Chambers.",
+   "risk": {"dying": "medium", "why": "Monster life jumps at area level 70."}, "price_of": [], "confidence": "inferred", "source": [{"id": "maxroll_atlas", "note": "atlas.md"}, {"id": "maxroll_martyr", "note": "atlas.md"}]
+  },
+  {
+   "id": "quest_ash", "title": "The Arbiter of Ash, quest version", "kind": "big boss", "area_level": 74, "from_level": 76,
+   "needs": [{"kind": "access", "text": "Both Enigma Chambers on tier 10 or higher, the Western one first."}, {"kind": "resistance", "text": "Fire resistance at 75%. It does not save you from the seed ring."}],
+   "steps": ["Switch the Atlas option Head of the Snake off first: it stops revives.", "Take as many tries as you need: revives are normally unlimited and you lose no experience.", "Falling fire seeds: be inside that ring before it goes off, and keep moving within it. Other rings are not safe zones.", "Purple seed: on the dark ground your life and energy shield do not recover. Get off it.", "Afterwards collect the free passive point behind the Origin Tower."], "why": "The cheapest place to learn a big boss.",
+   "risk": {"dying": "high", "why": "You will die while learning, but it normally costs nothing here."}, "price_of": [], "confidence": "confirmed", "source": [{"id": "poe2db_monolith", "note": "atlas.md"}, {"id": "poe2db_west", "note": "atlas.md"}, {"id": "raiddex_arbiters", "note": "bosses.md"}]
+  },
+  {
+   "id": "tier_fifteen", "title": "Tier 15 as a routine", "kind": "high tiers", "area_level": 79, "from_level": 82,
+   "needs": [{"kind": "resistance", "text": "Spare resistance above 75%, against curses and exposure."}, {"kind": "resistance", "text": "Chaos resistance on the way to 75%, which is Maxroll's advice."}],
+   "steps": ["Go up one tier at a time from tier 11.", "Read the revives shown, and add modifiers only after you survive without them.", "Count it as routine when maps with four or five modifiers rarely kill you."], "why": "Halls, Citadels and most rich farms start here.",
+   "risk": {"dying": "medium", "why": "Guides report 2 base revives with four modifiers and 1 with five."}, "price_of": [], "confidence": "inferred", "source": [{"id": "maxroll_atlas", "note": "atlas.md"}, {"id": "raiddex_death", "note": "atlas.md"}]
+  },
+  {
+   "id": "halls", "title": "The Patriarch and Matriarch Halls", "kind": "big boss", "area_level": 79, "from_level": 84,
+   "needs": [{"kind": "access", "text": "The quest Arbiter of Ash beaten."}, {"kind": "keys", "text": "Tier 15 waystones with few modifiers."}, {"kind": "resistance", "text": "Chaos resistance for Phyx, cold resistance for Phya."}, {"kind": "survival", "text": "Practice on Powerful Map Bosses. Plan for one try."}],
+   "steps": ["Cross the lit rail tracks just behind a car.", "Get out of Phya's gravity slam, and out of the place where Phyx's shots land.", "Be there when the boss dies, and pick up the Origin Spark and the Origin Cradle."], "why": "They open the Arbiter of Divinity.",
+   "risk": {"dying": "high", "why": "Dying can cost you that copy of the map. You then need a new one."}, "price_of": [], "confidence": "confirmed", "source": [{"id": "poe2db_halls", "note": "atlas.md"}, {"id": "ggg_100", "note": "atlas.md"}]
+  },
+  {
+   "id": "quest_divinity", "title": "The Arbiter of Divinity, quest version", "kind": "big boss", "area_level": 79, "from_level": 85,
+   "needs": [{"kind": "keys", "text": "The Origin Core, made from the Spark and the Cradle in the Precursor Reactor."}, {"kind": "resistance", "text": "Lightning resistance at 75%."}],
+   "steps": ["Keep Head of the Snake off. Revives are then normally unlimited and you lose no experience.", "Spear: roll sideways out of its line, then leave the lightning pool it makes.", "In phase 2 get clear of the clones, then stand in a gap between the circles.", "Pick up Divine Power before you touch the clones."], "why": "It ends the main endgame quest and gives Atlas points.",
+   "risk": {"dying": "high", "why": "You will die while learning, but it normally costs nothing here."}, "price_of": [], "confidence": "confirmed", "source": [{"id": "poe2db_origin", "note": "atlas.md"}, {"id": "raiddex_arbiters", "note": "bosses.md"}]
+  },
+  {
+   "id": "sevira", "title": "Sevira, the league boss", "kind": "big boss", "area_level": 80, "from_level": 86,
+   "needs": [{"kind": "access", "text": "Three beaten castles and warlords for her three Signets."}, {"kind": "survival", "text": "Life, evasion and deflection: every skill of hers that was checked is physical."}, {"kind": "resistance", "text": "Keep fire, cold and lightning at 75% all the same. The map on the way still needs them."}],
+   "steps": ["Break away from the blood beam in its first stage.", "Leave red ground at once.", "In phase 2 step into the arm of the floor that the bats do not sweep.", "Check the revives shown. Sources disagree on whether dying to her costs experience."], "why": "It ends the league story and opens the castle war.",
+   "risk": {"dying": "high", "why": "Resistance does not reduce the skills that were checked, and her bite cannot be blocked."}, "price_of": [], "confidence": "one source", "source": [{"id": "poe2db_sanctuary", "note": "atlas.md"}, {"id": "poe2db_sevira", "note": "bosses.md"}]
+  },
+  {
+   "id": "tier_sixteen", "title": "Tier 16", "kind": "high tiers", "area_level": 80, "from_level": 88,
+   "needs": [{"kind": "survival", "text": "Tier 15 as a routine."}, {"kind": "keys", "text": "More than one tier 15 waystone."}],
+   "steps": ["Corrupt a tier 15 waystone with a Vaal Orb. The result is random.", "Never corrupt your last one."], "why": "The highest ordinary tier.",
+   "risk": {"dying": "high", "why": "Area level 80 is one of the big jumps in monster life."}, "price_of": ["Vaal Orb"], "confidence": "confirmed", "source": [{"id": "wiki_waystone", "note": "atlas.md"}]
+  },
+  {
+   "id": "repeat_bosses", "title": "Repeatable big bosses", "kind": "big boss", "area_level": 82, "from_level": 90,
+   "needs": [{"kind": "keys", "text": "One Ancient, one Faded and one Weathered Crisis Fragment for Ash, or the key of the boss you choose."}, {"kind": "survival", "text": "The quest version learned."}],
+   "steps": ["Leave the Atlas option Head of the Snake off: it removes all revives.", "Read the revives and the line about experience in the area text. Not every fight has the usual rules; Sevira may differ.", "Choose one boss and learn it."], "why": "Their own unique items.",
+   "risk": {"dying": "high", "why": "Monster level 82, and guides give 2 revives."}, "price_of": ["Ancient Crisis Fragment", "Faded Crisis Fragment", "Weathered Crisis Fragment", "Origin Core", "Kulemak's Invitation", "Breachlord Sac"], "confidence": "confirmed", "source": [{"id": "ninth_pinnacle", "note": "atlas.md"}, {"id": "poe2db_citadel", "note": "atlas.md"}]
+  }
+ ]
+}

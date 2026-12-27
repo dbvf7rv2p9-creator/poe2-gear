@@ -1,0 +1,56 @@
+# EXAMPLE, NOT ACTIVE. GitHub only runs files in .github/workflows/ that end in .yml or .yaml.
+# Read HOSTING.md first. To switch it on, the owner copies this file to .github/workflows/publish-feed.yml.
+name: Publish price feed
+
+on:
+  schedule:
+    - cron: "23 * * * *"     # not on the full hour: GitHub is busiest then and may drop the run
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:                 # never two rounds at once
+  group: price-feed
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04    # brings Python 3.12
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The last good set, the ETags and the waiting time. Without them every round would fetch everything.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: work
+          key: price-feed-1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: price-feed-1-
+      # Exit code 1 (nothing new) ends the job here, and the site stays as it is.
+      - run: python3 feed/build_feed.py --contact "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --out work/site --state work/state.json --leagues 1 --max-requests 40
+      # Also after a failure, so that a pause the site asked for is kept.
+      - if: ${{ always() && hashFiles('work/state.json') != '' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: work
+          key: price-feed-1-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: work/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
