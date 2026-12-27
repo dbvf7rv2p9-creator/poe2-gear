@@ -658,6 +658,8 @@ def level_ideas(me, stage, target_level, main_two):
                 goals.insert(0, can)                         # the step he can take today
             for goal in goals:
                 have = now >= goal
+                if me.get("unsure") and not have and goal <= allowed:
+                    continue                                 # nobody knows whether he can use it now
                 idea = {"kind": "level", "name": f"{label} level {goal}", "gem": gem["name"], "skill": group["skill"], "group": group["at"], "weight": weight, "have": have, "level": goal,
                         "why": f"Raises the gem from level {now} to {goal}." if not have else "Already at this level.", "where": f"Use an {uncut(gem['name'], goal)} on the gem you have. It keeps its sockets.",
                         "source": "game data", "parts": [(uncut(gem["name"], goal), 1)], "guided": main_two["guide"], "breaks": []}
@@ -729,6 +731,8 @@ def support_ideas(me, wanted, title):
 def skill_ideas(me, wanted, title, stage):
     """Each new skill is one package: the gem, the attack that must sit inside it, its supports, the sockets and the place for it."""
     ideas, mine = [], {g["skill"] for g in me["groups"]}
+    if me.get("unsure"):
+        return ideas                                         # no level can be named for a new gem
     # What goes first when every place is taken: skills the guide does not use, then the least important ones of the guide.
     leave = sorted((g for g in me["groups"] if not g["granted"] and g is not me["main"] and g["skill"] not in GUIDE_MAIN), key=lambda g: (g["skill"] in wanted, g["skill"] in DEFENCE, any(g["skill"] in x for x in NEEDS.values()), WEIGHT.get(g["skill"], .3), -g["at"]))
     # What his attributes allow today, when that is less than his character level allows. An aim for later stays as it is.
@@ -1275,6 +1279,7 @@ def finish(ideas, me, found, stage, wanted):
         more = gain(base, after) if after else 0
         measured = effects(base, after, skill) if after else []
         if after:
+            after = after | {s: (after.get(s) or 0) - n for s, n in (me.get("gone") or {}).items()}      # items he cannot use give nothing
             if kind in ("level", "new skill") and after.get("need"):      # with what his passives say about gem requirements
                 short_ = truth.unmet({long: after["need"].get(s) or 0 for s, long in ATTRIBUTES}, me["stats"] | {s: after.get(s) or 0 for s, _ in ATTRIBUTES}, (truth.skill_gem(idea["gem"]) or {}).get("melee"))
                 after = after | {"need": {s: short_[long][0] for s, long in ATTRIBUTES if long in short_}}
@@ -1459,10 +1464,13 @@ def advise(path, level, stage, boss):
     except (OSError, ET.ParseError, ValueError):
         return out | {"why_unknown": "This build file could not be read."}
     try:
-        me["stats"] = truth.measure(Path(facts["xml"]).read_text(encoding="utf-8"))["stats"]      # facts() asked the same, so this is kept
+        text = Path(facts["xml"]).read_text(encoding="utf-8")
+        seen = truth.measure(text)                           # facts() asked the same, so this is kept
+        me["stats"], me["unsure"] = truth.wearing(text, seen)
+        me["gone"] = {s: n for s, _ in ATTRIBUTES if me["stats"] and (n := (seen["stats"].get(s) or 0) - (me["stats"].get(s) or 0))}
     except truth.FAILED:
-        me["stats"] = {}
-    out["needs"] = list(facts["unusable"])
+        me["stats"], me["unsure"] = truth.usable_stats({}, None)
+    out["needs"] = facts["unusable"] + ([me["unsure"]] if me["unsure"] else [])
     out["notes"] = [t for t in (facts["penalty"]["why"], None if facts["area_known"] else facts["area_why"], *facts["warnings"]) if t]
     me["main"] = next((g for g in me["groups"] if g["skill"] == facts["main_skill"]), None)
     if me["main"] is None or about(me["main"]["skill"])["persistent"]:

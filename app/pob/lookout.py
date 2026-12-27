@@ -163,7 +163,7 @@ def character(given):
             return None, {}, None, found.get("why_unknown") or "This build could not be checked."
         text = Path(found["xml"]).read_bytes().decode("utf-8")
         summary = stage.measure(text)
-        return found | {"skill": summary.get("main_skill")}, summary["stats"], text, None
+        return found | {"skill": summary.get("main_skill"), "usable": stage.wearing(text, summary)}, summary["stats"], text, None
     except Exception:
         return None, {}, None, "This build could not be checked. Try again in a moment."
 
@@ -184,7 +184,7 @@ def read(build):
              "resist": dict.fromkeys((*ELEMENTS, "chaos")), "doubt": {}, "attributes": {a: (None, None) for a in ATTRIBUTES}, "spirit": None, "area_level": None, "area_known": False, "main_skill": None, "unusable": [], "notes": [], "worn": {}, "weapon": None, "skill": None}
     if not found:
         return facts
-    facts |= {"stats": stats, "class": named(found["ascendancy"], found["class"]), "area_level": found["area_level"], "area_known": found["area_known"], "main_skill": found["main_skill"], "skill": found["main_skill"] or (found.get("skill") if market.weapons_for(found.get("skill")) is not None else None), "unusable": list(found["unusable"]), "notes": list(found["warnings"]),
+    facts |= {"usable": found["usable"], "class": named(found["ascendancy"], found["class"]), "area_level": found["area_level"], "area_known": found["area_known"], "main_skill": found["main_skill"], "skill": found["main_skill"] or (found.get("skill") if market.weapons_for(found.get("skill")) is not None else None), "unusable": list(found["unusable"]), "notes": list(found["warnings"]),
               "attributes": {a: (stats.get(a.title()), stats.get(f"Req{a.title()}")) for a in ATTRIBUTES}, "spirit": stats.get("SpiritUnreserved")}
     if not found["area_known"]:
         facts["notes"].append(found.get("area_why") or "Your area is unknown, so this assumes the usual one for your level.")
@@ -508,9 +508,12 @@ def gem_text(facts):
     import stage
     skill, level = "Lightning Arrow", facts["level"]
     gem = next(gem for need, gem in DATA["gem_levels"] if level >= need)
-    can = stage.gem_level_now(skill, level, facts.get("stats"))
+    stats, unsure = facts.get("usable") or ({}, None)
+    if unsure:
+        return unsure
+    can = stage.gem_level_now(skill, level, stats)
     if can and can < gem:
-        return f"With your attributes {skill} can use gem level {can} now. Look for uncut gems of level {can} or lower that are above what you have. Level {gem} needs {stage.in_words(stage.gem_lacks(skill, gem, facts['stats']))}."
+        return f"With your attributes {skill} can use gem level {can} now. Look for uncut gems of level {can} or lower that are above what you have. Level {gem} needs {stage.in_words(stage.gem_lacks(skill, gem, stats))}."
     return f"At level {level} {skill} can use gem level {gem}. Look for uncut gems of level {gem} or lower that are above what you have."
 
 

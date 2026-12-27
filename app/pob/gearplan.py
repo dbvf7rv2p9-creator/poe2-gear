@@ -327,6 +327,7 @@ class Build:
         self.warnings, self.unread = self.about["notes"] + warnings, found["unread"]
         self.level, self.stats, self.skills, self.words = found["level"], found["stats"], found["skills"], found["words"]
         self.gear = {g["slot"]: g | {"mods": rows(g.get("mods"))} for g in found["gear"]}
+        self.usable, self.unsure = stage.usable_stats(found | {"gear": list(self.gear.values())}, found["worn"])      # for a gem of today
         self.unusable += [self.cannot_use(s) for s in dict.fromkeys(s for s, _ in lacking(found)) if s in self.gear and not any(self.gear[s]["base"] in x for x in self.unusable)]
         self.unusable += [f"Your gems: need {need:.0f} {what}, and you have {have:.0f} without what you cannot use." for (s, what), (need, have) in lacking(found).items() if s == "Gems" and what not in short(self.stats)]
         self.nodes, self.general = allocated(self.path)
@@ -363,6 +364,7 @@ class Build:
         self.snap, self.about, self.path, self.measured, self.warnings, self.unread = snap, snap.about, snap.path, False, snap.about["notes"], []
         head = root.find("Build")
         self.level, self.stats, self.enemy, self.unusable, self.words = snap.level, {}, None, None, stage.words(None)
+        self.usable, self.unsure = {}, None
         holder = root.find("Skills")
         sets = holder.findall("SkillSet") if holder is not None else []
         holder = next((x for x in sets if x.get("id") == root.find("Skills").get("activeSkillSet")), sets[0] if sets else holder)
@@ -1792,8 +1794,8 @@ def support_lacks(b, name):
     for a in ("Str", "Dex", "Int") if b.measured else ():
         if a in data.get(name, {"needs": ()})["needs"]:
             need = 5 * (1 + sum(x.get("support", False) and not x.get("off") and a in data.get(x["name"], {"needs": ()})["needs"] for g in b.skills if g.get("enabled", True) for x in g["gems"]))
-            if b.stats.get(a) is not None and need > b.stats[a]:
-                out.append(f"You have {b.stats[a]:.0f} {ATTRIBUTES[a]}. With one more of these supports you need {need}.")
+            if b.usable.get(a) is not None and need > b.usable[a]:
+                out.append(f"You have {b.usable[a]:.0f} {ATTRIBUTES[a]}. With one more of these supports you need {need}.")
     return out
 
 
@@ -1801,11 +1803,14 @@ def gem_plan(b, stage_, level, g, fits):
     """The skills and supports of this stage, in the order of the guide or note. gems.py ranks them."""
     own = [(x["gems"][0]["name"], []) for x in b.skills if x["gems"] and not x["gems"][0]["support"] and x["gems"][0]["name"] not in GRANTED | BASIC]
     wanted = list(dict(own).items()) if not fits else CAMPAIGN_GEMS if level < 65 else [(x["gems"][0]["name"], [s["name"] for s in x["gems"][1:] if s["support"]]) for x in g.skills if x["gems"] and x["gems"][0]["name"] not in GRANTED]
-    skills, supports = [], []
+    skills, supports, stats = [], [], b.usable if stage_ == "now" else b.stats
     for skill, links in wanted:
         top = allowed = stage.usable_gem_level(skill, level)
+        unsure = b.unsure if allowed and stage_ == "now" else None
+        if unsure:
+            top = allowed = None                             # no level is named that he may not be able to use
         place, mine, group = told(skill, "skill gem"), b.gem(skill), b.group(skill)
-        can = stage.gem_level_now(skill, level, b.stats) if stage_ == "now" else None
+        can = stage.gem_level_now(skill, level, stats) if stage_ == "now" and not unsure else None
         if can and can < allowed and (mine["level"] <= can if mine else can >= gem_data().get(skill, {"tier": 0})["tier"]):       # his attributes allow less than his level. A gem above that keeps its warning
             top = can
         held = bool(mine) and top != allowed and mine["level"] == top       # nothing higher today, and only his attributes are why
@@ -1813,15 +1818,15 @@ def gem_plan(b, stage_, level, g, fits):
         kind = (where(skill, "skill gem") or {}).get("uncut", "Uncut Skill Gem")
         need = f"{kind} (Level {top})" if top else None      # without a known level nothing is said about one
         aim = {"name": skill, "art": {"kind": "gem", "name": skill}, "have": bool(mine), "level_now": mine["level"] if mine else None, "level_aim": top, "level": stage.gem_asks(skill, top), "attributes": stage.gem_needs(skill, top),
-               "ready": ready, "spirit": spirit_costs().get(skill), "where": place, "level_from": told(need, "uncut gem") | {"name": need} if need and not held else None, "cost": no_price("Your gem has this level already.") if held else price(need) if need else no_price("It is not known which gem level you can use."), "held": held,
-               "next_aim": None if top == allowed else {"level": allowed, "text": f"{'Your attributes hold you back. ' if held else ''}Next aim: level {allowed}. It needs {stage.in_words(stage.gem_lacks(skill, allowed, b.stats))}."},
+               "ready": ready, "spirit": spirit_costs().get(skill), "where": place, "level_from": told(need, "uncut gem") | {"name": need} if need and not held else None, "cost": no_price("Your gem has this level already.") if held else price(need) if need else no_price("It is not known which gem level you can use."), "held": held, "unsure": unsure,
+               "next_aim": None if top == allowed else {"level": allowed, "text": f"{'Your attributes hold you back. ' if held else ''}Next aim: level {allowed}. It needs {stage.in_words(stage.gem_lacks(skill, allowed, stats))}."},
                "stand_in": f"Level {max(1, top - 2)} is enough to start. Its uncut gem is easier to find, and the skill is weaker until you raise it." if top and top > 2 else None, "links": [link("See your skills", "skills", skill)],
                "why": "Its gem level raises its damage, and it costs nothing to use the gems you find." if skill not in spirit_costs() else f"It works on its own once you set aside {spirit_costs()[skill]} Spirit."}
-        aim["missing"] = [f"You have {b.stats.get(a, 0):.0f} {n}. Level {top} needs {aim['attributes'][n]}." for a, n in ATTRIBUTES.items() if aim["attributes"].get(n, 0) > b.stats.get(a, 0)] if b.measured else None
+        aim["missing"] = [f"You have {stats.get(a, 0):.0f} {n}. Level {top} needs {aim['attributes'][n]}." for a, n in ATTRIBUTES.items() if aim["attributes"].get(n, 0) > stats.get(a, 0)] if b.measured else None
         if mine and top and mine["level"] > top:
             aim["note"] = f"Your file shows level {mine['level']}, which your character level cannot use yet."
         skills.append(aim)
-        if b.measured and top and stage_ == "now" and (lacks := stage.gem_lacks(skill, top, b.stats)) is not None:      # his passives can change what gems ask for
+        if b.measured and top and stage_ == "now" and (lacks := stage.gem_lacks(skill, top, stats)) is not None:      # his passives can change what gems ask for
             aim["missing"] = [f"You have {have:.0f} {n}. Level {top} needs {need}." for n, (need, have) in lacks.items()]
         have = {x["name"] for x in (group or {"gems": []})["gems"]}
         for name in links:

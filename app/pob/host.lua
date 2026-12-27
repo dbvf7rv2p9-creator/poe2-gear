@@ -561,9 +561,9 @@ local function worn_check()
 		for _, name in ipairs(off) do tab.slots[name]:SetSelItemId(0) end
 		if #off > 0 then recalc() end
 	until #off == 0
-	local r, out = {}, build.calcsTab.mainOutput
+	local r, out, rules = {}, build.calcsTab.mainOutput, gemRules({})
 	for _, name in ipairs(WANTED) do r[#r + 1] = found[name] end
-	r[#r + 1] = { slot = "Gems", level = 0, needs = { str = out.ReqStr or 0, dex = out.ReqDex or 0, int = out.ReqInt or 0 }, has = { str = out.Str or 0, dex = out.Dex or 0, int = out.Int or 0 } }
+	r[#r + 1] = { slot = "Gems", level = 0, rules = next(rules) and rules or nil, needs = { str = out.ReqStr or 0, dex = out.ReqDex or 0, int = out.ReqInt or 0 }, has = { str = out.Str or 0, dex = out.Dex or 0, int = out.Int or 0 } }
 	return r
 end
 function cmd.worn_check(a) open(a.xml); return { level = build.characterLevel, worn = worn_check() } end

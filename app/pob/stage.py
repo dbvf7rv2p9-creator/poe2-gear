@@ -690,6 +690,38 @@ def gem_level_now(name, level, stats):
     return 0 if gem else None
 
 
+def usable_stats(facts, worn):
+    """(his numbers with only the attributes he has without the items he cannot use, None), or ({}, what to fix first) when that is not known. For every
+    advice about a gem of today. worn: the engine's worn_check, the one judge of what he can use; its row "Gems" is counted after those items came off."""
+    gems, off = next((w for w in worn or () if w["slot"] == "Gems"), None), {w["slot"] for w in worn or () if w.get("off")}
+    gives = {str(i.get("slot")) for i in facts.get("gear") or [] if re.search("Strength|Dexterity|Intelligence|Attribute", " ".join(map(str, i.get("mods") or ())))}
+    open_ = [name for name, slot, _ in too_high(facts)[1] if slot not in off and (slot in gives or not gems)]      # too high, and still in the engine's numbers
+    if gems and not open_:
+        if not off:
+            return facts["stats"], None
+        return {k: v for k, v in facts["stats"].items() if not k.startswith("GemNeeds")} | {a: gems["has"][a.lower()] for a in ("Str", "Dex", "Int")} | (gems.get("rules") or {}), None
+    return {}, "It is not known which gem level you can use now. " + (f"First fix what you cannot use: {', '.join(open_)}." if open_ else "Your items could not be checked. Try again in a moment.")
+
+
+def wearing(text, summary, wait=True):
+    """usable_stats() of a prepared build and its summary. One more run of the engine for each build, and the answer is kept."""
+    key = hashlib.sha256(ANSWER + b"worn" + engine_version() + text.encode("utf-8")).hexdigest()
+    found = remembered(key)
+    if found is None and not wait:
+        raise Pending("Still being measured.")
+    if found is None:
+        try:
+            with Turn(), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "build.xml"
+                path.write_bytes(text.encode("utf-8"))
+                found = {"stats": {}, "worn": live.engine("worn_check", timeout=120, xml=str(path))["worn"]}
+            usable_stats(summary, found["worn"])             # an answer that cannot be read is not kept
+            keep(key, found)
+        except (*FAILED, LookupError, TypeError, AttributeError):
+            found = {"worn": None}
+    return usable_stats(summary, found["worn"])
+
+
 def in_words(lacks):
     return " and ".join(f"{need} {word} (you have {have:.0f})" for word, (need, have) in lacks.items())
 

@@ -540,7 +540,8 @@ def report(build, players=(), boss=None, part=None):
             pass
         return None
 
-    hard = there = saved = guide = None
+    hard = there = saved = guide = unsure = None
+    usable = {}
     others, history = [], []
     if me:
         view = {"me": me, "enemies": enemies, "config": stage.config_of(me["text"]), "area": area, "chosen": chosen, "level": level, "seen": plain}
@@ -578,6 +579,8 @@ def report(build, players=(), boss=None, part=None):
             found = also("your earlier levels", stage.measure, b["text"], enemies["plain"], view["config"], wait)
             if found:
                 history.append((number, numbers(found, None, None, None, None, stage.judge(found)[0])))
+        if skill:
+            usable, unsure = also("what you can use", stage.wearing, me["text"], plain, wait) or ({}, WAIT)
         pending = list(dict.fromkeys(pending))
 
     mine = numbers(plain, hard, there, area, chosen, skill)
@@ -587,9 +590,9 @@ def report(build, players=(), boss=None, part=None):
     wanted = goals(mine, level, at, area, plain["stats"], builds_on) if me else {}
     speak, doubt = plain.get("words") or stage.words(None), next((p["text"] for p in problems if not p["sure"]), None)
     allowed = stage.usable_gem_level(skill, level) if skill else None
-    today, own, held = stage.gem_level_now(skill, level, plain["stats"]) if allowed else None, mine["gem_level"] or 0, False
-    if allowed:
-        lacks = stage.in_words(stage.gem_lacks(skill, allowed, plain["stats"], known_only=True))
+    today, own, held = stage.gem_level_now(skill, level, usable) if allowed and not unsure else None, mine["gem_level"] or 0, False
+    if allowed and not unsure:
+        lacks = stage.in_words(stage.gem_lacks(skill, allowed, usable, known_only=True))
         if today and today < allowed and own <= today:       # a gem above it keeps its warning, and nobody is told to lower it
             held = own == today
             wanted["gem_level"] = (today, f"{NOW}. " + (f"Your attributes hold you back: level {allowed} needs {lacks}" if held else f"Next aim: level {allowed}, which your character level allows. It needs {lacks}"), "game data")
@@ -635,6 +638,8 @@ def report(build, players=(), boss=None, part=None):
             note = doubt
         elif planned:
             status, why = None, f"Your character level allows only {allowed}, so this is a planned build."
+        elif key == "gem_level" and allowed and unsure:
+            status, why = None, unsure
         elif key == "gem_level" and held:
             status, why = None, "Your attributes hold you back from a higher level."
         elif key in BESIDE:
@@ -671,7 +676,7 @@ def report(build, players=(), boss=None, part=None):
                "yours": cell(key, value, source_of(key, mine["estimated"]), missing, **more) | limit(mine),
                "guide": cell(key, his, source_of(key, guide[1].get("estimated") or () if guide else ()), no_guide, name=guide[0]["name"] if guide else None, level=guide[0]["level"] if guide else None,
                              at_your_level=plainly(moved), at_your_level_source="estimate" if moved is not None else None, at_your_level_means=MOVED if moved is not None else None) | limit(guide and guide[1]),
-               "need": cell(key, goal and goal[0], goal[2] if goal else "estimate", error or (no_evasion if key == "evasion" and builds_on != "evasion" else WHY_NO_GOAL.get(key, "The monster file or your own numbers are missing.")), means=goal and goal[1]),
+               "need": cell(key, goal and goal[0], goal[2] if goal else "estimate", error or (no_evasion if key == "evasion" and builds_on != "evasion" else unsure if key == "gem_level" and allowed and unsure else WHY_NO_GOAL.get(key, "The monster file or your own numbers are missing.")), means=goal and goal[1]),
                "players": [], "status": status, "held": key == "gem_level" and held, "compared": compared, "in_game": in_game(key, value, better, mine, lowered) if me else None,
                "why_unknown": None if status or compared else missing or why, "note": note, "link": {"text": "What helps", "page": "help", "id": topic},
                "series": [{"level": n, "value": plainly(v[key]), "source": source_of(key, v["estimated"])} for n, v in history if plainly(v[key]) is not None]}
