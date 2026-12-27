@@ -47,7 +47,7 @@ What players notice, newest first.
 - A sceptre's own Spirit no longer counts as proof that the campaign's Spirit rewards are in your file. When that is unclear, the app asks you to check.
 - With Chaos Inoculation there is no chaos resistance goal, no biggest chaos hit, and no advice to buy chaos resistance or a life flask. Look for, Market and Help ask for energy shield instead of Life. Planner no longer buys a little energy shield at the price of a lot of damage or resistance. Farming asks for energy shield, Help no longer suggests bleeding, and Skills suggests no gem that takes Life.
 - Planner no longer names a crafting recipe as a way to its item. The recipes made another item, often one your character can't use. You find all five on the Craft page.
-- Gear with "reduced Attribute Requirements" is no longer called unusable when you meet the lower requirement.
+- Gear with "reduced Attribute Requirements" is no longer called unusable when you meet the lower requirement. The same goes for Jarngreipr, with which Strength counts for melee weapons, and each weapon set is judged by its own weapon.
 - The app names the quarterstaff when a quarterstaff skill is used with a wand.
 - The app notices when its copy of Path of Building is damaged or a file is missing, for example after the PC went down, and offers the download again.
 

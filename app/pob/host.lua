@@ -595,10 +595,18 @@ end
 -- so it comes off before the others are looked at. Empty slots and his gems ("Gems") are in the list too. Leaves the open build changed.
 -- Every other place that can hold an item with attributes (the second weapon set, more rings, jewels) is judged the same way, but only the row
 -- "Gems" tells of it: `more` says that something came off there.
--- What this item asks of one attribute. The engine knows its lines, such as "30% reduced Attribute Requirements"; the base alone counts only when it did not say.
+-- What this item asks of one attribute, and which value of his counts for it. The item knows its own lines, such as "30% reduced Attribute Requirements"; the
+-- base alone counts only when it did not say. The engine's own "RequirementsOn" is no help: it calls the weapon of the set in use "Weapon 1", whichever set that is.
 local function asks(item, name, a, out)
-	local key = a:lower()
-	return out[a .. "RequirementsOn" .. name] or (item.requirements or {})[key .. "Mod"] or (item.base and item.base.req or {})[key] or 0
+	local db, key, weapon = build.calcsTab.mainEnv.player.modDB, a:lower(), item.base and item.base.weapon
+	if db:Flag(nil, "IgnoreAttributeRequirements") or a == "Str" and weapon and name:find("^Weapon 1") and db:Flag(nil, "IgnoreMainHandStrRequirement") then return 0 end
+	local own = (item.requirements or {})[key .. "Mod"] or (item.base and item.base.req or {})[key] or 0
+	return math.floor(own * (out[weapon and "GlobalWeaponAttributeRequirements" or "GlobalItemAttributeRequirements"] or 1))
+end
+local function counts(item, a, bare)
+	local kind = item and item.base and item.base.weapon and build.data.weaponTypeInfo[item.base.type]
+	if kind and kind.melee and build.calcsTab.mainEnv.player.modDB:Flag(nil, "StrengthSatisfiesMeleeWeaponsAndSkills") then return math.max(bare[a] or 0, bare.Str or 0) end
+	return bare[a] or 0
 end
 local function worn_check()
 	local tab, found, others, more = build.itemsTab, {}, {}, nil
@@ -619,7 +627,7 @@ local function worn_check()
 				row.off = row.level > build.characterLevel
 				for _, a in ipairs({ "Str", "Dex", "Int" }) do
 					local key = a:lower()
-					row.needs[key], row.has[key] = item and asks(item, name, a, out) or 0, bare[a] or 0
+					row.needs[key], row.has[key] = item and asks(item, name, a, out) or 0, counts(item, a, bare)
 					row.off = row.off or row.needs[key] > row.has[key]
 				end
 				found[name] = row
@@ -635,7 +643,7 @@ local function worn_check()
 					local need = asks(item, name, a, out)
 					if need > 0 and not bad then
 						bare = bare or calc({ repSlotName = name }, false)
-						bad = need > (bare[a] or 0)
+						bad = need > counts(item, a, bare)
 					end
 				end
 				if bad then off[#off + 1], more = name, true end

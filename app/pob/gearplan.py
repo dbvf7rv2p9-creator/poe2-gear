@@ -1738,7 +1738,7 @@ def gear_plan(b, stage_, level, todo):
             needs = {ATTRIBUTES[a.title()]: info[a] for a in ("str", "dex", "int") if info.get(a)}
             card |= {"keep": False, "aim": aim, "called": called(slot, aim["base"]), "art": {"kind": "base", "name": aim["base"]}, "level": info["level"], "attributes": needs, "step": buy and buy["step"], "why": buy["why"] if buy else trade_off(told_), "effects": told_["effects"], "gains": told_["gains"],
                      "losses": told_["losses"], "gives_up": told_.get("gives_up", []), "counted": "The numbers count only the must-haves, each at its lowest roll.", "stand_in": buy and buy["stand_in"], "where": rare_places(b, slot, aim["base"], level), "links": slot_links(slot, aim["search"]),
-                     "missing": [] if buy else [f"You have {b.stats.get(a, 0):.0f} {n}. This needs {needs[n]}." for a, n in ATTRIBUTES.items() if needs.get(n, 0) > b.stats.get(a, 0)] + ([f"You can wear it from level {info['level']}."] if info["level"] > b.level else [])}
+                     "missing": [] if buy else [f"You have {b.stats.get(a, 0):.0f} {n}. This needs {needs[n]}." for a, n in ATTRIBUTES.items() if needs.get(n, 0) > max(b.stats.get(a, 0), asked(b.facts, slot)["has"][a.lower()])] + ([f"You can wear it from level {info['level']}."] if info["level"] > b.level else [])}
             card["stand_in_text"] = card["stand_in"]["why"] if card["stand_in"] else "We tried one blue item with two of these lines. It does not clearly beat what you wear." if buy else None
         else:
             wears = slot in b.gear
