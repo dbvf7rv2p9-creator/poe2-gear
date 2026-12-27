@@ -11,7 +11,7 @@ MAIN = [{"main": True, "enabled": True, "gems": [{"name": "Lightning Arrow", "le
 
 
 class Farming(Case):
-    def checks(self, level=70, **stats):
+    def checks(self, level=70, area_level=None, **stats):
         """{what: (ok, text)} of the lines about the build, and the whole answer."""
         measured = {"level": level, "class": "Ranger", "ascendancy": None, "main_skill": "Lightning Arrow", "main_kind": "attack", "skills": MAIN, "gear": [], "warnings": [], "unread": [], "words": stage.words("attack"),
                     "stats": BUFFS | stats}
@@ -21,7 +21,7 @@ class Farming(Case):
         self.swap(progress, "enemy", lambda *_: None)
         path = live.STATE / "made up.xml"
         path.write_text(build(str(level)), encoding="utf-8")
-        got = progress.farming(str(path))
+        got = progress.farming({"path": str(path), "area_level": area_level})
         return {c["what"]: (c["ok"], c["text"]) for c in got["checks"] if c["what"] in ("build", "spirit")}, got
 
     def test_an_open_question_stands_beside_a_certain_fault(self):
@@ -57,6 +57,23 @@ class Farming(Case):
         repeat = next(g for g in got["goals"] if g["id"] == "repeat_bosses")
         self.assertEqual(repeat["state"], "later")
         self.assertTrue(any("level 90" in s for s in repeat["waiting_for"]))
+
+    def test_explicit_campaign_area_keeps_its_penalty_on_a_high_level_build(self):
+        _, got = self.checks(level=67, area_level=60, FireResist=58)
+        self.assertTrue(got["area_known"])
+        self.assertEqual(got["area_level"], 60)
+        self.assertEqual(got["state"], "campaign")
+        self.assertEqual(got["penalty"]["used"], -50)
+        self.assertTrue(all(r["area_level"] < 65 for r in got["now"]))
+        fire = next(c for c in got["checks"] if c["what"] == "fire")
+        self.assertIsNone(fire["ok"])
+
+    def test_explicit_and_inferred_maps_keep_the_map_penalty(self):
+        for area in (None, 65):
+            with self.subTest(area=area):
+                _, got = self.checks(level=67, area_level=area, FireResist=58)
+                self.assertEqual(got["penalty"]["used"], -60)
+                self.assertEqual(got["area_known"], area is not None)
 
     def test_enough_spirit_asks_nothing(self):
         self.assertEqual(self.checks(Spirit=30, SpiritUnreserved=0)[0], {"build": (True, "Every requirement and the Spirit of your buffs are met.")})

@@ -804,9 +804,7 @@ def farming(build, confirmed=()):
     error, me, skill, unusable, plain = None, None, None, [], None
     try:
         me = stage.prepare(build)
-        reached = me["area_level"] >= 65 or me["level"] >= 65        # one visit to a campaign area does not undo maps
-        if reached and me["area_level"] < 65:
-            me = stage.prepare(build, 65)                             # maps are judged with the penalty of maps
+        reached = me["area_level"] >= 65
         plain = stage.measure(me["text"], enemy(me["area_level"]))
         stage.confirm(me, plain)
         skill, unusable, _ = stage.judge(plain)
@@ -857,10 +855,10 @@ def farming(build, confirmed=()):
             out["waiting_for"].append("A build that can be read.")
         elif level < entry["from_level"]:
             out["waiting_for"].append(f"About character level {entry['from_level']} (our own planning mark, no source gives one).")
-        if entry.get("where", "map") == "map" and not error:
-            out["waiting_for"] += [] if reached else ["The end of the campaign."]
-            if not entry.get("repeat"):                               # repeating a tier he survives needs no perfect character
-                out["waiting_for"] += [x for x in (raise_first, fix_first) if x]
+        if not error and entry["area_level"] >= 65 and not reached:
+            out["waiting_for"].append("The end of the campaign.")
+        if entry.get("where", "map") == "map" and not error and not entry.get("repeat"):
+            out["waiting_for"] += [x for x in (raise_first, fix_first) if x]
         return out
 
     groups = {"now": [], "confirm": [], "next": [], "later": [], "not_for_you": []}
