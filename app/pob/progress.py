@@ -79,13 +79,30 @@ class Reference:
             return []
 
     def boss(self, name, area, level=None):
-        """A chosen boss. Bosses inside maps have the area's level; the others the level of their own fight nearest above the area."""
+        """A map boss scales with its area. For a fixed fight use only a known version."""
         row = next((b for b in self.bosses() if b["name"] == name), None)
-        out = {"name": str(name)[:60], "level": None, "life": None, "resist": None, "why_unknown": None}
-        if not row:
+        out = {"name": str(name)[:60], "level": None, "label": None, "versions": [], "life": None, "resist": None, "why_unknown": None}
+        if not row or not row["levels"]:
             return out | {"why_unknown": "No data for this boss. Choose a listed fight."}
-        own = row["levels"]
-        out["level"] = stage.area_number(level) or (max(area, own[0]) if row["kind"] in ("map", "deadly map") else next((n for n in own if n >= area), own[-1]))
+        own, chosen = row["levels"], stage.area_number(level)
+        repeat = REPEAT_LEVELS.get(name)
+        def label(n):
+            return f"{'Repeat' if n == repeat else 'Quest'} fight (area level {n})" if repeat else f"Area level {n}"
+        if row["kind"] in ("map", "deadly map"):
+            if level is None:
+                chosen = max(area, own[0])
+            elif chosen is None or chosen < own[0]:
+                return out | {"why_unknown": "No data for this fight at that level."}
+        else:
+            if len(own) > 1:
+                out["versions"] = [{"level": n, "label": label(n)} for n in own]
+                if chosen not in own:
+                    return out | {"why_unknown": "Choose a fight version."}
+            elif level is None:
+                chosen = own[0]
+            elif chosen not in own:
+                return out | {"why_unknown": "No data for this fight at that level."}
+        out |= {"level": chosen, "label": label(chosen)}
         try:
             import enemies
             m = enemies.monster(name, out["level"])
