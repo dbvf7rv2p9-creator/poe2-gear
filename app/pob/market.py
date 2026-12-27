@@ -1158,7 +1158,7 @@ def other_line(plain, words, base):
         local = any("(Local)" in site()[0][s]["text"] for s in resolve(words, base)["stats"])
         if local != (part[1].lower() == "local"):
             raise Problem(f"On this item type the line counts for {'the item itself' if local else 'your whole character'}, not for {'your whole character' if local else 'the item itself'}.")
-    if (pair := re.search(r"(\d+(?:\.\d+)?) to (\d+(?:\.\d+)?)", plain)) and float(pair[1]) > float(pair[2]):
+    if (pair := re.search(r"([+-]?\d+(?:\.\d+)?) to ([+-]?\d+(?:\.\d+)?)", plain, re.I)) and float(pair[1]) > float(pair[2]):
         raise Problem("The first number is higher than the second. Check what you typed.")
 
 

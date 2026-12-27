@@ -292,7 +292,9 @@ class NoSuggestion(Game):
         self.refused("is a percentage", add={"text": "55 increased Physical Damage"})
         local = any("(Local)" in market.site()[0][stat]["text"] for stat in market.resolve("#% increased Physical Damage", "Oak Club")["stats"])
         self.refused("line counts for", add={"text": f"55% increased Physical Damage ({'Global' if local else 'Local'})"})
-        self.refused("first number is higher", add={"text": "Adds 7 to 3 Fire Damage"})
+        for text in ("Adds 7 to 3 Fire Damage", "Adds 7 TO 3 Fire Damage", "Adds +7 to +3 Fire Damage"):
+            with self.subTest(text=text):
+                self.refused("first number is higher", add={"text": text})
         self.refused("which number", add={"text": "physical damage 35 70"})
         for text in ("9999999999999999999% increased Physical Damage", "2000000% increased Physical Damage"):
             self.refused("too large", add={"text": text})
