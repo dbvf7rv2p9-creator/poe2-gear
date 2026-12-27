@@ -22,7 +22,6 @@ What players notice, newest first.
 - A support without a known price is no longer advised for now when you lack the attributes for it.
 - The Gear page works again when Path of Building can't read one of your items. Tracker names every item you can't use yet.
 - "Why am I dying?" no longer blames critical hits or penetration when no hit is listed. It counts that chaos damage takes twice as much energy shield.
-- A damaged Path of Building download is noticed, and the app offers to load it again.
 - Passive tree shows the names and effects that points have for your class. For Witch, Druid, Shadow, Huntress, Duelist and Warrior some were wrong, and good points were not suggested.
 - "What is mine worth?" reads flasks and charms. A tier now counts among all rolls, not only those your item's level allows, and built-in lines have no tier.
 - "What is mine worth?" refuses an uncut gem whose name, level and item class contradict each other.
@@ -32,7 +31,6 @@ What players notice, newest first.
 - Craft now shows the warnings of every currency in its list, for example that a bone also removes a random line from a full item. Help says the same about Perfect and corrupted Essences.
 - Craft no longer promises that a Greater or Perfect orb only adds high lines. It names the exception and the item level the orb needs.
 - Look for names the gem level you can use now, when it knows your skill, and no longer lists items that are only a base for a recipe this version does not have.
-- The app notices when even one file of Path of Building is missing, and offers to load it again.
 - Gear shows the lines of your flasks and charms instead of an error.
 - Market says what is wrong when you note a price that is not above 0.
 - The button at the top says "Build and league", because the league is chosen there, too. After you choose another saved build, the app suggests the league you used last.
@@ -49,7 +47,7 @@ What players notice, newest first.
 - A sceptre's own Spirit no longer counts as proof that the campaign's Spirit rewards are in your file. When that is unclear, the app asks you to check.
 - With Chaos Inoculation there is no chaos resistance goal, no biggest chaos hit and no advice to buy chaos resistance.
 - The app names the quarterstaff when a quarterstaff skill is used with a wand.
-- If the PC goes down right after Path of Building was downloaded, the app notices the damaged copy and offers the download again.
+- The app notices when its copy of Path of Building is damaged or a file is missing, for example after the PC went down, and offers the download again.
 
 ## 0.1.0
 
