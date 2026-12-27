@@ -267,6 +267,20 @@ class NoSuggestion(Game):
         got = market.draft({"slot": "Weapon 1", "base": "Oak Club", "must": [], "add": {"text": "Reduced Attribute Requirements", "min": 15}}, build=self.BUILD)
         self.assertEqual(got["must"][0]["text"], "Reduced Attribute Requirements")
         self.assertEqual(asked(got["tiers"][0])["stats"][0]["filters"][0], {"id": "explicit.stat_19", "value": {"max": -15}})
+        for text in ("15% reduced Attribute Requirements", "-15% increased Attribute Requirements", "reduced attribute requirements 15", "attribute requirements"):
+            with self.subTest(text=text):
+                got = market.draft({"slot": "Weapon 1", "base": "Oak Club", "must": [], "add": {"text": text, "min": 15}}, build=self.BUILD)
+                self.assertEqual(asked(got["tiers"][0])["stats"][0]["filters"][0], {"id": "explicit.stat_19", "value": {"max": -15}})
+        for text in ("15% increased Attribute Requirements", "-15% reduced Attribute Requirements"):
+            self.refused("other way round: Reduced Attribute Requirements", add={"text": text})
+
+    def test_he_never_gets_the_opposite(self):
+        for text in ("55% reduced Physical Damage", "#% reduced Physical Damage", "-55% increased Physical Damage", "-55 physical damage", "  55% REDUCED physical damage"):
+            for least_ in (None, 40):
+                with self.subTest(text=text, least=least_):
+                    self.refused("other way round: Increased Physical Damage", add={"text": text, "min": least_})
+        self.refused("don't know a line", add={"text": "reduced physical damage"})
+        self.assertEqual(market.named("Adds 3 to 7 Fire Damage", "Oak Club")[0], "Added Fire Damage (average)")
 
     def test_the_true_reason(self):
         def why(base, listed):

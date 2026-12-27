@@ -1094,6 +1094,12 @@ def words_of(text):
 CANNOT = "{} can't normally have this line, so no search for it would find anything."
 
 
+def ways(words, base):
+    """{does it lower the number of the site?} of every tier of a line, as this item type can roll it."""
+    found = [resolve(t["text"], base) for stat in resolve(words, base)["stats"] for t in tiers(stat, base) or ()]
+    return {got["value"] < 0 for got in found if got and got["value"]}
+
+
 def named(text, base):
     """(name, wording, number in the text or None) of the line he means. Only what this item type can roll, so the search can find something."""
     can, plain = lines_of(base), " ".join(text.split())
@@ -1115,6 +1121,11 @@ def named(text, base):
             raise Problem(f"I don't know a line like this for {base}. Pick one from the list, or type it as it stands on an item.")
         found = fit[0]
     ends = [n for n in numbers(plain) if n]
+    # "reduced" is the same stat as "increased", and -23 the same as +23. Never search for the opposite of what he typed.
+    lower = (got["value"] < 0 if got["value"] else bool(got["turned"])) if got else True if ends and ends[0][0] < 0 else None
+    able = ways(can[found], base)
+    if lower is not None and able and lower not in able:
+        raise Problem(f"On this item type the line only comes the other way round: {found}. So there is no search for what you typed.")
     return found, can[found], abs(got["value"]) if got and got["value"] is not None else ends[0][0] if len(ends) == 1 else None
 
 
