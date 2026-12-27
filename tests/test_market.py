@@ -282,6 +282,23 @@ class NoSuggestion(Game):
         self.refused("don't know a line", add={"text": "reduced physical damage"})
         self.assertEqual(market.named("Adds 3 to 7 Fire Damage", "Oak Club")[0], "Added Fire Damage (average)")
 
+    def test_he_never_gets_another_line(self):
+        self.refused("plain number, not a percentage", add={"text": "3% to Level of all Melee Skills"})
+        self.refused("is a percentage", add={"text": "55 increased Physical Damage"})
+        local = any("(Local)" in market.site()[0][stat]["text"] for stat in market.resolve("#% increased Physical Damage", "Oak Club")["stats"])
+        self.refused("line counts for", add={"text": f"55% increased Physical Damage ({'Global' if local else 'Local'})"})
+        self.refused("first number is higher", add={"text": "Adds 7 to 3 Fire Damage"})
+        self.refused("which number", add={"text": "physical damage 35 70"})
+        for text in ("9999999999999999999% increased Physical Damage", "2000000% increased Physical Damage"):
+            self.refused("too large", add={"text": text})
+
+    def test_a_changed_minimum_is_checked(self):
+        rows = market.draft(CLUB, build=self.BUILD)["must"]
+        for bad in (-8, 2e6):
+            self.refused("from 0 on", must=[rows[0] | {"min": bad}])
+        got = market.draft(CLUB | {"must": [rows[0] | {"min": 0}], "nice": []}, build=self.BUILD)
+        self.assertEqual(got["must"][0]["min"], 0)
+
     def test_the_true_reason(self):
         def why(base, listed):
             (live.ENGINE / "Data/QueryMods.lua").write_text('return {\n\t["Explicit"] = {\n' + "".join(f'\t\t["{stat}"] = {{\n\t\t\t["{key}"] = {{\n\t\t\t}},\n\t\t}},\n' for stat, key in listed) + '\t},\n\t["Rune"] = {\n\t\t["17"] = {\n\t\t\t["Buckler"] = {\n\t\t\t},\n\t\t},\n\t},\n}\n')
@@ -334,7 +351,8 @@ class Links(Game):
         for recipe in recipes.RECIPES:
             if recipe["id"].endswith("-budget") and recipe["id"] != "bow-budget":
                 with self.subTest(recipe["id"]):
-                    self.assertEqual(recipe["finished"]["level"], recipe["item_level"])
+                    self.assertNotIn("level", recipe["finished"])          # the search asks for what he can wear at his level, not at the item level
+                    self.assertEqual(recipe["finished"]["item_level"], recipe["item_level"])
                     self.assertTrue(recipe["finished"]["must"])
                     self.assertIn(recipe["finished"]["base"], recipe["bases"])
 

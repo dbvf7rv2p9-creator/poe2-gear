@@ -326,6 +326,10 @@ class GemLevels(Case):
         self.assertEqual(self.plan(12, "now", Str=40, Dex=200)["missing"], ["You have 40 Strength. Level 12 needs 46."])
         self.assertIsNone(self.row(12, Str=46)["unfit"])
         self.assertEqual(stage.too_high(self.summary(12))[0], [])
+        both = self.summary(13)                                                              # a second copy that is switched off changes no word
+        both["skills"][0]["gems"][0].pop("corrupted")
+        both["skills"].append({"enabled": False, "gems": [{"name": ROUNDS, "level": 13, "corrupted": True}]})
+        self.assertNotIn("corrupted", " ".join(stage.judge(both)[1]))
         self.worn = []                                                                       # his attributes are not known: only the level is said
         self.assertEqual(self.row(13, Str=1)["unfit"], why)
         self.worn, self.bad = None, {}

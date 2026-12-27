@@ -201,7 +201,7 @@ def budget(id, title, kind, item_level, bases, luck, start, has, clash, essence,
         step("Use one Exalted Orb, then look", fill, enough, act("RARE #3", "Exalted Orb"), has=keep, tip="Don't use Chaos Orbs to fix it. They remove a random line."),
         step("Use a second Exalted Orb only if you still need something", fill, enough, act("RARE #4", "Exalted Orb", extra=True), has=keep),
         step("Use one more Exalted Orb for the last spot only if it is worth it", fill, enough, act("RARE #5", "Exalted Orb", extra=True), has=keep)], note=note,
-                finished={"kind": kind, "base": bases.split(" or ")[0].split(",")[0], "item_level": item_level, "level": item_level, "must": [{"text": text, "min": least} for text, least in must], "nice": nice})
+                finished={"kind": kind, "base": bases.split(" or ")[0].split(",")[0], "item_level": item_level, "must": [{"text": text, "min": least} for text, least in must], "nice": nice})
 
 
 LIFE = {"+# to maximum life": 0}

@@ -1028,6 +1028,9 @@ def known_ids():
     return frozenset(re.findall(r'\["id"\] = "([^"]+)"', read("TradeSiteStats.lua")))
 
 
+MOST = 1e6               # no line of an item reaches this
+
+
 def wants_rows(wants, base, level, measured=False):
     out = []
     for want in wants or ():
@@ -1036,6 +1039,9 @@ def wants_rows(wants, base, level, measured=False):
             least = want.get("min")
             if least is not None and (isinstance(least, bool) or not isinstance(least, (int, float)) or not math.isfinite(least)):
                 raise Problem("A minimum must be a number.")
+            before = want["tier_min"].get("good") if isinstance(want["tier_min"], dict) else None
+            if least is not None and least != before and not (-MOST if isinstance(before, (int, float)) and before < 0 else 0) <= least <= MOST:
+                raise Problem("The minimum must be a number from 0 on, such as 50." + (" This line lowers something, so type how much less you want at least." if want.get("turned") else ""))
             row_ = want | {"ids": safe, "on": bool(want.get("on") and want.get("matched") and safe)}
             if row_["on"] and least is None and want.get("numbered", True):
                 row_ |= {"on": False, "note": "Type a minimum to switch this on."}
@@ -1126,7 +1132,25 @@ def named(text, base):
     able = ways(can[found], base)
     if lower is not None and able and lower not in able:
         raise Problem(f"On this item type the line only comes the other way round: {found}. So there is no search for what you typed.")
+    other_line(plain, can[found], base)
     return found, can[found], abs(got["value"]) if got and got["value"] is not None else ends[0][0] if len(ends) == 1 else None
+
+
+def other_line(plain, words, base):
+    """Refuses what he typed when it is another line than the one found: percent for a plain number, the whole character for the item alone, or numbers that can't be."""
+    typed_, unit = [m for m in NUMBER.finditer(plain)], "%" in words
+    if typed_ and "#" in words:
+        after = [plain[m.end():].lstrip()[:1] == "%" for m in typed_]
+        if any(after) and not unit:
+            raise Problem(f"On this item type the line has a plain number, not a percentage: {words}.")
+        if unit and not any(after) and not plain[:typed_[0].start()].strip(" +-"):
+            raise Problem(f"On this item type the line is a percentage: {words}. Type it with %.")
+    if part := re.search(r"\((local|global)\)", plain, re.I):
+        local = any("(Local)" in site()[0][s]["text"] for s in resolve(words, base)["stats"])
+        if local != (part[1].lower() == "local"):
+            raise Problem(f"On this item type the line counts for {'the item itself' if local else 'your whole character'}, not for {'your whole character' if local else 'the item itself'}.")
+    if (pair := re.search(r"(\d+(?:\.\d+)?) to (\d+(?:\.\d+)?)", plain)) and float(pair[1]) > float(pair[2]):
+        raise Problem("The first number is higher than the second. Check what you typed.")
 
 
 def added(want, base, level, rows):
@@ -1136,12 +1160,18 @@ def added(want, base, level, rows):
         raise Problem("Type the line you want, or pick one from the list.")
     if len(text) > LONGEST:
         raise Problem("This is too long to be one line of an item.")
-    if least is not None and (isinstance(least, bool) or not isinstance(least, (int, float)) or not 0 <= least <= 1e6):
+    if least is not None and (isinstance(least, bool) or not isinstance(least, (int, float)) or not 0 <= least <= MOST):
         raise Problem("The minimum must be a number, such as 50. You can also leave it out.")
     if base not in bases():
         raise Problem("I don't know the item type yet, so I can't add a line.")
     name, words, number = named(text, base)
-    got, least = resolve(words, base), number if least is None else least
+    got = resolve(words, base)
+    if least is None:
+        if number is None and got["numbered"] and any(numbers(text)):
+            raise Problem("I can't tell which number you mean. Type the minimum in the field beside the line.")
+        if number is not None and not 0 <= number <= MOST:
+            raise Problem("The number is too large for a line of an item.")
+        least = number
     if any(stats_in(r, base) & set(got["stats"]) for r in rows):
         raise Problem(f"{name} is in the list already. Switch it on or change its number there.")
     made = row(name, got, base, level, least)

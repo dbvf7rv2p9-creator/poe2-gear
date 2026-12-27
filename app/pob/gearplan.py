@@ -775,7 +775,7 @@ def gear_diff(b, g):
 def reserved(b):
     """{skill: stage.spirit_cost()} of every aura, herald and lasting minion it has. Skills that come with the ascendancy cost nothing here."""
     first = [g["gems"][0] for g in b.skills if g.get("enabled", True) and g["gems"]]
-    return {gem["name"]: cost for gem in first if gem["name"] not in GRANTED and (cost := stage.gem_spirit(gem))}
+    return {gem["name"]: cost for gem in first if gem["name"] not in GRANTED and not gem.get("off") and (cost := stage.gem_spirit(gem))}
 
 
 def in_spirit(cost):

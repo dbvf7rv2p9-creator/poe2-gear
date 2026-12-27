@@ -952,7 +952,7 @@ def judge(summary):
     if found := spirit(summary):
         (unusable if found["sure"] else warnings).append(found["text"])
     gems, gear = too_high(summary)
-    fixed = {(g["name"], g.get("level")) for group in summary.get("skills") or [] for g in group["gems"] if stuck(g)}
+    fixed = {(g["name"], g.get("level")) for group in summary.get("skills") or [] if group.get("enabled", True) for g in group["gems"] if stuck(g) and not g.get("off")}
     if free := [g for g in gems if g[:2] not in fixed]:
         unusable.append(f"Gem level: character level {summary['level']} allows only {', '.join(f'{name} {allowed} (this file has {level})' for name, level, allowed in free)}.")
     if held := [g for g in gems if g[:2] in fixed]:
