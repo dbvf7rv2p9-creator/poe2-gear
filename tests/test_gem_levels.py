@@ -66,9 +66,11 @@ class GemLevels(Case):
             with self.subTest(name=name):
                 self.assertIsNone(stage.usable_gem_level(name, 48))
 
+    bad = {}                                                                                 # what corruption did to the gem
+
     def summary(self, level=12, **stats):
         return {"level": 48, "class": "Mercenary", "ascendancy": None, "main_skill": SKILL, "main_kind": "attack", "warnings": [], "gear": [], "config": {},
-                "stats": {"AverageDamage": 50, "TotalDPS": 40, "Str": 40, "Dex": 200, "Int": 7} | stats, "skills": [{"main": True, "enabled": True, "gems": [{"name": ROUNDS, "level": level, "support": False}]}]}
+                "stats": {"AverageDamage": 50, "TotalDPS": 40, "Str": 40, "Dex": 200, "Int": 7} | stats, "skills": [{"main": True, "enabled": True, "gems": [{"name": ROUNDS, "level": level, "support": False} | self.bad]}]}
 
     def test_a_level_that_is_too_high_is_a_problem(self):
         self.assertEqual(stage.too_high(self.summary(12))[0], [])
@@ -229,7 +231,7 @@ class GemLevels(Case):
         return [(i["level"], i.get("from_level")) for i in self.ideas if not i["have"]]
 
     def plan(self, gem_level, when, usable=None, unsure=None, **stats):
-        mine = {"name": ROUNDS, "level": gem_level, "support": False}
+        mine = {"name": ROUNDS, "level": gem_level, "support": False} | self.bad
         b = SimpleNamespace(skills=[{"gems": [mine]}], gem=lambda name: mine, group=lambda name: None, stats=stats, usable=stats if usable is None else usable, unsure=unsure, measured=bool(stats))
         return gearplan.gem_plan(b, when, 48, None, False)[0][0]
 
@@ -286,6 +288,38 @@ class GemLevels(Case):
             self.assertEqual((aim["level_aim"], len(aim["missing"]), aim["next_aim"]), (12, 2, None))
         self.assertEqual(self.plan(1, "now")["level_aim"], 12)                               # nothing is measured yet
         self.assertEqual(self.plan(1, "now", Str=46, Dex=46)["next_aim"], None)
+
+    def test_a_corrupted_gem_cannot_be_raised(self):
+        """Skills leaves it out. Tracker, Home and Planner name no higher level either, and say why."""
+        gem_, why = {"name": ROUNDS, "level": 3, "support": False, "corrupted": True}, "This gem is corrupted, so its level can't be raised."
+        self.bad = {"corrupted": True}
+        for stats in ({"Str": 200, "Dex": 200}, {"Str": 40, "Dex": 15}):
+            row = self.row(3, **stats)
+            self.assertEqual((row["need"]["value"], row["need"]["why_unknown"], row["status"], row["compared"], row["held"], row["corrupted"]), (None, why, None, None, False, True))
+            self.assertEqual(row["sentence"], f"Main skill gem level: 3. {why}")
+            self.assertNotIn("gem level", self.report["summary"]["text"])
+            for when in ("now", "next", "endgame"):
+                aim = self.plan(3, when, **stats)
+                self.assertEqual((aim["level_now"], aim["level_aim"], aim["next_aim"], aim["level_from"], aim["stand_in"], aim["held"], aim["corrupted"]), (3, 3, None, None, None, False, why))
+        self.worn = []                                                                       # what he wears could not be checked, and that no longer matters
+        self.assertEqual(self.row(3)["need"]["why_unknown"], why)
+        self.assertEqual(self.plan(3, "now", usable={}, unsure="Not known.", Str=1)["unsure"], None)
+        self.worn, self.bad = None, {"corrupted": True, "corrupt": 1}                        # the corruption added a level: 13 is allowed where 12 is
+        self.assertEqual((self.row(13, Str=60)["corrupted"], self.plan(13, "now", Str=60, Dex=200)["level_aim"], self.plan(13, "now", Str=60, Dex=200).get("note")), (True, 13, None))
+        self.assertIn("planned build", self.row(20, Str=60)["why_unknown"])                  # above what his level allows: the old warning
+        self.bad = {}
+        self.assertEqual((self.row(3, Dex=200, Str=60)["need"]["value"], self.plan(3, "now", Str=60, Dex=200)["corrupted"]), (12, None))
+        two = SimpleNamespace(skills=[{"gems": [gem_]}, {"gems": [{"name": ROUNDS, "level": 2}]}])
+        self.assertEqual(gearplan.Build.gem(two, ROUNDS)["level"], 2)                        # of two, the one that can be raised
+        self.assertEqual((gearplan.Build.gem(two, "Unheard-of Gem"), gearplan.Build.gem(SimpleNamespace(skills=two.skills[:1]), ROUNDS)), (None, gem_))
+
+    def test_the_file_says_that_a_gem_is_corrupted(self):
+        file = build().replace('<SkillSet id="1"/></Skills>', f'<SkillSet id="1"><Skill><Gem nameSpec="{ROUNDS}" level="3" corrupted="true" corruptLevel="0"/><Gem nameSpec="Made-up Strike" level="3" corrupted="false"/></Skill></SkillSet></Skills>')
+        found = stage.describe({"level": 48, "skills": [{"gems": [{"name": ROUNDS, "level": 3}, {"name": "Made-up Strike", "level": 3}]}], "gear": []}, file, {})
+        self.assertEqual([g.get("corrupted") for g in found["skills"][0]["gems"]], [True, None])
+        page = (POB / "app.html").read_text(encoding="utf-8")
+        self.assertIn('r.corrupted?["Corrupted"]', page)
+        self.assertIn("g.corrupted?div(", page)
 
     def test_look_for(self):
         self.swap(stage, "skill_gem", lambda name: stage.skill_gems()[ROUNDS])

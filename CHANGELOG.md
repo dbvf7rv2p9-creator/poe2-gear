@@ -8,6 +8,7 @@ What players notice, newest first.
 - Skills shows the text of a crossbow gem instead of the text of its shot. Skeletal minions, Spectre and some other gems that had no text have one now. A support gem with the same name as a skill shows its own text.
 - Parry and the basic sword and mace attacks name every weapon type they work with. Path of Building 0.27.0 does not say this for all of Parry, so there no weapon is named.
 - "What is mine worth?" never calls an item damaged because its name is new. It says that it doesn't know the name, and which known name is close. A known currency or gem with an item class or rarity that it can't have is no longer accepted.
+- Tracker, Home and Planner no longer name a higher level for a corrupted gem. Tracker and Planner say that it is corrupted.
 
 ## 0.1.0
 

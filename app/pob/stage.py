@@ -40,7 +40,7 @@ HIGHEST_AREA = 100
 KEEP = 300                # engine answers kept on disk
 IN_MEMORY = 60            # and in memory
 COPIES = 60               # prepared builds kept on disk
-ANSWER = b"5"             # change it when describe() adds something: older saved answers are not used then
+ANSWER = b"6"             # change it when describe() adds something: older saved answers are not used then
 PARALLEL = 3              # engine runs side by side; one while the game is open
 # The attacks every weapon has without a gem: the PlayerDefault gems in the engine's Data/Gems.lua, and bare hands.
 BASIC = {"Punch", "Bow Shot", "Crossbow Shot", "Dagger Stab", "Grenade", "Mace Strike", "Quarterstaff Strike", "Spear Stab", "Spear Throw", "Sword Slash"}
@@ -510,7 +510,7 @@ def said_level(text):
 
 def describe(summary, text, levels=None):
     """Adds what the engine leaves out and the file knows. groups: granted (by an item or the tree, so without a level to reach). Gems: corrupt (levels
-    from corruption), off. Gear: required_level, the highest of the engine, the item type and the text; missing when the engine gave none. unread: slots
+    from corruption), corrupted (nothing can raise it any more), off. Gear: required_level, the highest of the engine, the item type and the text; missing when the engine gave none. unread: slots
     with an item that the engine could not read. text may be a tree already; without levels those of the same items are used when they are known."""
     tree = parse(text) if isinstance(text, str) else text
     levels = (item_levels(None, summary, tree) or {}) if levels is None else levels
@@ -532,6 +532,8 @@ def describe(summary, text, levels=None):
         for gem, saved in zip(group["gems"], same.findall("Gem")):
             if number(saved.get("corruptLevel")):
                 gem["corrupt"] = number(saved.get("corruptLevel"))
+            if saved.get("corrupted") == "true":
+                gem["corrupted"] = True
             if saved.get("enabled") == "false":
                 gem["off"] = True
     page = in_use(items, "ItemSet", "activeItemSet")
@@ -807,6 +809,19 @@ def wearing(text, summary, wait=True):
 
 def in_words(lacks):
     return " and ".join(f"{need} {word} (you have {have:.0f})" for word, (need, have) in lacks.items())
+
+
+CORRUPTED = "This gem is corrupted, so its level can't be raised."
+
+
+def stuck(gem, allowed):
+    """Whether this gem is corrupted, so that no higher level may be named for it. One above what his character level allows is planned and keeps its warning."""
+    return bool(gem and gem.get("corrupted")) and not (allowed and own_level(gem) > allowed)
+
+
+def own_level(gem):
+    """Its level without what a corruption added."""
+    return gem["level"] - max(0, gem.get("corrupt") or 0)
 
 
 def main_gem(summary):

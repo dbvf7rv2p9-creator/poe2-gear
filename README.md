@@ -64,7 +64,6 @@ A pasted code does not update by itself. Paste a new one when your gear changes.
 - Known mistakes in this version:
   - Farming shows an open question about your Spirit in red, as if something were broken.
   - Skills says "Mana per use" where it should say per attack or per cast.
-  - Tracker and Planner can name a higher level for a corrupted gem, which cannot be raised.
 
 ## What it reads
 
