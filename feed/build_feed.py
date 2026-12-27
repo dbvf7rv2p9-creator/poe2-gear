@@ -58,10 +58,14 @@ def body(answer):
 
 
 def send(url, headers):
-    """(status, headers, bytes)"""
+    """(status, headers, bytes or a body error). Keep the headers even when the body is bad."""
     try:
         with build_opener(Stay).open(Request(url, headers=headers), timeout=20) as answer:
-            return answer.status, answer.headers, body(answer)
+            try:
+                data = body(answer)
+            except (OSError, HTTPException, ValueError) as exc:
+                data = exc
+            return answer.status, answer.headers, data
     except HTTPError as exc:
         exc.close()
         return exc.code, exc.headers, b""
@@ -106,17 +110,19 @@ class Site:
         self.bad += 1                                              # until proven good
         try:
             status, got, data = self.send(API + path, headers)
+            wait = self.pause(got)
+            if wait or status in (403, 429, 503):
+                self.stopped = f"the site asks for a pause (HTTP {status})"
+                self.not_before = self.clock() + (wait or HOUR)
+            age = re.search(r"\bmax-age=(\d{1,9})\b", got.get("Cache-Control") or "")
+            self.not_before = max(self.not_before, self.clock() + max(REST, min(DAY, int(age[1])) if age else 0))
+            if isinstance(data, Exception):
+                raise data
         except OSError as exc:
-            self.stopped = f"no connection ({type(exc).__name__})"
+            self.stopped = self.stopped or f"no connection ({type(exc).__name__})"
             raise Stopped(self.stopped) from None
         except HTTPException:
             raise ValueError("cut answer") from None
-        wait = self.pause(got)
-        if wait or status in (403, 429, 503):
-            self.stopped = f"the site asks for a pause (HTTP {status})"
-            self.not_before = self.clock() + (wait or HOUR)
-        age = re.search(r"\bmax-age=(\d{1,9})\b", got.get("Cache-Control") or "")
-        self.not_before = max(self.not_before, self.clock() + max(REST, min(DAY, int(age[1])) if age else 0))
         if status == 304 and etag:
             self.bad = 0
             return None, etag

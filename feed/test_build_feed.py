@@ -275,6 +275,32 @@ class Feed(unittest.TestCase):
                 self.assertEqual(len(self.site.asked), 2)
                 self.assertEqual(self.files()["Currency"]["checked"], self.now)
 
+    def test_oversized_answer_keeps_retry_after(self):
+        self.assertTrue(self.run_it()[0])
+        before = self.snapshot()
+
+        class Answer(io.BytesIO):
+            status, headers = 200, {"Retry-After": "7200"}
+
+        class OfflineSite(Site):
+            def __call__(self, url, headers):
+                self.asked.append((url, headers))
+                if url.endswith("/leagues"):
+                    return feed.send(url, headers)
+                return 500, {}, b""
+
+        self.site = OfflineSite()
+        with mock.patch.object(feed, "LIMIT", 10), mock.patch.object(feed, "build_opener") as opener:
+            opener.return_value.open.return_value = Answer(b"x" * 11)
+            self.assertFalse(self.run_it()[0])
+        self.assertEqual([url for url, _ in self.site.asked], [feed.API + "leagues"])
+        self.assertEqual(self.snapshot(), before)
+        self.site = Site()
+        self.run_it(hours=1)
+        self.assertEqual(self.site.asked, [])
+        self.assertTrue(self.run_it(hours=1)[0])
+        self.assertEqual(len(self.site.asked), 24)
+
     def test_never_more_requests_than_allowed(self):
         self.run_it()
         self.assertTrue(self.run_it(limit=5)[0])
