@@ -42,6 +42,20 @@ class Settings(Case):
 
 
 class Help(unittest.TestCase):
+    def test_death_conflicts_render_the_message_not_the_object(self):
+        render = re.search(r'd\.conflicts\?\.length\?note\((.*?)\):null', PAGE)[1]
+        self.assertEqual(render, 'd.conflicts.map(c=>c.text||c).join(" ")')
+
+    def test_socket_covers_more_than_runes(self):
+        definition = re.search(r'"Socket":"([^"]+)"', PAGE)[1]
+        self.assertIn("augment", definition.lower())
+        self.assertIn("Soul Core", definition)
+
+    def test_dps_is_not_limited_to_attacks(self):
+        definition = re.search(r'"Damage per second":"([^"]+)"', PAGE)[1]
+        self.assertIn("one second", definition)
+        self.assertIn("damage over time", definition)
+
     def test_the_sentences_for_these_settings(self):
         self.assertIn("PoE2DB", either("odds")[0])
         self.assertIn("not in this version", either("odds")[1])

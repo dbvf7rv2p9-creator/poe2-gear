@@ -961,7 +961,9 @@ def death(answers):
     given = dict(answers) if isinstance(answers, dict) else {}
     a, ask = _answers(given)
     types, hits, split, amount, debuffs, boss, place, mods = (a[k] for k in ("damage_types", "hits", "split", "amount", "debuffs", "boss", "place", "map_modifiers"))
-    at = a["area_level"] or (64 + a["map_tier"] if a["map_tier"] else None)
+    tier, area_level = a["map_tier"], a["area_level"]
+    base_map = 64 + tier if tier else None
+    at = area_level or base_map
     odd = []                                                          # answers that cannot both be right: they rule nothing out
     several = len(types or ()) > 1
     if several:
@@ -969,12 +971,18 @@ def death(answers):
     parts = {t: a[f"split_{t}"] if several else split or a[f"split_{t}"] for t in sorted(types or (), key=TYPES.index)}
     shape = [f"split_{t}" for t in parts] if several else ["split"]                                               # the questions about bars that fit him
     every = lambda *words: bool(parts) and set(parts.values()) <= set(words)                                      # true only when each bar is answered
-    if hits == "none" and ({*parts.values(), split} & HIT) or hits in ("one", "several") and every("only over time"):
-        odd.append(("hits", shape[0], "The number of hits and the split between hits and damage over time do not fit together. Look at both again."))
+    with_hits = HIT | {"mostly over time"}
+    hit_bar = next((key for key, part in zip(shape, parts.values()) if part in with_hits), "split" if split in with_hits else None)
+    if hits == "none" and hit_bar or hits in ("one", "several") and every("only over time"):
+        odd.append(("hits", hit_bar or shape[0], "The hit count and damage bars do not match. Check both again."))
         hits = split = None
         parts = dict.fromkeys(parts)
-    if place == "campaign" and (a["map_tier"] or (a["area_level"] or 0) > 65 or mods and mods != {"none of these"}) or place == "map" and a["area_level"] and a["area_level"] < 65:
-        odd.append(("place", "area_level", "The place does not fit the tier, the area level or the modifiers. Look at it again."))
+    if place == "campaign" and (tier or (area_level or 0) >= 65 or mods and mods != {"none of these"}) or place == "map" and area_level and area_level < 65:
+        other = "map_tier" if place == "campaign" and tier else "map_modifiers" if place == "campaign" and not (area_level and area_level >= 65) else "area_level"
+        odd.append(("place", other, "The place does not fit the tier, the area level or the modifiers. Look at it again."))
+        place = at = mods = None
+    elif place == "map" and base_map and area_level and not base_map <= area_level <= base_map + 2:  # irradiated and corrupted each add one (enemies.area)
+        odd.append(("map_tier", "area_level", "The waystone tier and area level do not match. Check both again."))
         place = at = mods = None
     needless = MAP_ONLY if place == "campaign" else ("area_level",) if a["map_tier"] else ("map_tier",) if a["area_level"] else ()     # one of the two is enough
     fitting = [k for q in QUESTIONS for k in (shape if q == "split" else [q])]

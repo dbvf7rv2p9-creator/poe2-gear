@@ -47,6 +47,33 @@ class Death(Case):
             with self.subTest(hits):
                 self.assertEqual(cause("stunned", damage_types=["fire"], sprinting="yes", **({"hits": hits} if hits else {}))["sure"], sure)
 
+    def test_no_hits_conflicts_with_any_split_that_includes_hits(self):
+        for suspect in ("mostly over time", "mostly hits", "only hits"):
+            with self.subTest(split=suspect):
+                answers = {"hits": "none", "damage_types": ["fire", "cold"],
+                           "split_fire": "only over time", "split_cold": suspect}
+                result = progress.death(answers)
+                self.assertEqual([c["questions"] for c in result["conflicts"]], [["hits", "split_cold"]])
+                self.assertNotEqual(cause("many_hits", **answers)["sure"], "ruled out")
+        for split in ("only over time", "not sure"):
+            self.assertFalse(progress.death({"hits": "none", "damage_types": ["cold"], "split": split})["conflicts"])
+
+    def test_impossible_waystone_area_pairs_are_not_used(self):
+        for tier, level in ((1, 82), (16, 79)):
+            with self.subTest(tier=tier, level=level):
+                answers = {"place": "map", "map_tier": tier, "area_level": level, "damage_types": ["fire"],
+                           "hits": "one", "split": "only hits", "map_modifiers": ["penetration"]}
+                result = progress.death(answers)
+                self.assertEqual([c["questions"] for c in result["conflicts"]], [["map_tier", "area_level"]])
+                self.assertNotEqual(cause("map_modifiers", **answers)["sure"], "likely")
+        for tier, level in ((1, 65), (1, 66), (1, 67), (16, 82)):
+            self.assertFalse(progress.death({"place": "map", "map_tier": tier, "area_level": level})["conflicts"])
+        self.assertFalse(progress.death({"place": "other", "map_tier": 1, "area_level": 80})["conflicts"])
+
+    def test_campaign_does_not_have_a_map_area_level(self):
+        self.assertTrue(progress.death({"place": "campaign", "area_level": 65})["conflicts"])
+        self.assertFalse(progress.death({"place": "campaign", "area_level": 64})["conflicts"])
+
     def test_answers_that_do_not_fit_prove_nothing(self):
         found = progress.death({"damage_types": ["fire"], "hits": "one", "place": "campaign", "map_tier": 7, "map_modifiers": ["critical hits"]})
         self.assertTrue(found["conflicts"])
