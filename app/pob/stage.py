@@ -659,8 +659,10 @@ FROM_ITEM = "This skill comes with an item or your tree, so there is no gem of i
 
 
 def from_item(summary):
-    """Whether his main skill is granted, so that no gem level may be named for it."""
-    return any(g.get("main") and g.get("granted") for g in summary.get("skills") or [])
+    """Whether his main skill is granted, so that no gem level may be named for it. A gem of his inside a granted skill is still his."""
+    group, gem = next((g for g in summary.get("skills") or [] if g.get("main") and g.get("granted")), None), main_gem(summary)
+    own = next((g for g in group["gems"] if not g.get("support")), None) if group else None
+    return bool(group) and (gem is None or own is None or data_name(gem["name"]) == data_name(own["name"]))
 
 
 def too_high(summary):

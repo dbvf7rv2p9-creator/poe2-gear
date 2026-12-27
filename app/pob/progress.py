@@ -413,8 +413,8 @@ def sentence(key, name, mine, goal, status, compared, why, points=None, later=No
         "gem_level": f"; you can use {asked} now." if goal[1].startswith(NOW) else f"; your character level allows {asked}."}[key]
 
 
-def summary_line(rows, fix, me, waiting, no_skill):
-    """What is behind, most important first and at most three, and what is fine."""
+def summary_line(rows, fix, me, waiting, no_skill, partly=False):
+    """What is behind, most important first and at most three, and what is fine. partly: something is not checked yet, or could not be."""
     if not me:
         return None
     by = {r["id"]: r for r in rows}
@@ -438,7 +438,7 @@ def summary_line(rows, fix, me, waiting, no_skill):
     fine = [(k, w) for k, w in fine if not any(w in t.split(" (")[0] for _, t in behind)]        # never behind and fine at once
     damage = by["dps"]["compared"]
     more = len(behind) - 3
-    text = f"Behind: {'; '.join(t for _, t in behind[:3])}{f'; and {more} more' if more > 0 else ''}." if behind else "Nothing is behind." if fine else "Nothing can be judged yet."
+    text = f"Behind: {'; '.join(t for _, t in behind[:3])}{f'; and {more} more' if more > 0 else ''}." if behind else "Nothing is behind so far, but not everything has been checked." if fine and partly else "Nothing is behind." if fine else "Nothing can be judged yet."
     text += f" Fine: {joined([w for _, w in fine])}." if fine else ""
     if damage and by["dps"]["in_game"] and not is_behind("dps"):
         text += f" Damage: {damage['text'].replace(' at your level', '')}, but it {by['dps']['in_game']['text']}."
@@ -761,7 +761,8 @@ def report(build, players=(), boss=None, part=None):
         bare = maps and any(guide[1][e] is not None and guide[1][e] < 75 for e in ELEMENTS)
         parts = ([about_it(guide[0]["unusable"]) + " So its damage may be too high."] if guide[0]["unusable"] else []) + (["Its gear text is incomplete, so its resistances are too low. Do not copy those."] if bare else [])
         caveat = "The guide is a plan, and this file does not work exactly as written. " + " ".join(parts) if parts else None
-    return {"error": error, "complete": not pending, "pending": pending, "summary": summary_line(rows, fix, me, later, None if skill else "your main skill is not known"), "fix_first": fix, "check": check, "words": speak, "unusable": unusable,
+    unchecked = any(x.startswith(stage.UNCHECKED) for x in unusable)
+    return {"error": error, "complete": not pending, "pending": pending, "summary": summary_line(rows, fix, me, later, None if skill else "your main skill is not known", bool(pending) or unchecked), "unchecked": unchecked, "fix_first": fix, "check": check, "words": speak, "unusable": unusable,
             "character": {"level": level, "class": me and me["class"], "ascendancy": me and me["ascendancy"], "main_skill": skill},
             "area": {"level": at, "known": bool(me and me["area_known"]), "why": me["area_why"] if me else "Area and stage unknown."},
             "stage": {"name": me and me["stage"], "means": None if not me else "Rares and bosses of a map without modifiers." if maps else "In the campaign, rares and act bosses of your area stand in for map rares and map bosses."},

@@ -435,7 +435,52 @@ class GemLevels(Case):
             path.write_text(page.format(f'<Skill enabled="true"{source}>{gem.format("Outer")}{gem.format("Inner")}</Skill>'), encoding="utf-8")
             groups = gems.read_build(path)["groups"]
             self.assertEqual([[a["name"] for a in g["active"]] for g in groups], [["Outer", "Inner"]])
-        self.assertIn('truth.data_name(a["name"]) == main for a in g["active"][1:]', (POB / "gems.py").read_text(encoding="utf-8"))
+
+    def test_only_the_chosen_skill_inside_a_gem_is_ranked(self):
+        """The engine shows one skill of a group. The others and the outer gem would get its numbers."""
+        self.swap(gems, "about", lambda n: {"tier": 1, "family": n, "persistent": False, "support": False, "lineage": False})
+        self.swap(stage, "usable_gem_level", lambda *a: 16)
+        self.swap(stage, "gem_level_now", lambda *a: 16)
+        self.swap(gems.rates, "price", lambda n: {"divine": None, "text": ""})
+        gem = lambda n: {"name": n, "level": 9, "quality": 0, "corrupted": False}
+        def ranked(names, **more):
+            group = {"at": 1, "skill": names[0], "active": [gem(n) for n in names], "supports": [], "corrupted": False} | more
+            return [i["gem"] for i in gems.level_ideas({"level": 70, "stats": {}, "groups": [group], "main": group, "spare": []}, "now", 70, {"skills": set(), "guide": False})]
+        self.assertEqual(ranked(["Alone"]), ["Alone"])
+        self.assertEqual(ranked(["Outer", "Inner"]), ["Inner"])
+        self.assertEqual(ranked(["Outer", "First", "Second"], chosen="Second"), ["Second"])
+        self.assertEqual(ranked(["Outer", "First", "Second"]), [])
+        self.assertEqual(gems.whose({}, {"skill": "Outer", "active": [gem("Outer"), gem("First"), gem("Second")], "chosen": "Second"}, {"shows": "TotalDPS"}), "Outer's Second")
+
+    def test_a_skill_inside_takes_a_socket(self):
+        self.swap(gems, "about", lambda n: {"family": n})
+        build = lambda n: {"groups": [{"at": 1, "active": [{}] * n, "supports": ["A", "B", "C", "D"], "corrupted": False}]}
+        change = {"supports": {1: ["A", "B", "C", "D", "E"]}}
+        self.assertIsNotNone(gems.adapted(change, build(1), build(1)))
+        self.assertIsNone(gems.adapted(change, build(2), build(2)))
+
+    def test_a_gem_of_his_inside_a_granted_skill(self):
+        group = {"main": True, "granted": True, "gems": [{"name": "Outer", "level": 1}, {"name": "Inner", "level": 12}]}
+        self.assertFalse(stage.from_item({"skills": [group], "main_skill": "Inner", "main_gem": "Inner"}))
+        self.assertTrue(stage.from_item({"skills": [group], "main_skill": "Outer", "main_gem": "Outer"}))
+
+    def test_a_corrupted_main_gem_in_look_for(self):
+        facts = {"level": 70, "main_skill": "Made-up Arrow", "usable": ({"Dex": 200}, None), "skill_stuck": True}
+        self.assertIn("is corrupted", lookout.gem_text(facts))
+        self.assertIn("is corrupted", lookout.gem_hint(facts, 16, "Made-up Arrow"))
+
+    def test_keep_needs_a_finished_test(self):
+        page = (POB / "app.html").read_text(encoding="utf-8")
+        self.assertIn('verdict:d.working?"Being tested":d.why_unknown?"Not tested":d.unranked?"Not ranked":"Keep"', page)
+        self.assertIn('o?.verdict||"Not tested"', page)
+        self.assertIn('d.unchecked?"Nothing is behind the goals so far, but not everything could be checked.', page)
+
+    def test_nothing_is_behind_needs_a_finished_check(self):
+        row = lambda key: {"id": key, "status": None, "compared": None, "in_game": None, "held": False, "yours": {"value": 1, "text": "1"}, "need": None}
+        rows = [row(k) for k in (*progress.ELEMENTS, "spirit", "dps", "hit", *progress.TIMES, "mana_seconds", "life", "pool", "evasion", "gem_level", "chaos")]
+        next(r for r in rows if r["id"] == "spirit")["status"] = "about right"
+        self.assertIn("Nothing is behind. Fine", progress.summary_line(rows, [], True, False, None)["text"])
+        self.assertIn("so far, but not everything has been checked", progress.summary_line(rows, [], True, False, None, True)["text"])
 
     def test_not_known_is_never_shown_as_nothing_to_get(self):
         self.assertIn("message:big?null:d.message||d.why_unknown", (POB / "app.html").read_text(encoding="utf-8"))

@@ -148,7 +148,9 @@ local function gems_test(a)
 	local base, view = {}, {}
 	for _, i in ipairs(a.groups) do
 		local g, hit = assert(list[i], "skill not socketed"), nil
-		for skill = 1, a.quiet[tostring(i)] and 0 or math.max(1, #(g.displaySkillList or {})) do
+		local quiet, chosen = a.quiet[tostring(i)], a.chosen == i and g.mainActiveSkill or nil      -- two skills in one gem: the one he chose, not the first
+		for n = chosen and not quiet and 0 or 1, quiet and 0 or math.max(1, #(g.displaySkillList or {})) do
+			local skill = n == 0 and chosen or n
 			for set = 1, 2 do
 				if not view[i] then
 					part(i, skill, set)
@@ -500,7 +502,7 @@ def adapted(change, start, now):
         gone, fresh = [n for n in old if n not in names], [n for n in names if n not in old]
         after = [n for n in there if n not in gone] + fresh
         families = [about(n)["family"] or n for n in after]
-        if set(gone) - set(there) or len(set(families)) < len(families) or len(after) > max(0 if have[at].get("granted") else 2 if have[at]["corrupted"] else SLOTS, len(there)):
+        if set(gone) - set(there) or len(set(families)) < len(families) or len(after) > max(0 if have[at].get("granted") else 2 if have[at]["corrupted"] else SLOTS + 1 - len(have[at].get("active") or [0]), len(there)):
             return None
         supports[at] = after
     return change | ({"supports": supports} if supports else {})
@@ -651,7 +653,10 @@ def cut_from(name):
 def level_ideas(me, stage, target_level, main_two):
     ideas = []
     for group in me["groups"]:
+        several = len(group["active"]) > 2 and not main_two["guide"]       # the engine shows one skill of a group, so only the chosen one can be judged
         for gem in group["active"][1:] if group.get("granted") else group["active"]:       # a skill from an item has no gem to raise
+            if several and gem["name"] != group.get("chosen") or len(group["active"]) > 1 and gem is group["active"][0] and not main_two["guide"]:
+                continue                                     # nor can the outer gem: how often it fires is not in the damage of the skill inside
             allowed, can = truth.usable_gem_level(gem["name"], me["level"]), truth.gem_level_now(gem["name"], me["level"], me["stats"])
             if allowed is None or about(gem["name"])["tier"] == 0:
                 continue                                     # an ascendancy skill grows by itself
@@ -832,7 +837,7 @@ def whose(me, group, base):
     """Whose damage a measurement shows: a new skill or a buff is judged by what it does for the main skill."""
     if group is None or base.get("shows") in (None, "none"):
         return me["main"]["skill"]
-    return f"{group['skill']}'s {group['active'][1]['name']}" if len(group["active"]) > 1 else group["skill"]
+    return f"{group['skill']}'s {group.get('chosen') or group['active'][1]['name']}" if len(group["active"]) > 1 else group["skill"]
 
 
 def effects(base, after, skill):
@@ -1506,7 +1511,7 @@ def order(build, stage="now", boss=None):
 
 
 def advise(path, level, stage, boss):
-    out = {"stage": stage, "items": [], "more": [], "done": [], "also_in_guide": {"title": "Also in the guide, effect not measured", "items": []}, "message": None, "guide": None, "guide_list": None, "needs": [], "notes": [], "enemy": None, "resist": None, "league": rates.head()["league"]}
+    out = {"stage": stage, "items": [], "more": [], "done": [], "also_in_guide": {"title": "Also in the guide, effect not measured", "items": []}, "message": None, "guide": None, "guide_list": None, "unranked": None, "needs": [], "notes": [], "enemy": None, "resist": None, "league": rates.head()["league"]}
     facts = truth.facts({"path": str(path), "level": level} if level else str(path))
     if not facts["ok"]:
         return out | {"why_unknown": facts["why_unknown"]}
@@ -1526,11 +1531,21 @@ def advise(path, level, stage, boss):
     out["needs"] = facts["unusable"] + ([me["unsure"]] if me["unsure"] else [])
     out["notes"] = [t for t in (facts["penalty"]["why"], None if facts["area_known"] else facts["area_why"], *facts["warnings"]) if t]
     main = truth.data_name(facts["main_skill"])
-    # First a group of its own; else the skill sits inside another gem, such as Fireball in Cast on Critical.
-    me["main"] = next((g for g in me["groups"] if main and truth.data_name(g["skill"]) == main), None) or next((g for g in me["groups"] if main and any(truth.data_name(a["name"]) == main for a in g["active"][1:])), None)
+    # The group he selected counts, also when the same skill is there twice. The skill can sit inside another gem, such as Fireball in Cast on Critical.
+    is_main, at = lambda name: bool(main) and truth.data_name(name) == main, next((g.get("index") for g in seen.get("skills") or [] if g.get("main")), None)
+    fit = [g for g in me["groups"] if any(is_main(a["name"]) for a in g["active"])]
+    alone = next((g for g in fit if is_main(g["skill"])), None)
+    guided = bool(alone) and facts["ascendancy"] == "Deadeye" and alone["skill"] in GUIDE_MAIN and any(g["skill"] == "Lightning Arrow" for g in me["groups"]) and GUIDES.is_dir()
+    me["main"] = alone if guided else next((g for g in fit if g["at"] == at), None) or alone or next(iter(fit), None)
     if me["main"] is None:
         return out | {"why_unknown": truth.FROM_ITEM + " Its supports can't be ranked here." if truth.from_item(seen) else "This build has no usable main skill, so its gems cannot be ranked. Socket an attack or a spell first."}
-    guided = facts["ascendancy"] == "Deadeye" and me["main"]["skill"] in GUIDE_MAIN and any(g["skill"] == "Lightning Arrow" for g in me["groups"]) and GUIDES.is_dir()
+    nested = not is_main(me["main"]["skill"])
+    if nested:
+        me["main"]["chosen"] = next(a["name"] for a in me["main"]["active"] if is_main(a["name"]))
+        out["unranked"] = f"{me['main']['chosen']} sits inside {me['main']['skill']}. Only its gem level is tested. Its supports, sockets and quality are not."
+        out["notes"].append(out["unranked"])
+    out["notes"] += [f"A higher level of {g['skill']} is not ranked, because Path of Building's damage does not show how often it triggers." for g in me["groups"] if len(g["active"]) > 1 and not guided and not g.get("granted")]
+    out["notes"] += [f"{g['skill']} holds more than one skill, so only the level of the one you chose as main skill can be tested there." for g in me["groups"] if len(g["active"]) > 2]
     ideas, title, wanted, target = [], None, {}, max(me["level"], {"now": 0, "next": me["level"] + 10, "endgame": 90}[stage])
     if guided:
         file, target, title = STAGES[stage_of(me["level"], stage)]
@@ -1540,17 +1555,17 @@ def advise(path, level, stage, boss):
             guided = False
             out["notes"].append("The saved guide could not be read, so only the engine's numbers count here.")
     else:
-        out["notes"].append(f"No saved guide fits a {facts['ascendancy'] or facts['class'] or 'character'} with {me['main']['skill']}, so only the engine's numbers count here.")
+        out["notes"].append(f"No saved guide fits a {facts['ascendancy'] or facts['class'] or 'character'} with {me['main'].get('chosen') or me['main']['skill']}, so only the engine's numbers count here.")
     if guided:
         out["guide"] = f"Lightning Arrow Deadeye, {title} setup, after Fubgun's guide"
         ideas = support_ideas(me, wanted, title) + skill_ideas(me, wanted, title, stage)
-    strong = [g for g in me["groups"] if g["skill"] in GUIDE_MAIN] if guided else [me["main"]]
-    ideas += level_ideas(me, stage, target, {"skills": {g["skill"] for g in strong}, "guide": guided}) + quality_ideas(me, guided)
+    strong = [g for g in me["groups"] if g["skill"] in GUIDE_MAIN] if guided else [] if nested else [me["main"]]
+    ideas += level_ideas(me, stage, target, {"skills": {g["skill"] for g in strong}, "guide": guided}) + ([] if nested else quality_ideas(me, guided))
     out["notes"] += [f"{g['skill']} is corrupted. Currency does not work on it, so no sockets, quality or level are advised for this gem." for g in me["groups"] if g["corrupted"] and not g.get("granted")]
     out["notes"] += [f"{g['skill']} comes with an item or your tree. There is no gem of it, so no sockets, quality or level are advised for it." for g in me["groups"] if g.get("granted")]
     enemy, other, enemy_text = cases(boss)
     never = lambda g: (*NEVER.get(g["skill"], ()), *(SACRIFICE if seen["stats"].get("ChaosInoculation") else ()))
-    job = {"cases": [enemy, other], "xml": facts["xml"], "home": me["main"]["at"], "groups": [g["at"] for g in me["groups"]], "quiet": {str(g["at"]): True for g in me["groups"] if g["skill"] in DEFENCE} or {"0": True},
+    job = {"cases": [enemy, other], "xml": facts["xml"], "home": me["main"]["at"], "chosen": me["main"]["at"] if nested else None, "groups": [g["at"] for g in me["groups"]], "quiet": {str(g["at"]): True for g in me["groups"] if g["skill"] in DEFENCE} or {"0": True},
            "scans": {}, "trials": {f"off {g['at']}": {"off": g["at"]} for g in me["groups"] if about(g["skill"])["persistent"]}}
     for n, idea in enumerate(ideas):
         if idea.get("from"):
@@ -1560,12 +1575,12 @@ def advise(path, level, stage, boss):
                 job["trials"][f"{n} {k}"] = trial
     for g in strong:
         job["trials"] |= uncounted_trials(me, g)
-    job["scans"]["mana"] = {"group": me["main"]["at"], "costly": True, "keep": [n for n in me["main"]["supports"] if n in CLEAR or n in UNCOUNTED], "never": never(me["main"]), "limit": 5} | ({"only": ["Heavy Projectiles II"]} if guided else {})
+    job["scans"] |= {} if nested else {"mana": {"group": me["main"]["at"], "costly": True, "keep": [n for n in me["main"]["supports"] if n in CLEAR or n in UNCOUNTED], "never": never(me["main"]), "limit": 5} | ({"only": ["Heavy Projectiles II"]} if guided else {})}
     for g in strong:
         keep = [n for n in g["supports"] if guided and n in CLEAR or n in UNCOUNTED]       # never offer to drop what the engine cannot see
         job["scans"] |= {f"lineage {g['at']}": {"group": g["at"], "lineage": True, "keep": keep, "never": never(g)},
                          f"plain {g['at']}": {"group": g["at"], "keep": keep, "never": never(g), "limit": 25}}
-    if not guided and 2 <= len(me["main"]["supports"]) < SLOTS and not me["main"]["corrupted"] and not me["main"].get("granted"):
+    if not guided and not nested and 2 <= len(me["main"]["supports"]) < SLOTS and not me["main"]["corrupted"] and not me["main"].get("granted"):
         job["scans"][f"more {me['main']['at']}"] = {"group": me["main"]["at"], "slots": SLOTS, "keep": [n for n in me["main"]["supports"] if n in UNCOUNTED], "never": never(me["main"]), "limit": 25}
     try:
         found = tidy(engine(job))
@@ -1593,7 +1608,7 @@ def advise(path, level, stage, boss):
         chosen = choose(ideas, me, found, sockets(path), notes)
         items = finish([*first, *(i for i in chosen if (i["gem"], i["skill"]) not in fixes or i["have"] is True)], me, found, stage, wanted)
         whole, other_skills = first_fixes(whole_build, me["worn"])
-        whole = whole or not_usable(whole_build, truth.usable_stats(whole_build, me["worn"], False)[0], me["worn"], me["main"]["skill"])
+        whole = whole or not_usable(whole_build, truth.usable_stats(whole_build, me["worn"], False)[0], me["worn"], me["main"].get("chosen") or me["main"]["skill"])
         held = defer(items, whole, other_skills)
         confirm(items, facts["xml"], me["main"]["skill"])
         either_or(items, free, me["open"])
@@ -1611,7 +1626,7 @@ def advise(path, level, stage, boss):
     if whole:
         out["message"] = f"Fix this first: {' '.join(whole)}"
     elif not any(i["group"] == "do now" for i in items):
-        out["message"] = f"Fix this first: {' '.join(held)}" if held else "No price is known for what would help, so nothing can be called cheap." if any(i["group"] == PRICELESS for i in items) else "Nothing cheap helps much right now."
+        out["message"] = f"Fix this first: {' '.join(held)}" if held else "No price is known for what would help, so nothing can be called cheap." if any(i["group"] == PRICELESS for i in items) else "No gem level that helps now was found. " + out["unranked"] if nested else "Nothing cheap helps much right now."
     return out
 
 
