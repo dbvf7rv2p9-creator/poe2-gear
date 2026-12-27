@@ -165,7 +165,7 @@ def character(given):
         summary = stage.measure(text)
         doubt = stage.spirit(summary)
         free = summary["stats"].get("SpiritUnreserved") if not doubt else -doubt["short"] if doubt["sure"] and doubt["short"] else None       # None: only the game knows
-        return found | {"skill": summary.get("main_skill"), "usable": stage.wearing(text, summary), "free_spirit": free}, summary["stats"], text, None
+        return found | {"skill": summary.get("main_skill"), "usable": stage.wearing(text, summary), "free_spirit": free, "spirit_open": bool(doubt) and free is None}, summary["stats"], text, None
     except Exception:
         return None, {}, None, "This build could not be checked. Try again in a moment."
 
@@ -187,7 +187,7 @@ def read(build):
     if not found:
         return facts
     facts |= {"usable": found["usable"], "class": named(found["ascendancy"], found["class"]), "area_level": found["area_level"], "area_known": found["area_known"], "main_skill": found["main_skill"], "skill": found["main_skill"] or (found.get("skill") if market.weapons_for(found.get("skill")) is not None else None), "unusable": list(found["unusable"]), "notes": list(found["warnings"]),
-              "attributes": {a: (stats.get(a.title()), stats.get(f"Req{a.title()}")) for a in ATTRIBUTES}, "spirit": found["free_spirit"]}
+              "attributes": {a: (stats.get(a.title()), stats.get(f"Req{a.title()}")) for a in ATTRIBUTES}, "spirit": found["free_spirit"], "spirit_open": found["spirit_open"]}
     if not found["area_known"]:
         facts["notes"].append(found.get("area_why") or "Your area is unknown, so this assumes the usual one for your level.")
     root = ET.fromstring(text)
@@ -282,6 +282,8 @@ def swap(facts, base, slot):
                 why.append(f"Your other gear or gems need {others:g} {name}. You would have {left:g}{took}, {others - left:g} short unless the new one gives it.")
         if facts["spirit"] is not None and lost["spirit"] > 0 and facts["spirit"] - lost["spirit"] < 0:
             why.append(f"You would be {lost['spirit'] - facts['spirit']:g} Spirit short after you take off {old['name']}, unless the new one gives it.")
+        elif facts.get("spirit_open") and lost["spirit"] > 0:
+            why.append(f"You lose {lost['spirit']:g} Spirit when you take off {old['name']}, unless the new one gives it. Check in the game that your buffs still fit.")
         if best is None or len(why) < len(best):
             best = why
     return out | {"now": not best, "why": best}

@@ -162,6 +162,19 @@ class Spirit(Case):
         self.assertEqual([c["ok"] for c in farm["checks"] if c["what"] in ("build", "spirit")], [True, None])
         self.assertIsNone(lookout.read(path)["spirit"])
 
+    def test_an_item_that_gives_spirit(self):
+        """Taking it off is never called safe while only the game knows how much he has free."""
+        slot, place = next((s, d["worn"][0]) for s, d in lookout.DATA["slots"].items() if s in lookout.SLOTS and len(d["worn"]) == 1)
+        base = {"level": 1, "implicit": "", "str": 0, "dex": 0, "int": 0}
+        facts = {"checked": True, "why_unknown": None, "level": 45, "attributes": dict.fromkeys(lookout.ATTRIBUTES, (50, 10)), "worn": {place: {"name": "Made-up Item", "base": base, "why_not": None, "gives": lookout.gives(["+30 to Spirit"])}}}
+        for spirit, open_, now, said in ((None, True, False, "You lose 30 Spirit"), (-10, False, False, "40 Spirit short"), (100, False, True, "")):
+            with self.subTest(said):
+                got = lookout.swap(facts | {"spirit": spirit, "spirit_open": open_}, base, slot)
+                self.assertEqual(got["now"], now)
+                self.assertIn(said, " ".join(got["why"]))
+        for facts in (self.facts(self.UNKNOWN, have=100, free=50), self.facts((HERALD, 30, {}), free=-30)):      # an unknown gem, or a file without the campaign
+            self.assertTrue(lookout.read(self.page(facts))["spirit_open"])
+
     def test_tracker_when_the_known_part_is_too_much(self):
         path = self.page(self.facts((HERALD, 130, {}), self.UNKNOWN, free=-180, level=70))
         got = progress.report(path)

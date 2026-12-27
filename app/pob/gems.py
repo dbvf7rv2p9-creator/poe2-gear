@@ -1526,9 +1526,7 @@ def advise(path, level, stage, boss):
         base = found["base"][str(me["main"]["at"])]
         free, own, notes = base.get("SpiritUnreserved") or 0, his_own(path, me["level"]) and bool(found["quests"]), []
         whole_build = truth.measure(Path(facts["xml"]).read_text(encoding="utf-8"))
-        me["open"], doubt = truth.open_spirit(whole_build), truth.spirit(whole_build)
-        if doubt and doubt.get("open") and not doubt["sure"]:
-            notes.append(doubt["text"])
+        me["open"] = truth.open_spirit(whole_build)          # the question itself stands in the notes already, with the other warnings
         needs = list(out["needs"])                           # Spirit stands here only when it is certain: stage.spirit()
         if problem := low_mana(base):
             needs.append(f"Mana: {problem}")
