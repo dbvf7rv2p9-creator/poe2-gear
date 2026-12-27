@@ -18,7 +18,7 @@ from collections import OrderedDict
 from functools import lru_cache
 import hashlib
 import json
-from math import ceil
+from math import ceil, floor
 import os
 from pathlib import Path
 import re
@@ -40,7 +40,7 @@ HIGHEST_AREA = 100
 KEEP = 300                # engine answers kept on disk
 IN_MEMORY = 60            # and in memory
 COPIES = 60               # prepared builds kept on disk
-ANSWER = b"4"             # change it when describe() adds something: older saved answers are not used then
+ANSWER = b"5"             # change it when describe() adds something: older saved answers are not used then
 PARALLEL = 3              # engine runs side by side; one while the game is open
 # The attacks every weapon has without a gem: the PlayerDefault gems in the engine's Data/Gems.lua, and bare hands.
 BASIC = {"Punch", "Bow Shot", "Crossbow Shot", "Dagger Stab", "Grenade", "Mace Strike", "Quarterstaff Strike", "Spear Stab", "Spear Throw", "Sword Slash"}
@@ -609,7 +609,7 @@ def unchecked(summary):
 
 @lru_cache(1)
 def skill_gems():
-    """{skill gem: {"asks": {gem level: the character level it needs}, "Str", "Dex", "Int": the shares of its attribute formula}} from the engine's own files.
+    """{skill gem: {"asks": {gem level: the character level it needs}, "Str", "Dex", "Int": the shares of its attribute formula, "melee"}} from the engine's own files.
     A gem is found by its name in Gems.lua, and its levels by the effect it names there, never by the name of an effect: crossbow ammunition has a second
     effect with the gem's name, the shot, which asks for nothing. Left out, so nothing is said about them: gems with one fixed level, and a name whose gems ask for different levels."""
     asks, out, unsure = {}, {}, set()
@@ -623,7 +623,7 @@ def skill_gems():
         levels = {n: need for n, need in asks.get(word.get("grantedEffectId"), {}).items() if n <= most}
         if word.get("gemType") == "Support" or most < 2 or not levels:
             continue
-        gem = out.setdefault(word["name"], {"asks": levels} | {a: int(word.get("req" + a) or 0) for a in ("Str", "Dex", "Int")})
+        gem = out.setdefault(word["name"], {"asks": levels} | {a: int(word.get("req" + a) or 0) for a in ("Str", "Dex", "Int")} | {"melee": bool(re.search(r"^\t\t\tmelee = true", body, re.M))})
         if gem["asks"] != levels:
             unsure.add(word["name"])
     return {name: gem for name, gem in out.items() if name not in unsure}
@@ -634,8 +634,8 @@ def skill_gem(name):
 
 
 def usable_gem_level(name, level):
-    """The highest natural level of this skill gem that a character level allows, or None when that is not known. Every page asks here.
-    Attributes are named beside it, not counted in: gem_needs() says what that gem level asks for."""
+    """The highest natural level of this skill gem that a character level allows, or None when that is not known. This is for later aims:
+    attributes are not counted in. What he can put in today is gem_level_now()."""
     gem = skill_gem(name)
     return max((n for n, need in gem["asks"].items() if need <= level), default=None) if gem else None
 
@@ -654,6 +654,44 @@ def gem_needs(name, gem_level):
         if need >= 8:
             out[word] = need
     return out
+
+
+def unmet(needs, stats, melee=False):
+    """{attribute: (what is needed, what he has)} of those needs {attribute: number} that his attributes do not meet, with what his passives and gear say about
+    gem requirements. None when an attribute that counts is not known."""
+    out, times = {}, stats.get("GemNeedsTimes", 1)
+    for word, need in needs.items():
+        need, have = floor(need * times), stats.get(word[:3])
+        if not need:
+            continue
+        if have is None:
+            return None
+        most = max(stats.get(a) or 0 for a in ("Str", "Dex", "Int")) if stats.get("GemNeedsHighest") else max(have, stats.get("Str") or 0) if melee and stats.get("GemNeedsMelee") else have
+        if need > most:
+            out[word] = need, have
+    return out
+
+
+def gem_lacks(name, gem_level, stats, known_only=False):
+    """unmet() of one natural level of this skill gem. known_only: pass over an attribute that is not known."""
+    return unmet({word: need for word, need in gem_needs(name, gem_level).items() if not known_only or stats.get(word[:3]) is not None}, stats, (skill_gem(name) or {}).get("melee"))
+
+
+def gem_level_now(name, level, stats):
+    """The highest natural level of this skill gem that he can put in today: his character level and the attributes he has allow it. 0: not even the first one.
+    None when it is not known, also when an attribute is not. Every advice for today asks here."""
+    gem = skill_gem(name)
+    for n in sorted((n for n, need in gem["asks"].items() if need <= level), reverse=True) if gem else ():
+        lacks = gem_lacks(name, n, stats or {})
+        if lacks is None:
+            return None
+        if not lacks:
+            return n
+    return 0 if gem else None
+
+
+def in_words(lacks):
+    return " and ".join(f"{need} {word} (you have {have:.0f})" for word, (need, have) in lacks.items())
 
 
 def main_gem(summary):

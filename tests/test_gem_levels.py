@@ -1,9 +1,11 @@
-"""The highest gem level a character can use: one answer on Home, Tracker, Planner and Skills, from the gem's own data. The engine files here are made up."""
+"""The highest gem level a character can use, by his level and by his attributes: one answer on Home, Tracker, Planner and Skills, from the gem's own data.
+The engine files here are made up."""
 from types import SimpleNamespace
 
 from common import Case, TEMP, app, build, live
 import gearplan
 import gems
+import lookout
 import progress
 import stage
 
@@ -72,29 +74,143 @@ class GemLevels(Case):
         self.assertEqual(stage.too_high(self.summary(12))[0], [])
         self.assertEqual(stage.too_high(self.summary(20))[0], [(ROUNDS, 20, 12)])
 
-    def row(self, **stats):
+    def test_attributes_count_for_today(self):
+        now = lambda **stats: stage.gem_level_now(ROUNDS, 48, stats)
+        self.assertEqual(stage.gem_needs(ROUNDS, 12), {"Strength": 46, "Dexterity": 46})
+        for want, have in ((12, {"Str": 200, "Dex": 200}), (12, {"Str": 46, "Dex": 46}), (11, {"Str": 45, "Dex": 46}), (4, {"Str": 40, "Dex": 15}), (4, {"Str": 200, "Dex": 13}), (3, {"Str": 200, "Dex": 12}), (2, {"Str": 0, "Dex": 0})):
+            with self.subTest(have=have):
+                self.assertEqual(now(**have), want)
+                self.assertEqual(stage.gem_lacks(ROUNDS, want, have), {})
+                if want < 12:
+                    self.assertTrue(stage.gem_lacks(ROUNDS, want + 1, have))
+        self.assertEqual(stage.gem_level_now(ROUNDS, 13, {"Str": 200, "Dex": 200}), 4)       # here his character level is the limit
+        self.assertEqual(stage.in_words(stage.gem_lacks(ROUNDS, 12, {"Str": 40, "Dex": 15})), "46 Strength (you have 40) and 46 Dexterity (you have 15)")
+
+    def test_unknown_attributes_are_not_guessed(self):
+        for stats in ({}, None, {"Str": 200}, {"Dex": 5}):
+            with self.subTest(stats=stats):
+                self.assertIsNone(stage.gem_level_now(ROUNDS, 48, stats))
+        self.assertEqual(stage.gem_level_now("Made-up Strike", 48, {"Str": 200}), 12)        # this gem asks for no Dexterity
+        for name in ("Made-up Double", "Made-up Gift", "Unheard-of Gem", None):
+            self.assertIsNone(stage.gem_level_now(name, 48, {"Str": 200, "Dex": 200, "Int": 200}))
+        need = self.row(1, Dex=None)["need"]
+        self.assertEqual((need["value"], need["means"]), (12, "the highest your character level allows. Level 12 also needs 46 Strength (you have 40)"))
+
+    def test_passives_that_change_what_gems_ask_for(self):
+        poor = {"Str": 40, "Dex": 15, "Int": 60}
+        self.assertEqual(stage.gem_level_now(ROUNDS, 48, poor | {"GemNeedsTimes": 0}), 12)
+        self.assertEqual(stage.gem_level_now(ROUNDS, 48, poor | {"GemNeedsTimes": .9}), 5)
+        self.assertEqual(stage.gem_level_now(ROUNDS, 48, poor | {"GemNeedsHighest": 1}), 12)
+        self.assertEqual(stage.gem_level_now(ROUNDS, 48, poor | {"GemNeedsMelee": 1}), 4)    # it is no melee skill
+
+    def row(self, gem_level=1, **stats):
         file = TEMP / "home/crossbow.xml"
         file.write_text(build(level="48", kind="Mercenary"), encoding="utf-8")
         self.addCleanup(file.unlink, missing_ok=True)
-        self.swap(stage, "measure", lambda *a, **k: self.summary(1, **stats))
+        self.swap(stage, "measure", lambda *a, **k: self.summary(gem_level, **stats))
         self.swap(stage, "confirm", lambda *a: None)
-        return next(r for r in progress.report(str(file))["rows"] if r["id"] == "gem_level")
+        self.report = progress.report(str(file))
+        return next(r for r in self.report["rows"] if r["id"] == "gem_level")
 
     def test_home_and_tracker(self):
-        need = self.row(Str=60)["need"]
+        row = self.row(Str=60)
+        need = row["need"]
+        self.assertEqual((row["status"], row["held"]), ("behind", False))
         self.assertEqual((need["value"], need["means"]), (12, "the highest your character level allows"))
-        need = self.row(Str=40, Dex=15)["need"]
-        self.assertEqual(need["value"], 12)
-        self.assertEqual(need["means"], "the highest your character level allows. Level 12 also needs 46 Strength (you have 40) and 46 Dexterity (you have 15)")
+        lacks = "46 Strength (you have 40) and 46 Dexterity (you have 15)"
+        row = self.row(Str=40, Dex=15)
+        self.assertEqual((row["need"]["value"], row["status"], row["held"]), (4, "behind", False))
+        self.assertEqual(row["need"]["means"], f"the highest you can use now. Next aim: level 12, which your character level allows. It needs {lacks}")
+        self.assertIn("you can use 4 now", row["sentence"])
+
+    def test_nothing_higher_today_is_not_done(self):
+        lacks = "46 Strength (you have 40) and 46 Dexterity (you have 15)"
+        row = self.row(4, Str=40, Dex=15)
+        self.assertEqual((row["need"]["value"], row["status"], row["held"]), (4, None, True))
+        self.assertEqual(row["need"]["means"], f"the highest you can use now. Your attributes hold you back: level 12 needs {lacks}")
+        self.assertIn("Your attributes hold back your gem level.", self.report["summary"]["text"])
+        self.assertNotIn("gem_level", self.report["summary"]["fine"])
+        self.assertFalse(self.row(12, Str=60)["held"])
+
+    def test_a_gem_above_what_he_can_use_keeps_its_warning(self):
+        lacks = "46 Strength (you have 40) and 46 Dexterity (you have 15)"
+        row = self.row(8, Str=40, Dex=15)
+        self.assertEqual((row["need"]["value"], row["held"], row["need"]["means"]), (12, False, f"the highest your character level allows. Level 12 also needs {lacks}"))
+        self.assertEqual(self.levels(8, "now", Str=40, Dex=15), [(12, None)])
+        self.assertEqual(self.plan(8, "now", Str=40, Dex=15)["level_aim"], 12)
+
+    def me(self, gem_level, stats):
+        group = {"at": 1, "skill": ROUNDS, "active": [{"name": ROUNDS, "level": gem_level, "quality": 0, "corrupted": False}], "supports": [], "granted": False, "corrupted": False}
+        return {"level": 48, "groups": [group], "main": group, "spare": [], "stats": stats}
+
+    def levels(self, gem_level, when, **stats):
+        self.ideas = gems.level_ideas(self.me(gem_level, stats), when, 58, {"skills": {ROUNDS}, "guide": False})
+        return [(i["level"], i.get("from_level")) for i in self.ideas if not i["have"]]
+
+    def plan(self, gem_level, when, **stats):
+        mine = {"name": ROUNDS, "level": gem_level, "support": False}
+        b = SimpleNamespace(skills=[{"gems": [mine]}], gem=lambda name: mine, group=lambda name: None, stats=stats, measured=bool(stats))
+        return gearplan.gem_plan(b, when, 48, None, False)[0][0]
+
+    def test_skills_offers_the_step_for_today(self):
+        self.assertEqual(self.levels(1, "now", Str=40, Dex=15), [(4, None), (12, None)])
+        today, later = self.ideas
+        self.assertEqual((today["parts"], today["change"]["level"], today["alone"]["level"]), ([("Uncut Skill Gem (Level 4)", 1)], 4, 4))
+        self.assertIn("Uncut Skill Gem (Level 4)", today["where"])
+        self.assertIn("the highest level your attributes allow today", today["why"])
+        self.assertIn("today you can use level 4 at most", later["why"])
+        self.assertEqual((today.get("today"), later["today"]), (None, f"level/{ROUNDS} level 4/{ROUNDS}"))
+        self.assertEqual(self.levels(4, "now", Str=40, Dex=15), [(12, None)])
+        self.assertIn("Your attributes hold you back", self.ideas[-1]["why"])
+        self.assertEqual(self.levels(1, "next", Str=40, Dex=15), [(4, None), (12, None), (14, 58)])
+        self.assertEqual([i.get("today") for i in self.ideas], [None] * 3)                   # the order of later aims stays as it is
+        self.assertEqual(self.levels(1, "endgame", Str=40, Dex=15), [(4, None), (12, None), (20, 90)])
+        for stats in ({}, {"Str": 46, "Dex": 46}):
+            self.assertEqual(self.levels(1, "now", **stats), [(12, None)])
+
+    def test_the_step_for_today_is_not_hidden(self):
+        item = lambda name, group, score, today=None: {"id": name, "name": name, "for": "x", "kind": "level", "group": group, "when": None, "need": False, "_score": score, "_slot": 0, "_today": today}
+        items = [item(f"later {n}", "save up for", 50 - n, f"step {n}") for n in range(6)] + [item(f"step {n}", gems.PRICELESS, 9 - n) for n in range(6)] + [item(f"other {n}", "save up for", 20 - n) for n in range(4)]
+        shown, more = [[i["id"] for i in part] for part in gems.ranked(items)[:2]]
+        self.assertEqual((len(shown), len(shown) + len(more), len({*shown, *more})), (gems.SHOWN, 16, 16))
+        self.assertEqual([i for i in shown if i.startswith("later") and i.replace("later", "step") not in shown], [])
+        self.assertTrue({f"step {n}" for n in range(6)} <= {*shown})
+        plain = [i | {"_today": None} for i in items]
+        self.assertEqual([i["id"] for i in gems.ranked(plain)[0]], [f"later {n}" for n in range(6)] + ["other 0", "other 1"])
+
+    def test_a_new_skill_is_one_for_today(self):
+        me = self.me(1, {"Str": 40, "Dex": 15}) | {"groups": [], "main": None}
+        wanted = {ROUNDS: {"links": (), "inside": ("Made-up Strike",)}}
+        level = lambda when: [(i["level"], i["parts"], i["change"]["inside"]) for i in gems.skill_ideas(me, wanted, "early", when)]
+        self.assertEqual(level("now"), [(4, [("Uncut Skill Gem (Level 4)", 1)] * 2, [("Made-up Strike", 4)])])
+        self.assertEqual(level("next"), [(12, [("Uncut Skill Gem (Level 12)", 1)] * 2, [("Made-up Strike", 12)])])
+
+    def test_planner(self):
+        now = self.plan(1, "now", Str=40, Dex=15)
+        self.assertEqual((now["level_aim"], now["level"], now["missing"], now["held"], now["level_from"]["name"]), (4, 10, [], False, "Uncut Skill Gem (Level 4)"))
+        self.assertEqual(now["next_aim"], {"level": 12, "text": "Next aim: level 12. It needs 46 Strength (you have 40) and 46 Dexterity (you have 15)."})
+        held = self.plan(4, "now", Str=40, Dex=15)
+        self.assertEqual((held["level_aim"], held["held"], held["level_from"]), (4, True, None))
+        self.assertIn("Your attributes hold you back", held["next_aim"]["text"])
+        for when in ("next", "endgame"):
+            aim = self.plan(1, when, Str=40, Dex=15)
+            self.assertEqual((aim["level_aim"], len(aim["missing"]), aim["next_aim"]), (12, 2, None))
+        self.assertEqual(self.plan(1, "now")["level_aim"], 12)                               # nothing is measured yet
+        self.assertEqual(self.plan(1, "now", Str=46, Dex=46)["next_aim"], None)
+
+    def test_look_for(self):
+        self.swap(stage, "skill_gem", lambda name: stage.skill_gems()[ROUNDS])
+        self.assertIn("can use gem level 4 now", lookout.gem_text({"level": 48, "stats": {"Str": 40, "Dex": 15}}))
+        for stats in ({"Str": 46, "Dex": 46}, {}):
+            self.assertIn("can use gem level 12. Look", lookout.gem_text({"level": 48, "stats": stats}))
 
     def test_skills_and_planner_say_the_same(self):
         group = {"at": 1, "skill": ROUNDS, "active": [{"name": ROUNDS, "level": 1, "quality": 0, "corrupted": False}], "supports": [], "granted": False, "corrupted": False}
-        me = {"level": 48, "groups": [group], "main": group, "spare": []}
+        me = {"level": 48, "groups": [group], "main": group, "spare": [], "stats": {"Str": 200, "Dex": 200}}
         ideas = {when: [(i["level"], i.get("from_level")) for i in gems.level_ideas(me, when, 58, {"skills": {ROUNDS}, "guide": False})] for when in ("now", "next", "endgame")}
         self.assertEqual(ideas, {"now": [(12, None)], "next": [(12, None), (14, 58)], "endgame": [(12, None), (20, 90)]})
         mine = {"name": ROUNDS, "level": 1, "support": False}
-        b = SimpleNamespace(skills=[{"gems": [mine]}, {"gems": [{"name": "Made-up Gift", "level": 1, "support": False}]}], gem=lambda name: mine if name == ROUNDS else None, group=lambda name: None, stats={"Str": 40, "Dex": 200}, measured=True)
+        b = SimpleNamespace(skills=[{"gems": [mine]}, {"gems": [{"name": "Made-up Gift", "level": 1, "support": False}]}], gem=lambda name: mine if name == ROUNDS else None, group=lambda name: None, stats={"Str": 200, "Dex": 200}, measured=True)
         rounds, gift = gearplan.gem_plan(b, "now", 48, None, False)[0]
-        self.assertEqual((rounds["level_aim"], rounds["level"], rounds["attributes"]), (12, 46, {"Strength": 46, "Dexterity": 46}))
-        self.assertEqual(rounds["missing"], ["You have 40 Strength. Level 12 needs 46."])
+        self.assertEqual((rounds["level_aim"], rounds["level"], rounds["attributes"], rounds["missing"]), (12, 46, {"Strength": 46, "Dexterity": 46}, []))
         self.assertEqual((gift["level_aim"], gift["level_from"], gift["cost"]["divine"], gift["missing"]), (None, None, None, []))

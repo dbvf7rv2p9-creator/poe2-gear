@@ -90,6 +90,15 @@ local function pick(out)
 	return r
 end
 local function plain(s) return s and StripEscapes(tostring(s)) or nil end
+-- What changes the attributes his skill gems ask for. Only written when something does; stage.gem_lacks() reads it.
+local function gemRules(r)
+	local db, mult = build.calcsTab.mainEnv.player.modDB, build.calcsTab.mainOutput.GlobalGemAttributeRequirements or 1
+	if db:Flag(nil, "IgnoreAttributeRequirements") then mult = 0 end
+	if mult ~= 1 then r.GemNeedsTimes = mult end
+	if db:Flag(nil, "GemAttributeRequirementsSatisfiedByHighestAttribute") then r.GemNeedsHighest = 1 end
+	if db:Flag(nil, "StrengthSatisfiesMeleeWeaponsAndSkills") then r.GemNeedsMelee = 1 end
+	return r
+end
 
 local function groups()
 	local r = {}
@@ -146,7 +155,7 @@ local function summary()
 			local types = skill and skill.skillTypes or {}
 			return types[SkillType.Attack] and "attack" or types[SkillType.Spell] and "spell" or "other"
 		end)(),
-		passives_used = used, ascendancy_used = asc, stats = pick(out), skills = groups(), gear = gear(), warnings = warnings,
+		passives_used = used, ascendancy_used = asc, stats = gemRules(pick(out)), skills = groups(), gear = gear(), warnings = warnings,
 		config = build.configTab.input }
 end
 local function delta(base, new)
@@ -563,7 +572,7 @@ function cmd.plan_facts(a)
 	open(a.xml)
 	local db, out = build.calcsTab.mainEnv.player.modDB, build.calcsTab.mainOutput
 	local r = summary()
-	r.stats, r.resist, r.attribute_nodes = look(out), {}, {}
+	r.stats, r.resist, r.attribute_nodes = gemRules(look(out)), {}, {}
 	for _, e in ipairs(ELEMENTS) do
 		local rows = {}
 		for _, m in ipairs(db:Tabulate("BASE", nil, unpack(e == "Chaos" and { "ChaosResist" } or { e .. "Resist", "ElementalResist" }))) do

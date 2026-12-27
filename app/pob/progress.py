@@ -360,6 +360,9 @@ def compare(key, mine, guide):
     return {"is": word, "percent": percent, "good": (percent > 0) == (ROWS[key][2] == "higher"), "text": f"{abs(percent)}% {said} the guide's plan at your level"}
 
 
+NOW = "the highest you can use now"      # the gem level his attributes allow, when they allow less than his character level
+
+
 def sentence(key, name, mine, goal, status, compared, why, points=None, later=None):
     """At most 20 words."""
     if why == TOO_WEAK:
@@ -385,7 +388,7 @@ def sentence(key, name, mine, goal, status, compared, why, points=None, later=No
         "spirit": f", but your buffs need {asked}." if status == "behind" else f", enough for the {asked} your buffs need.",
         "mana_seconds": f"; {'aim for' if goal[0] == MANA_GOAL else 'a fight with a rare can take'} about {asked}.",
         "evasion": f"; about {asked} evades half of the ordinary hits here.",
-        "gem_level": f"; your character level allows {asked}."}[key]
+        "gem_level": f"; you can use {asked} now." if goal[1].startswith(NOW) else f"; your character level allows {asked}."}[key]
 
 
 def summary_line(rows, fix, me, waiting, no_skill):
@@ -419,6 +422,8 @@ def summary_line(rows, fix, me, waiting, no_skill):
         text += f" Damage: {damage['text'].replace(' at your level', '')}, but it {by['dps']['in_game']['text']}."
     if not damage:
         text += " Damage is still being compared." if waiting else f" Damage is not compared: {no_skill or 'no matching guide near your level'}."
+    if by["gem_level"]["held"]:
+        text += " Your attributes hold back your gem level."
     return {"text": text[0].upper() + text[1:], "behind": [{"rows": k, "text": t} for k, t in behind[:3]], "more_behind": max(0, more), "fine": [k for k, _ in fine], "fix_first": len(fix)}
 
 
@@ -582,9 +587,14 @@ def report(build, players=(), boss=None, part=None):
     wanted = goals(mine, level, at, area, plain["stats"], builds_on) if me else {}
     speak, doubt = plain.get("words") or stage.words(None), next((p["text"] for p in problems if not p["sure"]), None)
     allowed = stage.usable_gem_level(skill, level) if skill else None
+    today, own, held = stage.gem_level_now(skill, level, plain["stats"]) if allowed else None, mine["gem_level"] or 0, False
     if allowed:
-        lacks = [f"{n} {word} (you have {have:.0f})" for word, n in stage.gem_needs(skill, allowed).items() if (have := plain["stats"].get(word[:3])) is not None and have < n]
-        wanted["gem_level"] = (allowed, "the highest your character level allows" + (f". Level {allowed} also needs {' and '.join(lacks)}" if lacks else ""), "game data")
+        lacks = stage.in_words(stage.gem_lacks(skill, allowed, plain["stats"], known_only=True))
+        if today and today < allowed and own <= today:       # a gem above it keeps its warning, and nobody is told to lower it
+            held = own == today
+            wanted["gem_level"] = (today, f"{NOW}. " + (f"Your attributes hold you back: level {allowed} needs {lacks}" if held else f"Next aim: level {allowed}, which your character level allows. It needs {lacks}"), "game data")
+        else:
+            wanted["gem_level"] = (allowed, "the highest your character level allows" + (f". Level {allowed} also needs {lacks}" if lacks else ""), "game data")
     example = reference.example(at) if me else None
     if later:
         no_guide = WAIT
@@ -625,6 +635,8 @@ def report(build, players=(), boss=None, part=None):
             note = doubt
         elif planned:
             status, why = None, f"Your character level allows only {allowed}, so this is a planned build."
+        elif key == "gem_level" and held:
+            status, why = None, "Your attributes hold you back from a higher level."
         elif key in BESIDE:
             why = no_guide or "The guide or the monster file lacks this number."
         elif key in HITS:
@@ -660,7 +672,7 @@ def report(build, players=(), boss=None, part=None):
                "guide": cell(key, his, source_of(key, guide[1].get("estimated") or () if guide else ()), no_guide, name=guide[0]["name"] if guide else None, level=guide[0]["level"] if guide else None,
                              at_your_level=plainly(moved), at_your_level_source="estimate" if moved is not None else None, at_your_level_means=MOVED if moved is not None else None) | limit(guide and guide[1]),
                "need": cell(key, goal and goal[0], goal[2] if goal else "estimate", error or (no_evasion if key == "evasion" and builds_on != "evasion" else WHY_NO_GOAL.get(key, "The monster file or your own numbers are missing.")), means=goal and goal[1]),
-               "players": [], "status": status, "compared": compared, "in_game": in_game(key, value, better, mine, lowered) if me else None,
+               "players": [], "status": status, "held": key == "gem_level" and held, "compared": compared, "in_game": in_game(key, value, better, mine, lowered) if me else None,
                "why_unknown": None if status or compared else missing or why, "note": note, "link": {"text": "What helps", "page": "help", "id": topic},
                "series": [{"level": n, "value": plainly(v[key]), "source": source_of(key, v["estimated"])} for n, v in history if plainly(v[key]) is not None]}
         if his is not None and moved is None:
