@@ -669,10 +669,11 @@ def too_high(summary):
     """([(gem, its level, the highest allowed)], [(item, slot, the level it needs)]) that the character level does not allow."""
     level, gems = summary["level"], {}
     for group in summary.get("skills") or []:
-        if group.get("granted") or not group.get("enabled", True):
+        if not group.get("enabled", True):
             continue
+        given = next((g for g in group["gems"] if not g.get("support")), None) if group.get("granted") else None      # only this one comes with the item
         for gem in group["gems"]:
-            if gem.get("support") or gem.get("off") or gem["name"] in BASIC or not gem.get("level"):
+            if gem is given or gem.get("support") or gem.get("off") or gem["name"] in BASIC or not gem.get("level"):
                 continue
             allowed, own = usable_gem_level(gem["name"], level), gem["level"]      # without the levels of a corruption: unfit()
             if allowed and allowed < 20 and own > allowed:

@@ -169,6 +169,8 @@ local function gems_test(a)
 		local shown = list[view[i] ~= "none" and i or home]           -- the skill that was measured, which can be another than the main skill
 		local skills = shown.displaySkillList or {}
 		local types = (skills[math.min(shown.mainActiveSkill or 1, #skills)] or {}).skillTypes or {}
+		local src = view[i] ~= "none" and (skills[math.min(shown.mainActiveSkill or 1, #skills)] or {}).activeEffect
+		base[tostring(i)].of = src and src.srcInstance and src.srcInstance.nameSpec or nil      -- the gem whose damage this is
 		base[tostring(i)].kind = types[SkillType.Attack] and "attack" or types[SkillType.Spell] and "spell" or "other"
 	end
 	local function measure(i) return run(view[i] ~= "none" and i or home) end
@@ -404,7 +406,7 @@ def gem_data():
     for block in re.findall(r"\n\t\[\"[^\"]+\"\] = \{\n(.*?)\n\t\},", text, flags=re.S):
         words, tags = dict(re.findall(r"^\t\t(\w+) = \"((?:[^\"\\]|\\.)*)\"", block, flags=re.M)), set(re.findall(r"^\t\t\t(\w+) = true", block, flags=re.M))
         tier = re.search(r"^\t\tTier = (\d+)", block, flags=re.M)
-        gem = {"tier": int(tier[1]) if tier else 0, "family": words.get("gemFamily"), "persistent": "persistent" in tags, "support": "support" in tags, "lineage": "lineage" in tags}
+        gem = {"tier": int(tier[1]) if tier else 0, "family": words.get("gemFamily"), "persistent": "persistent" in tags, "support": "support" in tags, "lineage": "lineage" in tags, "curse": bool({"curse", "mark"} & tags)}
         if words.get("name") and gem["tier"] >= out.get(words["name"], {"tier": -1})["tier"]:
             out[words["name"]] = gem
     return out
@@ -488,6 +490,11 @@ def applied(text, change):
     return truth.write(root)
 
 
+def inside(group):
+    """How many sockets the skills inside another gem take. Supports share the rest."""
+    return max(0, len(group.get("active") or ()) - 1)
+
+
 def adapted(change, start, now):
     """A change made for the build `start` as it has to be on the build `now`, which may hold other changes already. None when it does not go there any more. Both from read_build()."""
     was, have = ({g["at"]: g for g in me["groups"]} for me in (start, now))
@@ -502,7 +509,7 @@ def adapted(change, start, now):
         gone, fresh = [n for n in old if n not in names], [n for n in names if n not in old]
         after = [n for n in there if n not in gone] + fresh
         families = [about(n)["family"] or n for n in after]
-        if set(gone) - set(there) or len(set(families)) < len(families) or len(after) > max(0 if have[at].get("granted") else 2 if have[at]["corrupted"] else SLOTS + 1 - len(have[at].get("active") or [0]), len(there)):
+        if set(gone) - set(there) or len(set(families)) < len(families) or len(after) > max(0 if have[at].get("granted") else (2 if have[at]["corrupted"] else SLOTS) - inside(have[at]), len(there)):
             return None
         supports[at] = after
     return change | ({"supports": supports} if supports else {})
@@ -518,8 +525,8 @@ def step(item, start, now):
     buy = {} if cost is None else {p["name"]: p["count"] for p in cost.get("items") or ()}
     out = {"change": change, "title": f"{item['name']} for {item['for']}", "how": item["where"], "art": item["art"]}
     if "supports" in change:
-        size = {g["at"]: len(g["supports"]) for g in now["groups"]}
-        need = [len(names) for at, names in change["supports"].items() if len(names) > max(2, size[at])]
+        size, more = {g["at"]: len(g["supports"]) for g in now["groups"]}, {g["at"]: inside(g) for g in now["groups"]}
+        need = [len(names) + more[at] for at, names in change["supports"].items() if len(names) > size[at] and len(names) + more[at] > 2]
         orb = ORBS[need[0]] if need else None
         buy = ({orb: 1} if orb else {}) | {n: c for n, c in buy.items() if n not in ORBS.values()}
         how = re.sub(r"^Use a \w+ Jeweller's Orb on [^.]+\. ", "", item["where"])
@@ -655,8 +662,8 @@ def level_ideas(me, stage, target_level, main_two):
     for group in me["groups"]:
         several = len(group["active"]) > 2 and not main_two["guide"]       # the engine shows one skill of a group, so only the chosen one can be judged
         for gem in group["active"][1:] if group.get("granted") else group["active"]:       # a skill from an item has no gem to raise
-            if several and gem["name"] != group.get("chosen") or len(group["active"]) > 1 and gem is group["active"][0] and not main_two["guide"]:
-                continue                                     # nor can the outer gem: how often it fires is not in the damage of the skill inside
+            if several and gem["name"] != group.get("chosen"):
+                continue
             allowed, can = truth.usable_gem_level(gem["name"], me["level"]), truth.gem_level_now(gem["name"], me["level"], me["stats"])
             if allowed is None or about(gem["name"])["tier"] == 0:
                 continue                                     # an ascendancy skill grows by itself
@@ -837,7 +844,20 @@ def whose(me, group, base):
     """Whose damage a measurement shows: a new skill or a buff is judged by what it does for the main skill."""
     if group is None or base.get("shows") in (None, "none"):
         return me["main"]["skill"]
-    return f"{group['skill']}'s {group.get('chosen') or group['active'][1]['name']}" if len(group["active"]) > 1 else group["skill"]
+    if len(group["active"]) < 2 or base.get("of") == group["skill"]:
+        return group["skill"]
+    return f"{group['skill']}'s {base.get('of') or group.get('chosen') or group['active'][1]['name']}"
+
+
+def not_judged(idea, group, base):
+    """Whether the numbers cannot tell what this gem is worth: a curse works only on enemies up to a level that rises with the gem, which the engine does
+    not check; or another gem's damage was measured, and that did not change. Then nothing may be said about it, least of all that it is a waste."""
+    after = idea.get("result")
+    if idea["kind"] not in ("level", "quality") or idea["have"] is True or idea["guided"] or not group or not after:
+        return False
+    own = base.get("of") == idea["gem"] if base.get("shows") not in (None, "none") and base.get("of") else base.get("shows") not in (None, "none") and len(group["active"]) < 2
+    safer = any((base.get(k) or 0) > 0 and (after.get(k) or 0) >= base[k] * (1 + HELPS / 100) for k in ("Life", "EnergyShield", "Evasion"))
+    return not own and (bool(about(idea["gem"]).get("curse")) or gain(base, after) < HELPS and not safer)      # Pounce marks and deals damage of its own
 
 
 def effects(base, after, skill):
@@ -1101,8 +1121,8 @@ def links_after(group, row):
 def row_idea(me, group, row, **more):
     """An idea from one scanned support. Without something to replace it needs one more socket."""
     count, old = len(group["supports"]) + 1, row.get("replaces")
-    if not old and (group.get("granted") or count >= 3 and (group["corrupted"] or count > SLOTS)):
-        return None                                          # no orb works on a corrupted gem, or on a skill that comes with an item
+    if not old and (group.get("granted") or inside(group) or count >= 3 and (group["corrupted"] or count > SLOTS)):
+        return None                                          # no orb works on a corrupted gem or on a skill that comes with an item, and which sockets are free beside a skill inside is not known
     own = spare_gem(me, row["name"], None)
     orb = [(ORBS[count], 1)] if not old and count >= 3 else []
     supports = {group["at"]: links_after(group, row)} | (own["supports"] if own else {})
@@ -1310,7 +1330,7 @@ def finish(ideas, me, found, stage, wanted):
     for idea in ideas:
         base, after, kind, have, group = found["base"].get(str(idea["group"])) or home, idea.get("result"), idea["kind"], idea["have"], by_at.get(idea["group"])
         if idea.get("start"):
-            base = idea["start"] | {"shows": base.get("shows"), "kind": base.get("kind")}
+            base = idea["start"] | {"shows": base.get("shows"), "kind": base.get("kind"), "of": base.get("of")}
         if group is None:
             base = home
         name, skill, lost, wait = idea["name"], whose(me, group, base), list(idea["breaks"]), []
@@ -1544,7 +1564,6 @@ def advise(path, level, stage, boss):
         me["main"]["chosen"] = next(a["name"] for a in me["main"]["active"] if is_main(a["name"]))
         out["unranked"] = f"{me['main']['chosen']} sits inside {me['main']['skill']}. Only its gem level is tested. Its supports, sockets and quality are not."
         out["notes"].append(out["unranked"])
-    out["notes"] += [f"A higher level of {g['skill']} is not ranked, because Path of Building's damage does not show how often it triggers." for g in me["groups"] if len(g["active"]) > 1 and not guided and not g.get("granted")]
     out["notes"] += [f"{g['skill']} holds more than one skill, so only the level of the one you chose as main skill can be tested there." for g in me["groups"] if len(g["active"]) > 2]
     ideas, title, wanted, target = [], None, {}, max(me["level"], {"now": 0, "next": me["level"] + 10, "endgame": 90}[stage])
     if guided:
@@ -1580,7 +1599,7 @@ def advise(path, level, stage, boss):
         keep = [n for n in g["supports"] if guided and n in CLEAR or n in UNCOUNTED]       # never offer to drop what the engine cannot see
         job["scans"] |= {f"lineage {g['at']}": {"group": g["at"], "lineage": True, "keep": keep, "never": never(g)},
                          f"plain {g['at']}": {"group": g["at"], "keep": keep, "never": never(g), "limit": 25}}
-    if not guided and not nested and 2 <= len(me["main"]["supports"]) < SLOTS and not me["main"]["corrupted"] and not me["main"].get("granted"):
+    if not guided and not nested and not inside(me["main"]) and 2 <= len(me["main"]["supports"]) < SLOTS and not me["main"]["corrupted"] and not me["main"].get("granted"):
         job["scans"][f"more {me['main']['at']}"] = {"group": me["main"]["at"], "slots": SLOTS, "keep": [n for n in me["main"]["supports"] if n in UNCOUNTED], "never": never(me["main"]), "limit": 25}
     try:
         found = tidy(engine(job))
@@ -1606,6 +1625,13 @@ def advise(path, level, stage, boss):
         if seen["stats"].get("ChaosInoculation"):              # whatever idea it came from
             ideas = [i for i in ideas if i["gem"] not in SACRIFICE]
         chosen = choose(ideas, me, found, sockets(path), notes)
+        by_at = {g["at"]: g for g in me["groups"]}
+        unsaid = [i for i in chosen if not_judged(i, by_at.get(i["group"]), i.get("start") and found["base"][str(i["group"])] | i["start"] or found["base"].get(str(i["group"])) or base)]
+        chosen = [i for i in chosen if not any(i is u for u in unsaid)]
+        if curses := list(dict.fromkeys(i["gem"] for i in unsaid if about(i["gem"]).get("curse"))):
+            notes.append(f"Not ranked: {', '.join(curses)}. A curse or mark only works on enemies up to a level that rises with its gem, and Path of Building does not check that. Compare that level on the gem with your area.")
+        if others := list(dict.fromkeys(i["name"] for i in unsaid if not about(i["gem"]).get("curse"))):
+            notes.append(f"Not ranked, because Path of Building does not show what it does for you: {', '.join(others)}.")
         items = finish([*first, *(i for i in chosen if (i["gem"], i["skill"]) not in fixes or i["have"] is True)], me, found, stage, wanted)
         whole, other_skills = first_fixes(whole_build, me["worn"])
         whole = whole or not_usable(whole_build, truth.usable_stats(whole_build, me["worn"], False)[0], me["worn"], me["main"].get("chosen") or me["main"]["skill"])

@@ -447,10 +447,44 @@ class GemLevels(Case):
             group = {"at": 1, "skill": names[0], "active": [gem(n) for n in names], "supports": [], "corrupted": False} | more
             return [i["gem"] for i in gems.level_ideas({"level": 70, "stats": {}, "groups": [group], "main": group, "spare": []}, "now", 70, {"skills": set(), "guide": False})]
         self.assertEqual(ranked(["Alone"]), ["Alone"])
-        self.assertEqual(ranked(["Outer", "Inner"]), ["Inner"])
+        self.assertEqual(ranked(["Outer", "Inner"]), ["Outer", "Inner"])
         self.assertEqual(ranked(["Outer", "First", "Second"], chosen="Second"), ["Second"])
         self.assertEqual(ranked(["Outer", "First", "Second"]), [])
         self.assertEqual(gems.whose({}, {"skill": "Outer", "active": [gem("Outer"), gem("First"), gem("Second")], "chosen": "Second"}, {"shows": "TotalDPS"}), "Outer's Second")
+
+    def test_what_was_not_measured_is_no_waste(self):
+        """Another gem's damage did not change, or it is a curse whose reach the engine does not check. Neither makes a level worthless."""
+        self.swap(gems, "about", lambda n: {"curse": n in ("Made-up Curse", "Made-up Leap")})
+        def unjudged(gem, of, more, active=("Outer", "Inner"), shows="TotalDPS", kind="level", **rest):
+            idea = {"kind": kind, "gem": gem, "have": False, "guided": False, "result": {"TotalDPS": 100 + more} | rest}
+            return gems.not_judged(idea, {"skill": active[0], "active": [{"name": a} for a in active]}, {"shows": shows, "of": of, "TotalDPS": 100, "Life": 1000})
+        self.assertTrue(unjudged("Outer", "Inner", 0))
+        self.assertFalse(unjudged("Inner", "Inner", 0))                      # its own damage: 0% is an answer
+        self.assertFalse(unjudged("Outer", "Inner", 10))
+        self.assertFalse(unjudged("Outer", "Inner", 0, Life=1100))
+        self.assertTrue(unjudged("Made-up Curse", None, 2, ("Made-up Curse",), "none"))
+        self.assertTrue(unjudged("Made-up Curse", None, 20, ("Made-up Curse",), "none"))
+        self.assertFalse(unjudged("Made-up Leap", "Made-up Leap", 10, ("Made-up Leap",)))
+        self.assertFalse(unjudged("Outer", "Inner", 0, kind="support"))
+
+    def test_whose_damage_it_is(self):
+        group = {"skill": "Strike", "active": [{"name": "Strike"}, {"name": "Made-up Curse"}]}
+        self.assertEqual(gems.whose({}, group, {"shows": "TotalDPS", "of": "Strike"}), "Strike")
+        self.assertEqual(gems.whose({}, group, {"shows": "TotalDPS", "of": "Made-up Curse"}), "Strike's Made-up Curse")
+
+    def test_no_new_socket_beside_a_skill_inside(self):
+        self.swap(gems, "about", lambda n: {"family": n, "tier": 1, "lineage": False})
+        self.swap(gems, "cut_from", lambda n: "")
+        self.swap(gems, "source_gem", lambda n: n)
+        group = lambda n: {"at": 1, "skill": "Strike", "active": [{"name": "Strike"}] * n, "supports": ["A", "B"], "corrupted": False}
+        self.assertEqual(gems.row_idea({"spare": [], "groups": []}, group(1), {"name": "C"})["parts"][0][0], "Lesser Jeweller's Orb")
+        self.assertIsNone(gems.row_idea({"spare": [], "groups": []}, group(2), {"name": "C"}))
+        self.assertIsNotNone(gems.row_idea({"spare": [], "groups": []}, group(2), {"name": "C", "replaces": "A"}))
+
+    def test_a_gem_too_high_inside_a_granted_skill(self):
+        self.swap(stage, "usable_gem_level", lambda *a: 16)
+        group = {"granted": True, "enabled": True, "gems": [{"name": "Outer", "level": 18}, {"name": "Inner", "level": 18}]}
+        self.assertEqual(stage.too_high({"level": 70, "skills": [group], "gear": []})[0], [("Inner", 18, 16)])
 
     def test_a_skill_inside_takes_a_socket(self):
         self.swap(gems, "about", lambda n: {"family": n})
@@ -473,6 +507,7 @@ class GemLevels(Case):
         page = (POB / "app.html").read_text(encoding="utf-8")
         self.assertIn('verdict:d.working?"Being tested":d.why_unknown?"Not tested":d.unranked?"Not ranked":"Keep"', page)
         self.assertIn('o?.verdict||"Not tested"', page)
+        self.assertIn("swap=n=>found(n).find(i=>i.checked&&!i.later)?.name", page)          # a swap the engine did not confirm is no advice to buy
         self.assertIn('d.unchecked?"Nothing is behind the goals so far, but not everything could be checked.', page)
 
     def test_nothing_is_behind_needs_a_finished_check(self):

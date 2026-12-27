@@ -58,6 +58,10 @@ What players notice, newest first.
 - With two weapon sets, a higher gem level is suggested only if both sets have the attributes for it. The weapons of the second set are judged like all others while that set is in use.
 - Skills names the right uncut gem for skeleton minions: an Uncut Skill Gem, not an Uncut Spirit Gem.
 - Skills ranks the gem level of a main skill inside another gem, such as Fireball in Cast on Critical. It says that supports, sockets and quality are not tested there. When it can't rank anything, it says why instead of "Your gems already fit".
+- Skills no longer calls a gem level a waste when Path of Building can't show what it does, such as a curse, a mark or a trigger gem. It says that it is not ranked, and why.
+- No Jeweller's Orb is suggested for a gem that has another skill inside, because the free sockets are not known.
+- "Swap for" beside a support appears only when the change was checked and works for you now.
+- A gem inside a skill from an item is checked against your level like any other.
 - With the same skill in two places, Skills ranks the one you chose as main skill.
 - "Keep" beside a support and "Nothing is behind" on Home and Tracker appear only once everything was checked.
 - Look for says when the gem of your main skill is corrupted.
