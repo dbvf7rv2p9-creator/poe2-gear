@@ -2,7 +2,7 @@
 The engine files here are made up."""
 from types import SimpleNamespace
 
-from common import Case, TEMP, app, build, live
+from common import Case, POB, TEMP, app, build, live
 import gearplan
 import gems
 import lookout
@@ -176,7 +176,15 @@ class GemLevels(Case):
         self.assertEqual([i for i in shown if i.startswith("later") and i.replace("later", "step") not in shown], [])
         self.assertTrue({f"step {n}" for n in range(6)} <= {*shown})
         plain = [i | {"_today": None} for i in items]
-        self.assertEqual([i["id"] for i in gems.ranked(plain)[0]], [f"later {n}" for n in range(6)] + ["other 0", "other 1"])
+        self.assertEqual([i["id"] for i in gems.ranked(plain)[0]], [f"step {n}" for n in range(6)] + ["later 0", "later 1"])
+
+    def test_what_he_can_use_today_stands_first(self):
+        """This version has no prices, so every step for today is one without a known price."""
+        item = lambda name, group, score, today=None: {"id": name, "name": name, "for": "x", "kind": "level", "group": group, "when": None, "need": False, "_score": score, "_slot": 0, "_today": today}
+        shown = gems.ranked([item("level 12", "save up for", 50, "level 4"), item("level 4", gems.PRICELESS, 1), item("cheap", "do now", 1), item("bad", "not worth it", 90)])[0]
+        self.assertEqual([(i["rank"], i["id"]) for i in shown], [(1, "cheap"), (2, "level 4"), (3, "level 12"), (None, "bad")])
+        page = (POB / "app.html").read_text(encoding="utf-8")
+        self.assertLess(page.index('["price not known","'), page.index('["save up for","'))
 
     def test_a_new_skill_is_one_for_today(self):
         me = self.me(1, {"Str": 40, "Dex": 15}) | {"groups": [], "main": None}

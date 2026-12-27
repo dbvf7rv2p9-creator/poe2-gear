@@ -37,7 +37,7 @@ FULL_LEVEL = 65                                              # from here on a re
 ELEMENTS, RESIST, ENEMY_LEVEL = ("Fire", "Cold", "Lightning"), (0, 50), 82       # every gem is tested on both enemies; 82 is the level of the engine's pinnacle preset
 SHOWN = 8                                                    # entries on the page; the rest is behind "more"
 PRICELESS = "price not known"                                # it helps and nothing else is missing, but nobody can say whether it is cheap
-SHARE = (("do now", 5), ("save up for", 2), (PRICELESS, 0), ("not worth it", 1))     # how many each group gets while the others need their room; the last one never gets more
+SHARE = (("do now", 5), (PRICELESS, 0), ("save up for", 2), ("not worth it", 1))     # in this order, so that what he can use today stands before what waits; how many each group gets while the others need their room; the last one never gets more
 HELPS = 3                                                    # percent damage, life, evasion or energy shield; less is not a measured benefit
 EASY = 60                                                    # Exalted; anything dearer is something to save up for, at any stage
 LOW_MANA = 3                                                 # seconds of steady fire from a full pool
@@ -1406,8 +1406,8 @@ def either_or(items, free):
 
 
 def ranked(items):
-    """(shown, more, done, folded). What to do now, then what to save up for, then what is not worth it; inside a group what the build needs to work comes first, then help for the price.
-    Only the first two groups have a rank. Socket orbs of one kind keep the guide's written order. What only the guide speaks for stands folded, without a rank."""
+    """(shown, more, done, folded). What to do now, then what helps now without a known price, then what to save up for, then what is not worth it; inside a group what the build needs to work comes first, then help for the price.
+    The last group has no rank. Socket orbs of one kind keep the guide's written order. What only the guide speaks for stands folded, without a rank."""
     turn, groups = {name: n for n, name in enumerate(SOCKET_ORDER)}, {}
     for name in (*(name for name, _ in SHARE), FOLDED):
         rows = groups[name] = sorted((i for i in items if i["group"] == name), key=lambda i: (not i["need"], "from level" in (i["when"] or ""), -i["_score"], i["name"], i["for"]))

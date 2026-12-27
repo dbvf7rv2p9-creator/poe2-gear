@@ -60,7 +60,14 @@ A pasted code does not update by itself. Paste a new one when your gear changes.
 - Prices are what others ask or paid. They do not promise what your item will sell for.
 - If Path of Building cannot read an item, the app cannot judge it.
 - The app checks that the Path of Building download is the file that GitHub lists. It cannot check who made that file.
-- Not tested yet: Windows 10, and a PC without Chrome or Edge.
+- Not tested yet: Windows 10, a PC without Chrome, and the searches on the live trade site.
+- Known mistakes in this version:
+  - Farming shows an open question about your Spirit in red, as if something were broken.
+  - Skills says "Mana per use" where it should say per attack or per cast.
+  - Skeletal minions, Spectre and three rune buffs show no Spirit cost.
+  - Crossbow gems show the text of their shot instead of the gem.
+  - Parry and the basic sword and mace attacks name only some of the weapons they work with.
+  - Tracker and Planner can name a higher level for a corrupted gem, which cannot be raised.
 
 ## What it reads
 
