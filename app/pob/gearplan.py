@@ -949,8 +949,10 @@ def tree_next(snap, points=6):
     points, b = max(1, min(int(points), 15)), Build(snap)
     fits, reason_ = b.fits()
     out = b.head() | {"points": points, "fits": fits, "why_not": reason_, "note": "Each step is worked out with the earlier steps already taken. Passives for groups of monsters or for kills are not counted against a single boss.", "source": "engine"}
-    if not b.main:
-        return out | {"used": 0, "left": points, "picks": [], "after": [], "skipped": [], "stage": None, "unused_by_guide": None, "none": b.unusable[0]} | tree_map(b, ())
+    held = held_back(b.facts) if b.main else []
+    if held or not b.main:
+        why = f"Fix this first: {' '.join(held)}" if held else next(iter(b.unusable), "Choose a main damage skill in Path of Building and export again.")
+        return out | {"used": 0, "left": points, "picks": [], "after": [], "skipped": [], "stage": None, "unused_by_guide": None, "none": why} | tree_map(b, ())
     picks, skipped, stats = tree_picks(b, points)
     used = sum(p["cost"] for p in picks)
     out |= {"used": used, "left": points - used, "picks": picks, "after": effects(b.stats, stats, b), "skipped": [{"name": n, "why": w} for n, w in skipped.items()], "stage": None, "unused_by_guide": None,

@@ -36,6 +36,20 @@ class Tree(Case):
         self.assertEqual([(x["name"], x["stats"]) for x in found],
                          [("Strength", ["+5 to Strength"]), ("Attribute: choose Dexterity", ["+5 to Dexterity"])])
 
+    def test_unusable_main_skill_is_named_before_any_forecast(self):
+        why = "Your made-up bow needs 20 more Dexterity."
+        b = types.SimpleNamespace(main="Made-up Shot", facts={}, stats={}, unusable=[], words={"rate": "Attacks per second"},
+                                  fits=lambda: (False, None), head=lambda: {"ok": True})
+        self.swap(gearplan, "Build", lambda _: b)
+        self.swap(gearplan, "held_back", lambda _: [why])
+        self.swap(gearplan, "tree_map", lambda *_: {"nodes": [], "links": []})
+        calls = []
+        self.swap(gearplan, "tree_picks", lambda *_: (calls.append("forecast") or [], {}, {}))
+        result = gearplan.tree_next.__wrapped__(None)
+        self.assertEqual(calls, [])
+        self.assertIn(why, result["none"])
+        self.assertEqual((result["picks"], result["after"]), ([], []))
+
     def test_movement_speed_is_shown_in_percent(self):
         b = types.SimpleNamespace(words={"rate": "Attacks per second"}, enemy="an ordinary monster")
         found = gearplan.effects({"EffectiveMovementSpeedMod": 1.31}, {"EffectiveMovementSpeedMod": 1.35}, b)
