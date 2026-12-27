@@ -27,7 +27,23 @@ class Server(Case):
         cls.server.shutdown()
         cls.server.server_close()
 
-    def ask(self, method="POST", path="/rates", body=b'{"token":""}', **headers):
+    def patient(self, once):
+        """The answer to a request. The app refuses without reading the rest of it, and then Windows sometimes cuts the line before the answer
+        is read. So it is asked again. Without any answer the test fails."""
+        for _ in range(9):
+            try:
+                return once()
+            except (ConnectionAbortedError, ConnectionResetError):
+                pass
+        return once()
+
+    def ask(self, *args, **headers):
+        return self.patient(lambda: self.ask_once(*args, **headers))
+
+    def raw(self, *args):
+        return self.patient(lambda: self.raw_once(*args))
+
+    def ask_once(self, method="POST", path="/rates", body=b'{"token":""}', **headers):
         """(status, headers, body). Without other words it is a right request."""
         send = {"X-App": self.key, "Content-Type": "application/json"} | {k.replace("_", "-"): v for k, v in headers.items()}
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
@@ -38,7 +54,7 @@ class Server(Case):
         finally:
             connection.close()
 
-    def raw(self, lines, body=b""):
+    def raw_once(self, lines, body=b""):
         """The status of a request that is written by hand."""
         with socket.create_connection(("127.0.0.1", self.port), timeout=30) as connection:
             connection.sendall("\r\n".join([*lines, "", ""]).encode() + body)
