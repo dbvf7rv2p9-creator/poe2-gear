@@ -106,9 +106,11 @@ end
 local function pick(out)
 	local r = {}
 	local dps, mode = PoEGearSkillDamage(out)
-		r.MainDamageMode = mode
-		for _, k in ipairs(STATS) do
-			local v = k == "TotalDPS" and dps or out[k]
+	r.MainDamageMode = mode
+	if out.ChaosInoculation then r.ChaosInoculation = true end
+	for _, k in ipairs(STATS) do
+		local v = k == "TotalDPS" and dps or out[k]
+		if k == "ChaosMaximumHitTaken" and r.ChaosInoculation then v = nil end
 		if type(v) == "number" and v == v and math.abs(v) < 1e300 then r[k] = math.floor(v * 100 + 0.5) / 100 end
 	end
 	return r

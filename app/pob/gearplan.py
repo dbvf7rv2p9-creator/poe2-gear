@@ -631,6 +631,8 @@ def uncapped(stats, element):
 def effects(old, new, b):
     out = []
     for stat, key, name in STATS:
+        if stat in ("chaos", "max_hit_chaos") and old.get("ChaosInoculation") and new.get("ChaosInoculation"):
+            continue
         name = b.words["rate"] if stat == "rate" else name
         a, z = old.get(key), new.get(key)
         if stat == "move_speed" and a is not None and z is not None:
@@ -687,7 +689,7 @@ def breaks(old, new, level=None, need=None):
         a, b = uncapped(old, e), uncapped(new, e)
         if b < min(a, CAP):
             out.append(f"{e} resistance falls from {min(a, old[e + 'Resist']):.0f}% to {b:.0f}%.")
-    if new.get("ChaosResist", 0) < old.get("ChaosResist", 0) - 5:
+    if not (old.get("ChaosInoculation") and new.get("ChaosInoculation")) and new.get("ChaosResist", 0) < old.get("ChaosResist", 0) - 5:
         out.append(f"Chaos resistance falls from {old['ChaosResist']:.0f}% to {new['ChaosResist']:.0f}%.")
     before = short(old)
     for what, n in short(new).items():
@@ -1033,6 +1035,8 @@ def balance(old, new, b=None):
     percent = lambda key: (get(new, key) / get(old, key) - 1) * 100 if get(old, key) else 100.0 * (get(new, key) > 0)
     fromto = lambda key: f"{count(get(old, key))} → {count(get(new, key))}"
     for e in (*ELEMENTS, "Chaos"):
+        if e == "Chaos" and old.get("ChaosInoculation") and new.get("ChaosInoculation"):
+            continue
         a, z = (min(CAP, uncapped(s, e)) for s in (old, new))
         opened = opened or e in ELEMENTS and a >= CAP - 0.5 > z      # a resistance that is covered stays covered
         weigh(round(z - a, 2) * POINTS["element" if e in ELEMENTS else "chaos"], f"{z - a:+.0f}% {e.lower()} resistance ({a:.0f}% → {z:.0f}%)")
@@ -1862,6 +1866,8 @@ def flask_plan(b, level, stage, fits):
             row["prizes"] = [prize(b, slot, n) for n in PRIZES[slot]]
         out.append(row)
     for n, (charm, why) in enumerate((("Thawing Charm", "It ends a freeze. Being frozen is a common way to die."), ("Silver Charm", "It gives speed when you are slowed."), ("Amethyst Charm", "It protects against chaos damage.")), 1):
+        if charm == "Amethyst Charm" and b.stats.get("ChaosInoculation"):
+            continue
         slot = f"Charm {n}"
         need = data[charm]["level"]
         has = any(g["base"] == charm for s, g in b.gear.items() if s.startswith("Charm"))

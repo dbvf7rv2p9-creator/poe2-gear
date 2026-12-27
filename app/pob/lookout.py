@@ -186,6 +186,7 @@ def read(build):
              "resist": dict.fromkeys((*ELEMENTS, "chaos")), "doubt": {}, "attributes": {a: (None, None) for a in ATTRIBUTES}, "spirit": None, "area_level": None, "area_known": False, "main_skill": None, "unusable": [], "notes": [], "worn": {}, "weapon": None, "skill": None}
     if not found:
         return facts
+    facts["chaos_immune"] = stats.get("ChaosInoculation", False)
     facts |= {"usable": found["usable"], "class": named(found["ascendancy"], found["class"]), "area_level": found["area_level"], "area_known": found["area_known"], "main_skill": found["main_skill"], "skill": found["main_skill"] or (found.get("skill") if market.weapons_for(found.get("skill")) is not None else None), "unusable": list(found["unusable"]), "notes": list(found["warnings"]),
               "attributes": {a: (stats.get(a.title()), stats.get(f"Req{a.title()}")) for a in ATTRIBUTES}, "spirit": found["free_spirit"], "spirit_open": found["spirit_open"]}
     if not found["area_known"]:
@@ -335,7 +336,7 @@ def rows_for(slot, facts, cap, base=None, families=None):
         lacking = [e for _, e in short_of(facts)]
         first += [row(name, f"{e.title()}Resistance", "", cap) for e in lacking]
         chaos = facts["resist"].get("chaos")
-        rest = [e for e in ELEMENTS if e not in lacking] + (["chaos"] if chaos is None or chaos < 30 else [])
+        rest = [e for e in ELEMENTS if e not in lacking] + (["chaos"] if not facts.get("chaos_immune") and (chaos is None or chaos < 30) else [])
         other += [row(name, f"{e.title()}Resistance", "", cap, on=False) for e in rest]
     for key, family in ATTRIBUTES.items():
         have, need = facts["attributes"][key]
@@ -553,6 +554,8 @@ def judge(slot, build, base=None, item_level=None):
     traps = texts("traps")
     if spec.get("resist"):
         for e in (*ELEMENTS, "chaos"):
+            if e == "chaos" and facts.get("chaos_immune"):
+                continue
             old = [(p, w["gives"][e]) for p in spec["worn"] if (w := facts["worn"].get(p)) and w["gives"][e]]
             if (facts["resist"].get(e) or 0) >= 75 and old:
                 traps.append(f"Check your {e} resistance after the swap; it should stay at 75%. Now: " + ", ".join(f"{p} {gives:g}%" for p, gives in old) + ".")

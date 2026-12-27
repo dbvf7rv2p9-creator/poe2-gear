@@ -107,7 +107,7 @@ def missing(stats, element):
 
 def stands(b, element):
     """The goal of this stage and how far he is: the one rule of stage.py."""
-    return stage.resist_words(element, b.stats[element.title() + "Resist"], b.level, b.about["area_level"])
+    return stage.resist_words(element, b.stats[element.title() + "Resist"], b.level, b.about["area_level"], b.stats.get("ChaosInoculation"))
 
 
 def place(b):
@@ -346,7 +346,8 @@ def hit_words(kind, found):
 
 def dying(b, up, said):
     s, out, by, how = b.stats, [], said.get("killed_by"), said.get("how")
-    biggest = hit_words(by, Outside.max_hits(s).get(by)) if by else None
+    immune = s.get("ChaosInoculation")
+    biggest = None if by == "chaos" and immune else hit_words(by, Outside.max_hits(s).get(by)) if by else None
     recap = link("How to read the Death Summary", "help", "death-summary")
     for e in ELEMENTAL:
         now = s[e.title() + "Resist"]
@@ -358,7 +359,9 @@ def dying(b, up, said):
         else:
             out.append(cause(f"Your {e} resistance is too low", "ruled out" if b.about["area_known"] else "possible", [f"It is {now:.0f}%, which is {'the goal' if goal else 'what maps ask for'}." + ("" if b.about["area_known"] else " That is unlikely to be it, but I had to guess your area.")]))
     chaos = s["ChaosResist"]
-    if by == "chaos" or chaos < 30:
+    if immune and by == "chaos":
+        out.append(cause("Chaos damage", "ruled out", [stage.CHAOS_IMMUNE, "Check the damage type in the Death Summary."]))
+    elif not immune and (by == "chaos" or chaos < 30):
         out.append(cause("Chaos damage", "likely" if by == "chaos" and chaos < 60 else "possible", [f"Your chaos resistance is {chaos:.0f}%." + (" You said chaos did the most damage." if by == "chaos" else "")], with_effect(up, "chaos")))
     low, high = (1600, 2000) if b.level < 75 else (2000, 2500) if b.level < 85 else (2500, 3000) if b.level < 90 else (2800, 4000)
     pool, one = s["Life"] + s["EnergyShield"], how == "one hit"

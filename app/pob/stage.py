@@ -40,7 +40,7 @@ HIGHEST_AREA = 100
 KEEP = 300                # engine answers kept on disk
 IN_MEMORY = 60            # and in memory
 COPIES = 60               # prepared builds kept on disk
-ANSWER = b"9"             # change it when describe() adds something: older saved answers are not used then
+ANSWER = b"10"             # change it when describe() adds something: older saved answers are not used then
 PARALLEL = 3              # engine runs side by side; one while the game is open
 # The attacks every weapon has without a gem: the PlayerDefault gems in the engine's Data/Gems.lua, and bare hands.
 BASIC = {"Punch", "Bow Shot", "Crossbow Shot", "Dagger Stab", "Grenade", "Mace Strike", "Quarterstaff Strike", "Spear Stab", "Spear Throw", "Sword Slash"}
@@ -75,15 +75,20 @@ def act(area):
     return next((name, penalty) for start, name, penalty in ACTS if area >= start)
 
 
-def resist_goal(element, level, area):
-    """The one rule. None: no goal in this stage."""
-    return None if area < 65 else between(CHAOS_BY_LEVEL, level) if element == "chaos" else RESIST_GOAL
+CHAOS_IMMUNE = "Chaos Inoculation makes you immune to chaos damage."
 
 
-def resist_words(element, now, level, area):
+def resist_goal(element, level, area, chaos_immune=False):
+    """The one rule. None: no goal in this stage, or already immune."""
+    return None if area < 65 or element == "chaos" and chaos_immune else between(CHAOS_BY_LEVEL, level) if element == "chaos" else RESIST_GOAL
+
+
+def resist_words(element, now, level, area, chaos_immune=False):
     """{"goal", "short", "good", "say"}: how a resistance stands, in the words every page uses."""
-    goal = resist_goal(element, level, area)
+    goal = resist_goal(element, level, area, chaos_immune)
     out = {"goal": goal, "short": None, "good": None}
+    if element == "chaos" and chaos_immune:
+        return out | {"say": CHAOS_IMMUNE}
     if goal is None:
         return out | {"say": "Can wait until maps" if element == "chaos" else f"No goal yet. Maps ask for {RESIST_GOAL}%."}
     out |= {"short": max(0, ceil(goal - now)), "good": now >= goal}

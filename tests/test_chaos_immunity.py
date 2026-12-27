@@ -1,0 +1,40 @@
+"""A chaos-immune player should not get a chaos hit limit or a purchase target."""
+from types import SimpleNamespace
+
+from common import Case
+import advisor
+import gearplan
+import progress
+
+
+ORDINARY = {'Life': 560, 'EnergyShield': 80, 'Armour': 0, 'FireResist': 75, 'ColdResist': 75,
+            'LightningResist': 75, 'ChaosResist': 0, 'ChaosMaximumHitTaken': 600}
+IMMUNE = ORDINARY | {'ChaosInoculation': True}
+
+
+class ChaosImmunity(Case):
+    def test_the_engine_finite_hit_is_not_an_immune_players_limit(self):
+        got = progress.numbers({'stats': IMMUNE}, None, None, None, None, None)
+        self.assertIsNone(got['max_hit_chaos'])
+        self.assertEqual(got['limits']['max_hit_chaos']['status'], 'immune')
+
+    def test_tracker_requests_no_chaos_resistance(self):
+        mine = progress.numbers({'stats': IMMUNE}, None, None, None, None, None)
+        want = progress.goals(mine, 84, 75, None, IMMUNE)
+        self.assertNotIn('chaos', want)
+        self.assertIn('fire', want)
+
+    def test_home_explains_why_chaos_has_no_goal(self):
+        player = SimpleNamespace(stats=IMMUNE, level=84, about={'area_level': 75})
+        got = advisor.stands(player, 'chaos')
+        self.assertIsNone(got['goal'])
+        self.assertIn('immune', got['say'].lower())
+
+    def test_chaos_resistance_is_not_an_upgrade_for_an_immune_player(self):
+        self.assertFalse(gearplan.balance(IMMUNE, IMMUNE | {'ChaosResist': 60})['ok'])
+        self.assertTrue(gearplan.balance(ORDINARY, ORDINARY | {'ChaosResist': 60})['ok'])
+
+    def test_nonimmune_players_keep_their_limit_and_target(self):
+        got = progress.numbers({'stats': ORDINARY}, None, None, None, None, None)
+        self.assertEqual(got['max_hit_chaos'], 600)
+        self.assertIn('chaos', progress.goals(got, 84, 75, None, ORDINARY))

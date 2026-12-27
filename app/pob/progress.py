@@ -207,11 +207,16 @@ def numbers(plain, hard, boss, area, chosen, skill):
            "hit": get("AverageDamage"), "dps": stage.skill_damage(plain["stats"]), "mana_cost": get("ManaCost"), "gem_level": (stage.main_gem(plain) or {}).get("level"),
            "dps_hard": stage.skill_damage(hard["stats"]) if hard else None, "dps_boss": stage.skill_damage(boss["stats"]) if boss else None, "mana_seconds": None}
     out["pool"] = out["life"] + out["energy_shield"] if None not in (out["life"], out["energy_shield"]) else None
-    worked_out = reference.max_hits(plain["stats"]) if any(out["max_hit_" + t] is None for t in TYPES) else {}
-    missing = {"max_hit_" + t: worked_out[t] for t in TYPES if out["max_hit_" + t] is None and worked_out.get(t)}
+    immune = get("ChaosInoculation")
+    types = TYPES[:-1] if immune else TYPES
+    worked_out = reference.max_hits(plain["stats"]) if any(out["max_hit_" + t] is None for t in types) else {}
+    missing = {"max_hit_" + t: worked_out[t] for t in types if out["max_hit_" + t] is None and worked_out.get(t)}
     out["estimated"] = set(missing)
     out["limits"] = {key: no_amount(found) for key, found in missing.items() if found.get("amount") is None}
     out |= {key: found["amount"] for key, found in missing.items() if found.get("amount") is not None}
+    if immune:
+        out["max_hit_chaos"] = None
+        out["limits"]["max_hit_chaos"] = {"status": "immune", "text": "Immune", "why_unknown": stage.CHAOS_IMMUNE}
     drain, pool, back = get("ManaPerSecondCost"), get("ManaUnreserved"), get("ManaRegenRecovery")
     if None not in (drain, pool, back):
         out["mana_seconds"] = pool / (drain - back) if drain > back else math.inf
@@ -256,7 +261,7 @@ def at_level(n, theirs, mine, area, chosen):
 
 def goals(mine, level, area_level, area, stats, builds_on=None):
     """What is asked for: {row: (value, what it means, source)}. Missing rows are explained in WHY_NO_GOAL."""
-    asked = {e: stage.resist_goal(e, level, area_level) for e in RESISTS}
+    asked = {e: stage.resist_goal(e, level, area_level, stats.get("ChaosInoculation")) for e in RESISTS}
     out = {e: (n, "a planning goal for this level" if e == "chaos" else "the normal cap, asked for in maps", "note") for e, n in asked.items() if n is not None}
     if area and mine["evasion"] is not None and builds_on == "evasion":
         rating = reference.evasion_for(50, area["accuracy"])
@@ -660,7 +665,10 @@ def report(build, players=(), boss=None, part=None):
         if endless:
             value, missing = None, TOO_WEAK
         planned = key == "gem_level" and allowed and value and value > allowed and not stuck
-        if key == "spirit" and doubt:
+        if key == "chaos" and plain["stats"].get("ChaosInoculation"):
+            status, compared, why = None, None, stage.CHAOS_IMMUNE
+            note = why
+        elif key == "spirit" and doubt:
             status, why = None, doubt
             note = doubt
         elif planned:
@@ -705,7 +713,7 @@ def report(build, players=(), boss=None, part=None):
                "yours": cell(key, value, source_of(key, mine["estimated"]), missing, **more) | limit(mine),
                "guide": cell(key, his, source_of(key, guide[1].get("estimated") or () if guide else ()), no_guide, name=guide[0]["name"] if guide else None, level=guide[0]["level"] if guide else None,
                              at_your_level=plainly(moved), at_your_level_source="estimate" if moved is not None else None, at_your_level_means=MOVED if moved is not None else None) | limit(guide and guide[1]),
-               "need": cell(key, goal and goal[0], goal[2] if goal else "estimate", error or (no_evasion if key == "evasion" and builds_on != "evasion" else corrupted if fixed else unsure if key == "gem_level" and allowed and unsure else WHY_NO_GOAL.get(key, "The monster file or your own numbers are missing.")), means=goal and goal[1]),
+               "need": cell(key, goal and goal[0], goal[2] if goal else "estimate", error or (no_evasion if key == "evasion" and builds_on != "evasion" else corrupted if fixed else unsure if key == "gem_level" and allowed and unsure else stage.CHAOS_IMMUNE if key == "chaos" and plain["stats"].get("ChaosInoculation") else WHY_NO_GOAL.get(key, "The monster file or your own numbers are missing.")), means=goal and goal[1]),
                "players": [], "status": status, "held": key == "gem_level" and held, "corrupted": fixed, "unfit": unfit if fixed and unfit else None, "compared": compared, "in_game": in_game(key, value, better, mine, lowered) if me else None,
                "why_unknown": None if status or compared else missing or why, "note": note, "link": {"text": "What helps", "page": "help", "id": topic},
                "series": [{"level": n, "value": plainly(v[key]), "source": source_of(key, v["estimated"])} for n, v in history if plainly(v[key]) is not None]}
@@ -812,6 +820,7 @@ def farming(build, confirmed=()):
         error, me, reached = problem(exc), None, False
     level = me["level"] if me else 0
     n = numbers(plain or {"stats": {}}, None, None, None, None, skill)
+    immune = (plain or {}).get("stats", {}).get("ChaosInoculation")
     dying = {"text": "Why am I dying?", "page": "help", "id": "dying"}
 
     goal = stage.resist_goal("fire", level, me["area_level"]) if me else None      # the same for all three
@@ -844,12 +853,16 @@ def farming(build, confirmed=()):
     def dressed(entry):
         out = {**entry, "source": [{**book["sources"][s["id"]], "note": s["note"]} for s in entry["source"]], "checked": book["checked"], "prices": [prices.of(name) for name in entry["price_of"]],
                "from_level_note": f"About level {entry['from_level']} is our own planning mark. No source gives one.", "confirm": list(entry["needs"])}
+        if immune:
+            out["confirm"] = [x for x in out["confirm"] if x["kind"] != "resistance" or "chaos resistance" not in x["text"].lower()]
+            out["needs"] = list(out["confirm"])
         if "reports" in entry:
             out["reports"] = [r | {"warning": "One player's result. It is not what you will make."} for r in entry["reports"]]
         if entry.get("where", "map") == "map":
             out["confirm"] += [{"kind": "spirit", "text": doubt.removeprefix("Spirit: check it in the game. ") + f" {ask}"}] if doubt else []
-            out["confirm"] += [{"kind": "resistance", "text": f"Your chaos resistance is {math.floor(n['chaos'])}%. Is that enough for what this area throws at you?" if n["chaos"] is not None else "Check your chaos resistance."},
-                               {"kind": "survival", "text": "You usually finish maps of this tier with revives left."}, {"kind": "clear_speed", "text": "Ordinary rares there die without a long fight."}]
+            if not immune:
+                out["confirm"].append({"kind": "resistance", "text": f"Your chaos resistance is {math.floor(n['chaos'])}%. Is that enough for what this area throws at you?" if n["chaos"] is not None else "Check your chaos resistance."})
+            out["confirm"] += [{"kind": "survival", "text": "You usually finish maps of this tier with revives left."}, {"kind": "clear_speed", "text": "Ordinary rares there die without a long fight."}]
         out["waiting_for"] = []
         if error:
             out["waiting_for"].append("A build that can be read.")
