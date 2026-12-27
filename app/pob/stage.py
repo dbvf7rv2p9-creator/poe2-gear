@@ -40,7 +40,7 @@ HIGHEST_AREA = 100
 KEEP = 300                # engine answers kept on disk
 IN_MEMORY = 60            # and in memory
 COPIES = 60               # prepared builds kept on disk
-ANSWER = b"8"             # change it when describe() adds something: older saved answers are not used then
+ANSWER = b"9"             # change it when describe() adds something: older saved answers are not used then
 PARALLEL = 3              # engine runs side by side; one while the game is open
 # The attacks every weapon has without a gem: the PlayerDefault gems in the engine's Data/Gems.lua, and bare hands.
 BASIC = {"Punch", "Bow Shot", "Crossbow Shot", "Dagger Stab", "Grenade", "Mace Strike", "Quarterstaff Strike", "Spear Stab", "Spear Throw", "Sword Slash"}
@@ -564,8 +564,15 @@ def campaign_spirit(level):
 def campaign_missing(summary):
     """All Spirit comes from what he wears, so the file leaves out what the campaign gave. Path of Building files often do."""
     lines = lambda i: (i.get("mods") or {}).values() if isinstance(i.get("mods") or {}, dict) else i["mods"]
-    worn = sum(float(n) for i in summary.get("gear") or [] for m in lines(i) for n in re.findall(r"^\+(\d+) to Spirit$", m))
-    return bool(campaign_spirit(summary["level"])) and (summary["stats"].get("Spirit") or 0) <= worn + 0.5
+    worn = sum((i.get("base_spirit") or 0) + sum(int(n) for m in lines(i) for n in re.findall(r"^\+(\d+) to Spirit$", m))
+               for i in summary.get("gear") or [])
+    stats = summary["stats"]
+    return bool(campaign_spirit(summary["level"])) and (stats.get("Spirit") or 0) <= worn * stats.get("SpiritScale", 1) + 0.5
+
+
+def campaign_more(summary):
+    """How much omitted quest Spirit could add to the file's total."""
+    return round(campaign_spirit(summary["level"]) * summary["stats"].get("SpiritScale", 1)) if campaign_missing(summary) else 0
 
 
 def open_spirit(summary):
@@ -591,7 +598,7 @@ def spirit(summary):
         if None in (free, s.get("Spirit")):
             return {"sure": False, "short": None, "text": told, "open": list(open_), "need": None}
         have, need = round(s["Spirit"]), max(0, round(s["Spirit"] - free - sum(booked for _, booked in open_.values())))
-        more = campaign_spirit(summary["level"]) if campaign_missing(summary) else 0
+        more = campaign_more(summary)
         shown = f"Your file shows {have} without the campaign, and with all its quests you have {have + more}" if more else f"You have {have}"
         if need > have + more:
             return {"sure": True, "short": need - have - more, "open": list(open_), "need": need,
@@ -601,13 +608,13 @@ def spirit(summary):
         return None
     if None in (free, s.get("Spirit")):
         return {"sure": True, "short": None, "text": "Spirit: your buffs need more than you have."}
-    have, need, more = round(s["Spirit"]), round(s["Spirit"] - free), campaign_spirit(summary["level"])
-    if not campaign_missing(summary):
+    have, need, more = round(s["Spirit"]), round(s["Spirit"] - free), campaign_more(summary)
+    if not more:
         return {"sure": True, "short": need - have, "text": f"Spirit: your buffs need {need}, you have {have}."}
-    quests = {30: "the quest in Act 1", 60: "the quests in Act 1 and Act 3", 100: "the three quests"}[more]
+    quests = {30: "the quest in Act 1", 60: "the quests in Act 1 and Act 3", 100: "the three quests"}[campaign_spirit(summary["level"])]
     if have + more < need:
         return {"sure": True, "short": need - have - more, "text": f"Spirit: your buffs need {need}. Your file shows {have} without the campaign. Even with {quests} for it you have {have + more}, so {need - have - more} are missing."}
-    return {"sure": False, "short": need - have, "text": f"Spirit: check it in the game. Your buffs need {need} and your file shows {have}, without what the campaign gives. If you did {quests} for it, you have {have + more}, and that is enough."}
+    return {"sure": False, "short": need - have, "text": f"Spirit: check it in the game. Your buffs need {need}. Your file shows {have}. Check your character panel and whether you did {quests} for Spirit."}
 
 
 def too_high(summary):

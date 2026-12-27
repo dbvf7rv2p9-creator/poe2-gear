@@ -118,6 +118,8 @@ local function plain(s) return s and StripEscapes(tostring(s)) or nil end
 local function gemRules(r)
 	local db, mult = build.calcsTab.mainEnv.player.modDB, build.calcsTab.mainOutput.GlobalGemAttributeRequirements or 1
 	if db:Flag(nil, "IgnoreAttributeRequirements") then mult = 0 end
+	local spiritScale = (1 + db:Sum("INC", nil, "Spirit") / 100) * db:More(nil, "Spirit")
+	if spiritScale ~= 1 then r.SpiritScale = spiritScale end
 	if mult ~= 1 then r.GemNeedsTimes = mult end
 	if db:Flag(nil, "GemAttributeRequirementsSatisfiedByHighestAttribute") then r.GemNeedsHighest = 1 end
 	if db:Flag(nil, "StrengthSatisfiesMeleeWeaponsAndSkills") then r.GemNeedsMelee = 1 end
@@ -170,7 +172,7 @@ local function gear()
 			local free = 0
 			for i = 1, item.itemSocketCount or 0 do if (item.runes[i] or "None") == "None" then free = free + 1 end end
 			r[#r + 1] = { slot = slot.slotName, sockets = item.itemSocketCount, free_sockets = free, name = plain(item.name), base = item.baseName, rarity = item.rarity, item_level = item.itemLevel,
-				quality = item.quality, mods = mods, not_counted_by_pob = #bad > 0 and bad or nil }
+				quality = item.quality, base_spirit = item.base and item.base.spirit, mods = mods, not_counted_by_pob = #bad > 0 and bad or nil }
 		end
 	end
 	return r

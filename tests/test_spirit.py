@@ -113,6 +113,22 @@ class Spirit(Case):
         self.assertEqual((found["sure"], found["short"], found["need"]), (True, 30, 90))
         self.assertIn("at least 90, and what Summon Spectre takes comes on top", found["text"])
 
+    def test_a_sceptres_base_is_not_a_campaign_reward(self):
+        gear = ({"base": "Made-up Sceptre", "base_spirit": 100, "mods": ["+30 to Spirit"]},)
+        facts = self.facts(self.CHOSEN, have=130, free=-80, level=61, gear=gear)
+        self.assertFalse(stage.spirit(facts)["sure"])
+        self.assertIn("Check your character panel", stage.spirit(facts)["text"])
+        self.assertNotIn("is enough", stage.spirit(facts)["text"])
+        b = SimpleNamespace(skills=facts["skills"], stats=facts["stats"], facts=facts, measured=True, level=61)
+        plan = gearplan.spirit_plan(b, "now", 61, None, False)
+        self.assertFalse(plan["sure"])
+        self.assertIn("Check your character panel", plan["text"])
+        self.assertNotIn("is enough", plan["text"])
+
+    def test_even_all_quests_cannot_cover_a_large_sceptre_shortage(self):
+        facts = self.facts(have=100, free=-140, level=61, gear=({"base_spirit": 100, "mods": []},))
+        self.assertEqual((stage.spirit(facts)["sure"], stage.spirit(facts)["short"]), (True, 40))
+
     def test_a_chosen_monster_counts(self):
         self.assertEqual(stage.spirit(self.facts(self.CHOSEN, free=-90))["short"], 30)
         self.assertIsNone(stage.spirit(self.facts(self.CHOSEN, have=100, free=10)))

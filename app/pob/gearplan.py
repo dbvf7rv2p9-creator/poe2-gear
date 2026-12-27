@@ -1957,12 +1957,11 @@ def spirit_plan(b, stage_, level, g, fits):
     need = round(have - free) if b.measured and not fits else sum(c["spirit"] or 0 for c in costs.values() if not c["free"])      # his own setup: what the engine reserves, as on every other page
     least = "at least " if any(c["each"] or c["spirit"] is None for c in costs.values()) and (fits or not b.measured) else ""       # more minions, or a gem whose cost is not known, take more
     said = stage.spirit(b.facts) if b.measured and not fits else None
-    said = said if said and said.get("open") else None         # his own setup with a gem whose cost nobody here knows: the one verdict of every page
-    open_ = {n: c["why_unknown"] or "The number counts one minion." for n, c in costs.items() if c["why_unknown"] or c["each"]} if fits else said["open"] if said else {}
-    need = said["need"] or 0 if said else need
+    open_ = {n: c["why_unknown"] or "The number counts one minion." for n, c in costs.items() if c["why_unknown"] or c["each"]} if fits else (said or {}).get("open", ())
+    need = said["need"] or 0 if open_ and said else need
     turn_ = {"quest": 0, "item": 1}
     hidden, whose = b.measured and stage.campaign_missing(b.facts), "This stage" if fits else "Your setup"
-    full = (have or 0) + (stage.campaign_spirit(b.level) if hidden else 0)
+    full = (have or 0) + (stage.campaign_more(b.facts) if hidden else 0)
     if said:
         text = said["text"].removeprefix("Spirit: ")
         text = text[0].upper() + text[1:]
@@ -1973,10 +1972,10 @@ def spirit_plan(b, stage_, level, g, fits):
     elif have >= need or not hidden:
         text = f"{whose}'s auras need {least}{need} Spirit and you have {have:.0f}." + (" That is enough." if have >= need else f" You need {need - have:.0f} more, or leave one out.")
     else:
-        text = f"{whose}'s auras need {least}{need} Spirit. Your file shows {have:.0f}, without what the campaign gives. If you did its quests for Spirit, you have {full:.0f} in the game" + (", and that is enough. Check the number in your character panel." if full >= need else f", so {need - full:.0f} are missing. Get more, or leave one out.")
+        text = f"{whose}'s auras need {least}{need} Spirit. Your file shows {have:.0f}, without what the campaign gives. If you did its quests for Spirit, you have {full:.0f} in the game" + (". Check your character panel and which Spirit quests you finished." if full >= need else f", so {need - full:.0f} are missing. Get more, or leave one out.")
     ways = sorted((r for r in table()["rows"] if r["kind"] == "spirit"), key=lambda r: (turn_.get(r["where"], 2), (r.get("amount") or 0) < 30, r["level"] or 99, r["name"]))
     return {"have": have, "free": free, "need": need, "skills": [{"name": n, **cost} for n, cost in costs.items()], "short": max(0, need - have) if b.measured else None,
-            "text": text, "open": list(open_), "sure": None if not b.measured else full < need if open_ else have >= need or full < need or not hidden,
+            "text": text, "open": list(open_), "sure": None if not b.measured else said["sure"] if said else full < need if open_ else have >= need or full < need or not hidden,
             "campaign_counted": None if not b.measured or b.level < 65 else not hidden,
             "ways": [{"name": r["name"], **told(r["name"], "spirit"), "amount": r.get("amount")} for r in ways],
             "note": "If you skipped one of the three campaign quests, go back for it. The areas are easy at your level." if b.level >= 65 else "The three quest rewards are the first ones to get."}
