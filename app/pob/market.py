@@ -1298,7 +1298,7 @@ def draft(what, mode="flexible", build=None, item_level=None, item=None):
     why, bare_ = None, not (asked or liked or special)
     if bare_:                                               # the item type alone is still a search
         only = item["base"] if item else only
-        nothing = " ".join((nothing or ("This item has no line to search for." if item else "No line is switched on." if must or nice else "No line is named."), f"The search asks for the item type only{': ' + only if only else ''}."))
+        nothing = " ".join((nothing or ("This item has no line to search for." if item else "No line is switched on." if must or nice else "No line is named."), f"Until a line is added, the search asks for the item type only{': ' + only if only else ''}."))
     if not build["league"]:
         why = "I don't know which league you play in, so there is no link. Import your character first."
     elif bare_ and not (category or only):

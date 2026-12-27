@@ -5,9 +5,11 @@ What players notice, newest first.
 ## 0.1.1
 
 - **Shields and quarterstaves with Path of Building 0.28.0:** a search asks for the right item type again, and pasted shields and quarterstaves can be read. Path of Building 0.28.0 has no usable list of lines for them, so the app cannot suggest lines there. It says so, and the search asks for the item type only until you add a line. With 0.27.0 a buckler is now searched as a buckler, too.
-- **Market has a field to add a line you want,** for every slot, with or without a minimum. It offers the lines that the item type can have and says why if a line can't be used.
+- **Market has a field to add a line you want,** with or without a minimum, for every slot whose item type is known. It offers the lines that the item type can have and says why if a line can't be used.
 - "What is mine worth?" also opens a search for an item without lines.
 - A character with a starter buckler is no longer told to get the same buckler for the endgame.
+- The app no longer says that your Spirit is enough while the cost of one of your gems isn't known, for example Summon Spectre without a chosen monster. It names the gem and what is missing.
+- A corrupted gem that you can't use yet is named, with the reason.
 - Farming asks about your Spirit on a line of its own when only the game can tell. It is no longer shown in red, as if something were broken.
 - Skills says "Mana per attack" or "Mana per cast" instead of "Mana per use".
 - Planner shows how much Spirit a gem takes, now also for skeletal minions, Spectre and the buffs that work with runes. For minions it is the cost of one minion at your gem's level. If the cost can't be known, for example because your file doesn't name the Spectre's monster, it says so.
