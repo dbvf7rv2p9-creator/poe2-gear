@@ -403,6 +403,35 @@ class Worth(Game):
         with self.assertRaisesRegex(market.Problem, self.AGAIN):
             self.worth(helmet("Mossbrow", "Straw Hood"))
 
+    def ring_copy(self, line, level=40):
+        return f"Item Class: Rings\nRarity: Rare\nViper Coil\nStorm Ring\n--------\nRequires: Level 16\n--------\nItem Level: {level}\n--------\n+25% to Lightning Resistance (implicit)\n--------\n{line}"
+
+    def test_the_tier_counts_among_all_rolls(self):
+        """The item level of his item doesn't make a low roll a high one, and what is lower than every roll has no tier."""
+        for level in (16, 40):
+            with self.subTest(level):
+                tiers = {w["text"]: (w["tier"], w["strong"]) for w in self.worth(self.ring_copy("+15 to maximum Life", level))["wanted"]}
+                self.assertEqual(tiers["+15 to maximum Life"], ("tier 2 of 2", False))
+                self.assertEqual(tiers["+25% to Lightning Resistance"], (None, False))          # the ring always has it
+        self.assertEqual(self.worth(self.ring_copy("+35 to maximum Life"))["wanted"][0]["tier"], "tier 1 of 2")
+        self.assertEqual([w["tier"] for w in self.worth(self.ring_copy("+7 to maximum Life"))["wanted"]], [None, None])
+
+    def test_the_lines_of_flasks_and_charms(self):
+        for good in ("Recovers 50 Life over 3.00 Seconds", "Recovers 1205 Mana over 3 (augmented) Seconds", "Lasts 3.00 Seconds", "Consumes 10 of 60 Charges on use", "Currently has 1 Charge"):
+            self.assertEqual(market.sort_of(good), "property", good)
+        for bad in ("Recovers Life over 3.00 Seconds", "Recovers 50 Life over Seconds", "Lasts Seconds", "Consumes 10 of Charges on use", "Currently has Charges"):
+            self.assertIsNone(market.sort_of(bad), bad)
+
+    def test_an_uncut_gem_that_contradicts_itself(self):
+        gem = lambda line, name, cls="Uncut Skill Gems": stack(name, line, cls)
+        self.refused(gem("Level: 1", "Uncut Skill Gem (Level 20)"), gem("Level: 20", "Uncut Skill Gem", "Uncut Support Gems"), gem("Level: 2", "Uncut Support Gem"))
+        self.assertEqual(self.worth(gem("Level: 20", "Uncut Skill Gem (Level 20)"))["name"], "Uncut Skill Gem (Level 20)")
+        self.assertEqual(self.worth(gem("Level: 2", "Uncut Support Gem", "Uncut Support Gems"))["name"], "Uncut Support Gem (Level 2)")
+
+    def test_a_number_has_one_kind_of_separator(self):
+        self.refused(stack(size="Stack Size: 1,234.567/20"))
+        self.assertEqual(self.worth(stack(size="Stack Size: 1,234,567/20"))["count"], 1234567)
+
     def test_the_level_of_an_uncut_gem(self):
         gem = lambda line, name="Uncut Skill Gem": stack(name, line, "Uncut Skill Gems")
         self.assertEqual(self.worth(gem("Level: 15"))["name"], "Uncut Skill Gem (Level 15)")

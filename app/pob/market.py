@@ -396,6 +396,10 @@ FORMS = [(section, re.compile(form)) for section, form in (
     ("property", rf"(?:Attacks per Second|Reload Time|Weapon Range): \d{{1,2}}(?:\.\d{{1,2}})?{UP}"),
     ("property", rf"(?:Charm Slots|Limited to): [1-9]{UP}"),
     ("property", "Radius: (?:Very Small|Small|Medium|Large|Very Large|Massive|Variable)"),
+    ("property", r"Recovers \d{1,5}(?:\.\d{1,2})?" + UP + r" (?:Life|Mana) over \d{1,2}(?:\.\d{1,2})?" + UP + " Seconds?"),          # flasks and charms
+    ("property", r"Lasts \d{1,2}(?:\.\d{1,2})?" + UP + " Seconds?"),
+    ("property", r"Consumes \d{1,3}" + UP + r" of \d{1,3}" + UP + " Charges? on use"),
+    ("property", r"Currently has \d{1,3} Charges?"),
     ("requires", "Requirements:"),
     ("requires", rf"Requires: {ASK}(?:, {ASK})*"),
     ("requires", rf"Level{MET}: {LEVEL}{MET}"),
@@ -1617,12 +1621,14 @@ def drop(id):
 # ---------------------------------------------------------------- selling, and craft or buy
 def wanted(item, level=None):
     """The lines buyers look for, strongest first, with how good each roll is."""
-    level, out = level or item["item_level"] or 100, []
+    level, out = level or 100, []                      # buyers compare with every item, not only with those of this item level
     for line in item["lines"]:
         score, got = appeal(line["text"]), line["match"]
         if not got or not score or line["kind"] == "rune":
             continue
-        number, count, spot = place(got["stats"][0], item["base"], level, got["value"], line["affix"]) if got["value"] is not None else (None, 0, None)
+        number, count, spot = place(got["stats"][0], item["base"], level, got["value"], line["affix"]) if got["value"] is not None and line["kind"] not in ("implicit", "enchant") else (None, 0, None)      # only modifiers have tiers
+        if number and abs(got["value"]) + 1e-6 < min(t["low"] for t in tiers(got["stats"][0], item["base"], level)):
+            number = None                                                      # lower than any roll, so it has no tier
         strong = number is not None and number <= max(1, math.ceil(count / 3))
         out.append({"text": line["text"], "tier": f"tier {number} of {count}" if number else None, "strong": strong, "score": score + (2 if strong else 0),
                     "why": "Many buyers look for this" + (", and it is a high roll." if strong else ", but this roll is modest." if number else ".")})
@@ -1672,7 +1678,7 @@ def unique(item, build):
     return {"kind": "unique", "name": item["name"], "rarity": "Unique", "wanted": [], "wanted_source": None, "search": search, "price": price, "why_unknown": None if price else why, "choices": choices, "not_covered": leaves_out}
 
 
-COUNT = r"(?:[1-9]\d{0,2}(?:[,. ]\d{3})+|[1-9]\d{0,5})"
+COUNT = r"(?:[1-9]\d{0,2}(?:(?:,\d{3})+|(?:\.\d{3})+|(?: \d{3})+)|[1-9]\d{0,5})"          # one kind of separator in a number
 SIZE = re.compile(f"Stack Size: ({COUNT})/({COUNT})")
 UNCUT = r"(?:[1-9]|1\d|20)"                            # the levels an uncut gem can have
 
@@ -1762,6 +1768,9 @@ def stack(text, build):
     levels = [line for line in lines if re.match(r"(?:Item )?Level\b", line)]
     if re.match(r"Uncut (?:Skill|Support|Spirit) Gem\b", head[2]) and not (re.fullmatch(rf"[^()]+(?: \(Level {UNCUT}\))?", head[2]) and len(levels) < 2 and all(re.fullmatch(rf"(?:Item )?Level: {UNCUT}", line) for line in levels)):
         raise Problem("I can't trust this copy: the level of this gem is not whole. Copy the item again in the game.")
+    if uncut := re.match(r"Uncut (Skill|Support|Spirit) Gem(?: \(Level (\d+)\))?", head[2]):
+        if uncut[2] and any(line.startswith("Level: ") and line != f"Level: {uncut[2]}" for line in levels) or head[0].startswith("Item Class: Uncut S") and ("Support" in head[0]) != (uncut[1] == "Support"):
+            raise Problem("I can't trust this copy: the name of this gem does not fit its level or its item class. Copy the item again in the game.")
     name, rarity, single = head[2], head[1].split(": ")[1], re.search(r"\bGems?$", head[0])
     (stacks, gems), plain, cls = stack_names(), re.sub(r" \(Level \d+\)$", "", name), head[0].split(": ")[1]
     if cannot_be(plain, cls, rarity):
@@ -1773,7 +1782,7 @@ def stack(text, build):
     found = rate(name, league)
     price = found if found["amount"] is not None else None
     why = None if price else unlisted(found["why_unknown"], name)
-    if stacks and not price and not found["choices"] and plain not in stacks | gems and not re.fullmatch("Uncut (?:Skill|Support|Spirit) Gem", plain):
+    if stacks and not price and not found["choices"] and plain not in stacks | gems and not re.fullmatch(r"Uncut (?:Skill|Support|Spirit) Gem|Waystone \(Tier \d+\)", plain):
         near = nearest(plain)
         why = f'I don\'t know the name "{name}". It may be new, or a letter is wrong.' + (f" The closest name I know is {near}." if near else "")
     count, holds = (int(re.sub(r"\D", "", n)) for n in size.groups()) if size else (None, None)
