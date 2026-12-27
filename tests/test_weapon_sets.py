@@ -92,7 +92,7 @@ class Sets(Case):
 class Spirit(Case):
     def summary(self, spirit, need=90, level=34, on=True):
         gem = {"name": "Made-up Minion", "level": 7, "support": False, "booked": need}
-        self.swap(stage, "gem_spirit", lambda g: {"spirit": need, "each": True, "free": 0, "text": "", "why_unknown": None})
+        self.swap(stage, "spirit_cost", lambda *a: {"spirit": need, "each": True, "free": 0, "text": f"Takes {need} Spirit for each minion.", "why_unknown": None})
         self.swap(stage, "main_gem", lambda s: gem)
         self.swap(stage, "judge", lambda s: ("Made-up Minion", [], []))
         self.swap(stage, "too_high", lambda s: ([], []))
@@ -112,6 +112,8 @@ class Spirit(Case):
         gem |= {"booked": 138, "booked_each": 69}
         at["stats"]["SpiritUnreserved"] = 10 - 138
         self.assertIsNone(stage.cannot_summon(at))
+        self.assertIn("Takes 69 Spirit for each minion", stage.gem_spirit(gem)["text"])        # Planner shows the same number
+        self.assertIn("it would be 90", stage.gem_spirit(gem)["text"])
         gem["booked_each"] = 71
         self.assertIn("needs 71, and you have 70", stage.cannot_summon(at))
 
@@ -138,6 +140,20 @@ class Spirit(Case):
         self.assertNotIn("Nothing we tried", said)
 
 
+    def test_a_sceptre_he_cannot_use_gives_no_spirit(self):
+        """100 Spirit from a sceptre that needs 17 Strength, and he has 7."""
+        at = self.summary(100)
+        at["gear"][0]["slot"] = "Weapon 2"
+        off = [row("Weapon 2", (17, 0, 0), (7, 7, 61), off=True), row("Gems", (0, 0, 41), (7, 7, 61), spirit=0, spirit_free=-90)]
+        self.assertIsNone(stage.cannot_summon(at))
+        self.assertIn("needs 90, and you have 60 with all the campaign's quests and without what you can't use", stage.cannot_summon(at, off))
+        self.assertIsNone(stage.cannot_summon(at, off, 30))
+        self.assertIn("needs 90", gems.first_fixes(at, off)[0][0])
+        state = SimpleNamespace(facts=at | {"worn": off}, stats=at["stats"])
+        self.assertFalse(gearplan.still_stuck(state, "Weapon 2", at["stats"]))               # another sceptre with 100, one that he can use
+        self.assertTrue(gearplan.still_stuck(state, "Ring 1", at["stats"]))
+
+
 class Attributes(Case):
     def test_a_line_for_damage_waits_for_the_attribute_too(self):
         """49 Intelligence, and the main skill needs 74: a ring with spell levels does nothing yet, one that closes the gap does."""
@@ -145,7 +161,7 @@ class Attributes(Case):
         self.swap(stage, "judge", lambda s: ("Made-up Bolt", ["Intelligence: 74 needed, you have 49 (Made-up Bolt)."], []))
         self.swap(stage, "too_high", lambda s: ([], []))
         self.swap(stage, "main_gem", lambda s: {"name": "Made-up Bolt", "level": 9})
-        self.swap(stage, "cannot_summon", lambda s: None)
+        self.swap(stage, "cannot_summon", lambda *a: None)
         self.swap(stage, "gem_needs", lambda *a: {"Intelligence": 74})
         state = SimpleNamespace(path="x", facts=at, stats=at["stats"])
         for more, damage in ((0, 40), (24, 40), (25, 80)):
@@ -160,13 +176,59 @@ class Attributes(Case):
         self.swap(stage, "judge", lambda s: ("Made-up Strike", [], []))
         self.swap(stage, "too_high", lambda s: ([], []))
         self.swap(stage, "main_gem", lambda s: {"name": "Made-up Strike", "level": 3})
-        self.swap(stage, "cannot_summon", lambda s: None)
+        self.swap(stage, "cannot_summon", lambda *a: None)
         self.swap(stage, "gem_needs", lambda *a: {"Dexterity": 10})
         state = SimpleNamespace(path="x", facts=at, stats=at["stats"])
         self.assertFalse(gearplan.still_stuck(state, "Weapon 1", at["stats"]))
         self.assertTrue(gearplan.still_stuck(state, "Ring 1", at["stats"]))
         self.assertTrue(gearplan.still_stuck(state, "Ring 1", at["stats"] | {"Dex": 46}))
         self.assertFalse(gearplan.still_stuck(state, "Ring 1", at["stats"] | {"Dex": 47}))
+
+
+    def test_his_own_bonus_is_not_taken_away_twice(self):
+        """The staff he can't use gives 20 Dexterity. A new one that needs 31 is fine: he has 31 without it."""
+        at = facts(row("Weapon 1", (0, 47, 20), (7, 31, 29), off=True, stops=True), Str=7, Dex=51, TotalDPS=40)
+        at["worn"][-1] |= {"has": {"str": 7, "dex": 31, "int": 29}, "spirit": 0, "spirit_free": 0}
+        self.swap(gearplan, "held_back", lambda f: ["fix it"])
+        self.swap(stage, "judge", lambda s: ("Made-up Strike", [], []))
+        self.swap(stage, "too_high", lambda s: ([], []))
+        self.swap(stage, "main_gem", lambda s: {"name": "Made-up Strike", "level": 3})
+        self.swap(stage, "cannot_summon", lambda *a: None)
+        self.swap(stage, "gem_needs", lambda *a: {"Dexterity": 24})
+        self.assertFalse(gearplan.still_stuck(SimpleNamespace(path="x", facts=at, stats=at["stats"]), "Weapon 1", at["stats"] | {"Dex": 31}))
+
+    def test_a_weapon_in_the_second_set_is_judged_like_any_other(self):
+        """Set 2 is in use: its wand stands in `also`. A ring with Intelligence may not go when the wand needs it."""
+        at = facts(Int=140) | {"gear": [{"slot": "Weapon 1 Swap", "name": "Made-up Wand", "base": "Made-up Wand"}]}
+        at["worn"][-1]["also"] = [row("Weapon 1 Swap", (0, 0, 108), (7, 7, 110))]
+        state = SimpleNamespace(facts=at, stats=at["stats"])
+        self.assertEqual(gearplan.would_break(state, "Ring 1", at["stats"] | {"Int": 108}), ["Weapon 1 Swap"])
+        self.assertEqual(progress.really(at, at["worn"], []), [])
+        at["worn"][-1]["also"] = [row("Weapon 1 Swap", (0, 0, 108), (7, 7, 78), off=True, stops=True)]
+        self.assertIn("needs 108 Intelligence, and you have 78 without this item", progress.really(at, at["worn"], [])[0])
+        self.assertEqual(len(gems.weapons_off(at["worn"])), 1)
+
+    def test_a_gem_level_has_to_work_with_every_set(self):
+        """119 Intelligence with the first set and 97 with the second. The next gem level needs 116."""
+        at = facts(other=[row("Gems", (0, 0, 92), (7, 7, 97))], Str=7, Dex=7, Int=119)
+        at["worn"][-1]["has"] = {"str": 7, "dex": 7, "int": 119}
+        both, one = stage.usable_stats(at, at["worn"])[0], stage.usable_stats(at, at["worn"], False)[0]
+        self.assertEqual((both["Int"], one["Int"]), (97, 119))
+        self.assertEqual(stage.in_words(stage.unmet({"Intelligence": 116}, both)), "116 Intelligence (you have 97 with your other weapon set)")
+        self.assertEqual(stage.unmet({"Intelligence": 116}, one), {})
+
+    def test_a_skill_from_an_item_has_no_gem_to_raise(self):
+        group = {"main": True, "enabled": True, "gems": [{"name": "Made-up Bolt", "level": 13, "support": False}]}
+        self.assertFalse(stage.from_item({"skills": [group]}))
+        self.assertTrue(stage.from_item({"skills": [group | {"granted": True}]}))
+        self.assertEqual(lookout.gem_text({"main_skill": "Made-up Bolt", "level": 84, "usable": ({}, None), "skill_given": True}), stage.FROM_ITEM)
+        plan = lambda **more: gearplan.gem_plan(SimpleNamespace(skills=[group | more], gem=lambda n: group["gems"][0], group=lambda n: group, usable={}, stats={}, unsure=None, measured=False), "next", 84, None, False)[0]
+        self.assertEqual((len(plan()), len(plan(granted=True))), (1, 0))
+
+    def test_only_an_attack_needs_its_weapon(self):
+        host = (POB / "host.lua").read_text(encoding="utf-8")
+        self.assertIn("row.weapon and attack or stopped", host)
+        self.assertIn("main_works() ~= worked", host)
 
 
 class Mana(Case):

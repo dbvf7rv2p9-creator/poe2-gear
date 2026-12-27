@@ -40,7 +40,7 @@ HIGHEST_AREA = 100
 KEEP = 300                # engine answers kept on disk
 IN_MEMORY = 60            # and in memory
 COPIES = 60               # prepared builds kept on disk
-ANSWER = b"11"             # change it when describe() adds something: older saved answers are not used then
+ANSWER = b"12"             # change it when describe() adds something: older saved answers are not used then
 PARALLEL = 3              # engine runs side by side; one while the game is open
 # The attacks every weapon has without a gem: the PlayerDefault gems in the engine's Data/Gems.lua, and bare hands.
 BASIC = {"Punch", "Bow Shot", "Crossbow Shot", "Dagger Stab", "Grenade", "Mace Strike", "Quarterstaff Strike", "Spear Stab", "Spear Throw", "Sword Slash"}
@@ -628,15 +628,39 @@ def mana_first(stats, types=None):
     return "all" if min(shares) >= 100 else "some" if max(shares) > 0 else None
 
 
-def cannot_summon(summary):
-    """Why his main skill can't be used for want of Spirit, or None. Only when it is certain: its own Spirit is more than he has with all the campaign's quests, whatever else he turns off."""
-    found, gem = spirit(summary), main_gem(summary)
+def places(worn):
+    """Every row of the engine's worn_check for the weapon set in use, with those outside the ten usual slots."""
+    return [*(worn or ()), *(x for w in worn or () if w["slot"] == "Gems" and isinstance(w.get("also"), list) for x in w["also"])]
+
+
+def without_unusable(summary, worn):
+    """The build as it is once everything he can't use is off: its Spirit and attributes, and the gear that is left."""
+    gems, off = next((w for w in worn or () if w["slot"] == "Gems"), {}), {w["slot"] for w in places(worn) if w.get("off") and not w.get("idle")}
+    if not off or gems.get("spirit") is None or gems.get("spirit_free") is None:
+        return summary
+    left = {"Spirit": gems["spirit"], "SpiritUnreserved": gems["spirit_free"]} | {a: gems["has"][a.lower()] for a in ("Str", "Dex", "Int")}
+    return summary | {"stats": summary["stats"] | left, "gear": [i for i in summary.get("gear") or [] if i.get("slot") not in off]}
+
+
+def cannot_summon(summary, worn=None, extra=0):
+    """Why his main skill can't be used for want of Spirit, or None. Only when it is certain: its own Spirit is more than he has with all the campaign's quests,
+    whatever else he turns off. worn: the engine's worn_check, because a sceptre he can't use gives nothing. extra: Spirit that a change would add."""
+    less = without_unusable(summary, worn)
+    found, gem = spirit(less), main_gem(less)
     cost = gem and gem_spirit(gem)
-    if not (found and found["sure"] and cost and cost["spirit"]) or cost["free"] or summary["stats"].get("SpiritUnreserved") is None:
+    if not (found and found["sure"] and cost and cost["spirit"]) or cost["free"] or less["stats"].get("SpiritUnreserved") is None:
         return None
-    stats, own = summary["stats"], gem.get("booked_each") or cost["spirit"]            # the engine's: for one minion, with everything that makes it cheaper
-    have = round(stats["Spirit"]) + campaign_more(summary)
-    return f"Spirit: {gem['name']} needs {ceil(own - 0.01)}, and you have {have}" + (" with all the campaign's quests" if campaign_more(summary) else "") + "." if own > have + 0.5 else None
+    have = round(less["stats"]["Spirit"]) + campaign_more(less)
+    said = (" with all the campaign's quests" if campaign_more(less) else "") + (" and without what you can't use" if less["stats"]["Spirit"] < summary["stats"].get("Spirit", 0) - 0.5 else "")
+    return f"Spirit: {gem['name']} needs {cost['spirit']}, and you have {have}{said}." if cost["spirit"] > have + extra + 0.5 else None
+
+
+FROM_ITEM = "This skill comes with an item or your tree, so there is no gem of it to raise."
+
+
+def from_item(summary):
+    """Whether his main skill is granted, so that no gem level may be named for it."""
+    return any(g.get("main") and g.get("granted") for g in summary.get("skills") or [])
 
 
 def too_high(summary):
@@ -728,8 +752,12 @@ def spirit_gems():
 
 
 def gem_spirit(gem):
-    """spirit_cost() of a gem of the build."""
-    return spirit_cost(gem["name"], gem.get("level"), gem.get("spec"), gem.get("monster"))
+    """spirit_cost() of a gem of the build. When the engine worked out what one costs him, with supports and everything that makes it cheaper, that number counts."""
+    cost, own = spirit_cost(gem["name"], gem.get("level"), gem.get("spec"), gem.get("monster")), gem.get("booked_each")
+    if not (cost and cost["spirit"] and own) or cost["free"] or ceil(own - 0.01) == cost["spirit"]:
+        return cost
+    own = ceil(own - 0.01)
+    return cost | {"spirit": own, "text": cost["text"].replace(f"{cost['spirit']} Spirit", f"{own} Spirit", 1).removesuffix(".") + f". Without your supports and items it would be {cost['spirit']}."}
 
 
 def spirit_cost(name, gem_level=None, spec=None, monster=None):
@@ -796,10 +824,18 @@ def gem_needs(name, gem_level):
     return out
 
 
+WITH_OTHER = " with your other weapon set"
+
+
+class Lacks(dict):
+    """{attribute: (needed, what he has)}. other: it is his other weapon set that has too little."""
+    other = False
+
+
 def unmet(needs, stats, melee=False):
     """{attribute: (what is needed, what he has)} of those needs {attribute: number} that his attributes do not meet, with what his passives and gear say about
     gem requirements. None when an attribute that counts is not known."""
-    out, times = {}, stats.get("GemNeedsTimes", 1)
+    out, times = Lacks(), stats.get("GemNeedsTimes", 1)
     for word, need in needs.items():
         need, have = floor(need * times), stats.get(word[:3])
         if not need:
@@ -809,6 +845,7 @@ def unmet(needs, stats, melee=False):
         most = max(stats.get(a) or 0 for a in ("Str", "Dex", "Int")) if stats.get("GemNeedsHighest") else max(have, stats.get("Str") or 0) if melee and stats.get("GemNeedsMelee") else have
         if need > most:
             out[word] = need, have
+            out.other = out.other or word[:3] in stats.get("OtherSet", ())
     return out
 
 
@@ -840,19 +877,25 @@ def misses(row):
     return {a: (n, row["has"][a]) for a, n in row["needs"].items() if n > counts(row, a)}
 
 
-def usable_stats(facts, worn):
+def usable_stats(facts, worn, every=True):
     """(his numbers with only the attributes he has without the items he cannot use, None), or ({}, what to fix first) when that is not known. For every
     advice about a gem of today. worn: the engine's worn_check, the one judge of what he can use; its row "Gems" is counted after those items came off,
-    also those outside the ten usual slots (`more`)."""
+    also those outside the ten usual slots (`more`). every: a gem stays in when he swaps weapons, so the set that gives him least decides; `OtherSet` names
+    those attributes. Without it only the set in use counts."""
     if not facts.get("stats"):
         return {}, "It is not known which gem level you can use now. Your build could not be read. Try again in a moment."
     gems, off = next((w for w in worn or () if w["slot"] == "Gems"), None), {w["slot"] for w in worn or () if w.get("off")}
     gives = {str(i.get("slot")) for i in facts.get("gear") or [] if re.search("Strength|Dexterity|Intelligence|Attribute", " ".join(map(str, i.get("mods") or ())))}
     open_ = [name for name, slot, _ in too_high(facts)[1] if slot not in off and (slot in gives or not gems)]      # too high, and still in the engine's numbers
     if gems and not open_:
-        if not off and not gems.get("more"):
-            return facts["stats"], None
-        return {k: v for k, v in facts["stats"].items() if not k.startswith("GemNeeds")} | {a: gems["has"][a.lower()] for a in ("Str", "Dex", "Int")} | (gems.get("rules") or {}), None
+        stats = facts["stats"]
+        if off or gems.get("more"):
+            stats = {k: v for k, v in stats.items() if not k.startswith("GemNeeds")} | {a: gems["has"][a.lower()] for a in ("Str", "Dex", "Int")} | (gems.get("rules") or {})
+        for one in (gems.get("other") or ()) if every else ():
+            for row in one["worn"]:
+                less = {a: row["has"][a.lower()] for a in ("Str", "Dex", "Int") if row["slot"] == "Gems" and row["has"][a.lower()] < (stats.get(a) or 0)}
+                stats = stats | less | {"OtherSet": sorted({*stats.get("OtherSet", ()), *less})} if less else stats
+        return stats, None
     return {}, "It is not known which gem level you can use now. " + (f"First fix what you cannot use: {', '.join(open_)}." if open_ else "Your items could not be checked. Try again in a moment.")
 
 
@@ -881,7 +924,7 @@ def worn(text, summary, wait=True):
 
 
 def in_words(lacks):
-    return " and ".join(f"{need} {word} (you have {have:.0f})" for word, (need, have) in lacks.items())
+    return " and ".join(f"{need} {word} (you have {have:.0f}{WITH_OTHER if getattr(lacks, 'other', False) else ''})" for word, (need, have) in lacks.items())
 
 
 CORRUPTED = "This gem is corrupted, so its level can't be raised."

@@ -995,8 +995,8 @@ def weapon_bases():
 
 
 def weapons_off(worn):
-    """The rows of worn_check for what he holds, can't use and needs for his main skill. A weapon of the other set stops nothing now, nor does a shield or focus that the skill works without."""
-    return [w for w in worn or () if w["slot"] in ("Weapon 1", "Weapon 2") and w.get("stops") and not w.get("idle")]
+    """The rows of worn_check for what he can't use and needs for his main skill, in the set in use: an attack's weapon, or an item the skill is gone without."""
+    return [w for w in truth.places(worn) if w.get("stops") and not w.get("idle")]
 
 
 def first_fixes(summary, worn=None):
@@ -1022,7 +1022,7 @@ def first_fixes(summary, worn=None):
             whole.append(line)
         elif word == "Gem level":
             other = dict.fromkeys(high, line)
-    if main and (short := truth.cannot_summon(summary)):
+    if main and (short := truth.cannot_summon(summary, checked)):
         whole.append(short)
     return whole, other
 
@@ -1515,7 +1515,7 @@ def advise(path, level, stage, boss):
     main = truth.data_name(facts["main_skill"])
     me["main"] = next((g for g in me["groups"] if main and truth.data_name(g["skill"]) == main), None)
     if me["main"] is None:
-        return out | {"why_unknown": "This build has no usable main skill, so its gems cannot be ranked. Socket an attack or a spell first."}
+        return out | {"why_unknown": truth.FROM_ITEM + " Its supports can't be ranked here." if truth.from_item(seen) else "This build has no usable main skill, so its gems cannot be ranked. Socket an attack or a spell first."}
     guided = facts["ascendancy"] == "Deadeye" and me["main"]["skill"] in GUIDE_MAIN and any(g["skill"] == "Lightning Arrow" for g in me["groups"]) and GUIDES.is_dir()
     ideas, title, wanted, target = [], None, {}, max(me["level"], {"now": 0, "next": me["level"] + 10, "endgame": 90}[stage])
     if guided:
@@ -1578,7 +1578,7 @@ def advise(path, level, stage, boss):
         chosen = choose(ideas, me, found, sockets(path), notes)
         items = finish([*first, *(i for i in chosen if (i["gem"], i["skill"]) not in fixes or i["have"] is True)], me, found, stage, wanted)
         whole, other_skills = first_fixes(whole_build, me["worn"])
-        whole = whole or not_usable(whole_build, me["stats"], me["worn"], me["main"]["skill"])
+        whole = whole or not_usable(whole_build, truth.usable_stats(whole_build, me["worn"], False)[0], me["worn"], me["main"]["skill"])
         held = defer(items, whole, other_skills)
         confirm(items, facts["xml"], me["main"]["skill"])
         either_or(items, free, me["open"])

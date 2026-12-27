@@ -51,10 +51,13 @@ What players notice, newest first.
 - With two weapon sets, Planner suggests only purchases that leave both sets usable, with their gems and Spirit. It says when a weapon belongs to the other set, so that nothing was measured for it.
 - While you can't use your weapon or main skill, Planner no longer asks for lines that only raise damage on the items you should buy now. They cost more and do nothing yet.
 - Planner and Skills no longer suggest more minion damage while you lack the Spirit to summon the minion of your main skill at all.
-- An item you can't use, such as a helmet, no longer counts as a reason why more damage does nothing. Only what your main skill needs does: a shield or focus that it works without does not count, nor does a weapon of the other set.
+- An item you can't use, such as a helmet, no longer counts as a reason why more damage does nothing. Only what your main skill needs does: a shield, focus or weapon that it works without does not count, nor does a weapon of the other set.
 - The aims for later stages respect items that remove attribute requirements, such as Treefingers and The Vertex.
 - "Why am I dying?" knows when your mana takes damage before your life, and no longer judges a hit by life and energy shield alone then. It looks at how much of that damage your mana takes.
 - Farming and Tracker name an item that only its own bonus lets you wear, instead of saying that every requirement is met.
+- With two weapon sets, a higher gem level is suggested only if both sets have the attributes for it. The weapons of the second set are judged like all others while that set is in use.
+- A skill that comes with an item, such as Chaos Bolt from a wand, is no longer shown as a gem to raise.
+- An item you can't use yet gives no Spirit to your minions, and a unique you can't use yet no longer counts as the source of your main skill.
 - What makes a minion cheaper in Spirit counts, and a sceptre of your other weapon set no longer changes the Spirit you have now.
 - The app names the quarterstaff when a quarterstaff skill is used with a wand.
 - The app notices when its copy of Path of Building is damaged or a file is missing, for example after the PC went down, and offers the download again.

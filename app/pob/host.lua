@@ -162,7 +162,7 @@ local function groups()
 			gems[#gems + 1] = { booked = one.booked, booked_each = one.each, monster = one.monster, id = gem.gemData and gem.gemData.gameId, skill = (gem.gemData or gem.grantedEffect) and gem.skillId or nil, spec = gem.nameSpec, name = gem.gemData and gem.gemData.name or gem.nameSpec, level = gem.level, quality = gem.quality,
 				support = gem.gemData and gem.gemData.grantedEffect and gem.gemData.grantedEffect.support or false }
 		end
-		r[#r + 1] = { index = i, main = i == build.mainSocketGroup, enabled = g.enabled, slot = g.slot, gems = gems }
+		r[#r + 1] = { index = i, main = i == build.mainSocketGroup, enabled = g.enabled, granted = g.source and true or nil, slot = g.slot, gems = gems }
 	end
 	return r
 end
@@ -614,17 +614,18 @@ local function strength_counts(item)
 	local kind = item and item.base and item.base.weapon and build.data.weaponTypeInfo[item.base.type]
 	return kind and kind.melee and build.calcsTab.mainEnv.player.modDB:Flag(nil, "StrengthSatisfiesMeleeWeaponsAndSkills") or false
 end
--- Does the main skill work at all with what he holds?
+-- The main skill that works with what he holds, or nil, and whether it is an attack. Without the item that grants it, the engine goes on with another skill.
 local function main_works()
 	local skill = build.calcsTab.mainEnv.player.mainSkill
-	return skill and not skill.activeEffect.statSet.skillFlags.disable or false
+	if not skill or skill.activeEffect.statSet.skillFlags.disable then return nil end
+	return skill.activeEffect.grantedEffect.id, skill.skillTypes[SkillType.Attack] or false
 end
 -- What every worn item asks for, and what he has without that item: its own bonus does not count. An item he cannot use gives nothing,
 -- so it comes off before the others are looked at. Only the weapons of the set in use count.
 -- Every place that can hold an item with attributes (more rings, jewels, the weapons of a second set) is judged the same way.
 local function judged()
-	local tab, found, names, listed, more, taken = build.itemsTab, {}, {}, {}, nil, {}
-	local now, worked = build.calcsTab.mainEnv.weaponSet or 1, main_works()
+	local tab, found, names, listed, more = build.itemsTab, {}, {}, {}, nil
+	local now, worked, attack = build.calcsTab.mainEnv.weaponSet or 1, main_works()
 	for _, name in ipairs(WANTED) do names[#names + 1], listed[name] = name, true end
 	local others = {}
 	for name, slot in pairs(tab.slots) do
@@ -640,7 +641,7 @@ local function judged()
 			local item = slot and tab.items[slot.selItemId]
 			if not (slot and slot.weaponSet and slot.weaponSet ~= now) and not (found[name] and found[name].off) and (item or listed[name]) then
 				local req, base, bare = item and item.requirements or {}, item and item.base and item.base.req or {}, item and calc({ repSlotName = name }, false) or out
-				local row = { slot = name, name = item and plain(item.name) or nil, level = math.max(req.level or 0, base.level or 0), needs = {}, has = {}, instead = strength_counts(item) and bare.Str or nil, weapon = item and item.base and item.base.weapon and true or nil }
+				local row = { slot = name, name = item and plain(item.name) or nil, level = math.max(req.level or 0, base.level or 0), needs = {}, has = {}, instead = strength_counts(item) and bare.Str or nil, weapon = item and item.base and item.base.weapon and true or nil, grants = item and #(item.grantedSkills or {}) > 0 or nil }
 				row.off = row.level > build.characterLevel
 				for _, a in ipairs({ "Str", "Dex", "Int" }) do
 					local key = a:lower()
@@ -651,37 +652,40 @@ local function judged()
 				if row.off then off[#off + 1], more = name, more or not listed[name] or nil end
 			end
 		end
-		for _, name in ipairs(off) do taken[name] = tab.slots[name].selItemId; tab.slots[name]:SetSelItemId(0) end
+		for _, name in ipairs(off) do tab.slots[name]:SetSelItemId(0) end
 		if #off > 0 then recalc() end
 	until #off == 0
-	-- A shield, focus or quiver he can't use stops his main skill only if that skill needs it.
-	local stopped = worked and not main_works()
-	for name, row in pairs(found) do row.stops = row.off and tab.slots[name] and tab.slots[name].weaponSet and (row.weapon or stopped) and true or nil end
-	return found, more, taken
+	-- What he can't use stops his main skill only if that is an attack and this its weapon, or if the skill is gone without it.
+	local stopped = worked and main_works() ~= worked
+	for name, row in pairs(found) do
+		local held = tab.slots[name] and tab.slots[name].weaponSet
+		row.stops = row.off and (held and (row.weapon and attack or stopped) or stopped and row.grants) and true or nil
+	end
+	return found, more
 end
 -- What his gems ask for with the set that is loaded now, after everything he cannot use came off.
 local function gem_row(more)
 	local out, rules = build.calcsTab.mainOutput, gemRules({})
-	return { slot = "Gems", level = 0, more = more, rules = next(rules) and rules or nil, spirit_free = out.SpiritUnreserved, needs = { str = out.ReqStr or 0, dex = out.ReqDex or 0, int = out.ReqInt or 0 }, has = { str = out.Str or 0, dex = out.Dex or 0, int = out.Int or 0 } }
+	return { slot = "Gems", level = 0, more = more, rules = next(rules) and rules or nil, spirit = out.Spirit, spirit_free = out.SpiritUnreserved, needs = { str = out.ReqStr or 0, dex = out.ReqDex or 0, int = out.ReqInt or 0 }, has = { str = out.Str or 0, dex = out.Dex or 0, int = out.Int or 0 } }
 end
--- The build with another weapon set in his hands. The whole build is calculated again, so gems, passives and Spirit of that set count, too. set = nil: back to his own.
-local function hold(set, own)
-	build.itemsTab.activeItemSet.weaponSet = set or own
-	build.skillsTab.GetSocketGroupWeaponSet = set and function() return set end or nil      -- also for a main skill that belongs to one set
+-- The build with another weapon set in his hands. The whole build is calculated again, so gems, passives and Spirit of that set count, too.
+local function hold(set)
+	build.itemsTab.activeItemSet.weaponSet = set
+	build.skillsTab.GetSocketGroupWeaponSet = function() return set end      -- also for a main skill that belongs to one set
 	recalc()
 end
 -- The rows of the ten usual slots and his gems ("Gems"), for the weapon set in use. A weapon of the other set is `idle`: it is judged with its own set.
 -- The row "Gems" also tells `more` (something came off in another place), `weapon_off` (what he holds, cannot use and needs for his main skill) and `other`:
--- { { set, worn = the rows of everything he wears and of his gems, judged with that set } }. What he buys has to work with all of them. Leaves the open build changed.
-local function worn_check()
-	local tab, now, other, mine = build.itemsTab, build.calcsTab.mainEnv.weaponSet or 1, {}, {}
-	local own, main = tab.activeItemSet.weaponSet, build.mainSocketGroup
+-- { { set, worn = the rows of everything he wears and of his gems, judged with that set } }. What he buys has to work with all of them. `also`: the rows of every
+-- other place that counts now, such as the weapons when the second set is in use. Leaves the open build changed. path: the build that is open.
+local function worn_check(path)
+	local now, other, mine = build.calcsTab.mainEnv.weaponSet or 1, {}, {}
 	for set = 1, 3 do
-		local filled = false
+		local filled, tab = false, build.itemsTab
 		for _, slot in pairs(tab.slots) do filled = filled or slot.weaponSet == set and tab.items[slot.selItemId] ~= nil end
 		if filled and set ~= now then
-			hold(set, own)
-			local found, more, taken = judged()
+			hold(set)
+			local found, more = judged()
 			local worn = {}
 			for name, row in pairs(found) do
 				if row.name then worn[#worn + 1] = row end
@@ -690,13 +694,14 @@ local function worn_check()
 			table.sort(worn, function(a, b) return a.slot < b.slot end)
 			worn[#worn + 1] = gem_row(more)
 			other[#other + 1] = { set = set, worn = worn }
-			for name, id in pairs(taken) do tab.slots[name]:SetSelItemId(id) end
-			build.mainSocketGroup = main
-			hold(nil, own)
+			open(path)                                 -- nothing of the switch stays behind
 		end
 	end
 	local found, more = judged()
-	local r, out, weapon_off = {}, build.calcsTab.mainOutput, {}
+	local r, out, weapon_off, also, usual = {}, build.calcsTab.mainOutput, {}, {}, {}
+	for _, name in ipairs(WANTED) do usual[name] = true end
+	for name, row in pairs(found) do if not usual[name] and row.name then also[#also + 1] = row end end
+	table.sort(also, function(a, b) return a.slot < b.slot end)
 	for _, name in ipairs(WANTED) do
 		local row = found[name]
 		if not row then row = mine[name] or { slot = name, level = 0, needs = { str = 0, dex = 0, int = 0 }, has = { str = out.Str or 0, dex = out.Dex or 0, int = out.Int or 0 }, off = false }; row.idle = true end
@@ -705,11 +710,11 @@ local function worn_check()
 	for _, row in pairs(found) do if row.stops and row.name then weapon_off[#weapon_off + 1] = row.name end end
 	table.sort(weapon_off)
 	local last = gem_row(more)
-	last.weapon_off, last.other, last.set = #weapon_off > 0 and weapon_off or nil, #other > 0 and other or nil, now
+	last.weapon_off, last.other, last.also, last.set = #weapon_off > 0 and weapon_off or nil, #other > 0 and other or nil, #also > 0 and also or nil, now
 	r[#r + 1] = last
 	return r
 end
-function cmd.worn_check(a) open(a.xml); return { level = build.characterLevel, worn = worn_check() } end
+function cmd.worn_check(a) open(a.xml); return { level = build.characterLevel, worn = worn_check(a.xml) } end
 -- The summary of the whole build, and with it each resistance by source, what the items hold and the attribute passives.
 function cmd.plan_facts(a)
 	open(a.xml)
@@ -733,7 +738,7 @@ function cmd.plan_facts(a)
 		if node.isAttribute and (node.allocMode or 0) == 0 then r.attribute_nodes[node.dn] = (r.attribute_nodes[node.dn] or 0) + 1 end
 		if node.isQuestReward then r.quest_rewards = (r.quest_rewards or 0) + 1 end
 	end
-	r.worn = worn_check()                    -- last, because it takes things off
+	r.worn = worn_check(a.xml)                    -- last, because it takes things off
 	return r
 end
 -- One change at a time on the whole character, to choose what is worth a full check. a.items = { { slot, item = text } or { slot, runes, quality } for the item he wears }

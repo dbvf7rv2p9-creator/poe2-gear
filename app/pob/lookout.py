@@ -166,7 +166,7 @@ def character(given):
         summary = stage.measure(text)
         doubt = stage.spirit(summary)
         free = summary["stats"].get("SpiritUnreserved") if not doubt else -doubt["short"] if doubt["sure"] and doubt["short"] else None       # None: only the game knows
-        return found | {"skill": summary.get("main_skill"), "usable": stage.wearing(text, summary), "free_spirit": free, "spirit_open": bool(doubt) and free is None}, summary["stats"], text, None
+        return found | {"skill": summary.get("main_skill"), "usable": stage.wearing(text, summary), "skill_given": stage.from_item(summary), "free_spirit": free, "spirit_open": bool(doubt) and free is None}, summary["stats"], text, None
     except Exception:
         return None, {}, None, "This build could not be checked. Try again in a moment."
 
@@ -189,7 +189,7 @@ def read(build):
         return facts
     facts["chaos_immune"], facts["mana_first"] = stats.get("ChaosInoculation", False), mana_first(stats) == "all" and ("both" if stats.get("EnergyShield") else "mana")
     facts |= {"usable": found["usable"], "class": named(found["ascendancy"], found["class"]), "area_level": found["area_level"], "area_known": found["area_known"], "main_skill": found["main_skill"], "skill": found["main_skill"] or (found.get("skill") if market.weapons_for(found.get("skill")) is not None else None), "unusable": list(found["unusable"]), "notes": list(found["warnings"]),
-              "attributes": {a: (stats.get(a.title()), stats.get(f"Req{a.title()}")) for a in ATTRIBUTES}, "spirit": found["free_spirit"], "spirit_open": found["spirit_open"]}
+              "attributes": {a: (stats.get(a.title()), stats.get(f"Req{a.title()}")) for a in ATTRIBUTES}, "skill_given": found.get("skill_given"), "spirit": found["free_spirit"], "spirit_open": found["spirit_open"]}
     if not found["area_known"]:
         facts["notes"].append(found.get("area_why") or "Your area is unknown, so this assumes the usual one for your level.")
     root = ET.fromstring(text)
@@ -537,6 +537,8 @@ def gem_hint(facts, gem, skill):
     """Which level of an uncut gem is worth picking up. His attributes count only for his main skill, when it is known."""
     import stage
     stats, unsure = facts.get("usable") or ({}, None)
+    if facts.get("skill_given"):
+        return ""                                  # his main skill has no gem
     can = stage.gem_level_now(skill, facts["level"], stats) if skill and not unsure else None
     if can:
         return f" With your attributes {skill} can use level {can} now." + (f" Level {gem} is for later." if can < gem else "")
@@ -549,6 +551,8 @@ def gem_text(facts):
     skill, level = facts.get("main_skill"), facts["level"]
     gem = next(gem for need, gem in DATA["gem_levels"] if level >= need)
     stats, unsure = facts.get("usable") or ({}, None)
+    if facts.get("skill_given"):
+        return stage.FROM_ITEM
     if unsure:
         return unsure
     can = stage.gem_level_now(skill, level, stats) if skill else None

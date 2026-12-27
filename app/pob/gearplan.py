@@ -320,7 +320,7 @@ def also_unusable(facts, known):
     known: the lines of stage.judge(). facts: with the engine's worn_check as "worn"."""
     gear, open_ = {g["slot"]: g for g in facts.get("gear") or []}, lacking(facts)
     out = [why_not_worn(facts, s, gear) for s in dict.fromkeys(s for s, _ in open_) if s in gear and not any(str(gear[s].get("base")) in x for x in known)]
-    held = {w.get("name") for w in facts["worn"] if w.get("off")}                      # these have a line of their own
+    held = {w.get("name") for w in stage.places(facts["worn"]) if w.get("off")}                      # these have a line of their own
     names = [n.removeprefix("Guide item, ") for w in facts["worn"] for n in w.get("weapon_off") or () if n not in held]
     out += [f"You can't use your {n} yet, and your main skill needs it." for n in names if not any(n in x for x in known)]
     return out + [f"Your gems: need {need:.0f} {what}, and you have {have:.0f} without what you cannot use." for (s, what), (need, have) in open_.items() if s == "Gems" and what not in short(facts["stats"])]
@@ -671,13 +671,13 @@ def short(stats):
 
 def asked(facts, slot):
     """What this slot asks for, and what he has without the item in it."""
-    return next(w for w in facts["worn"] if w["slot"] == slot)
+    return next(w for w in stage.places(facts["worn"]) if w["slot"] == slot)
 
 
 def both_sets(facts):
     """[facts] and the same with each other weapon set in his hands, gems and Spirit included; `set` is its number. What he buys has to work with all of them."""
     gems_ = next((w for w in facts["worn"] if w["slot"] == "Gems"), {})
-    return [facts | {"set": gems_.get("set")}] + [facts | {"worn": rows(o["worn"]), "set": o["set"]} for o in rows(gems_.get("other"))]
+    return [facts | {"worn": stage.places(facts["worn"]), "set": gems_.get("set")}] + [facts | {"worn": rows(o["worn"]), "set": o["set"]} for o in rows(gems_.get("other"))]
 
 
 def spirit_left(facts):
@@ -694,7 +694,7 @@ def lacking(facts):
     """{(slot, attribute or "level"): (needed, what he has)}: everything he wears and cannot use, and his gems as "Gems". The one check for the whole character.
     An item's own bonus does not count, and an item he cannot use helps no other. facts: read_facts(), or the engine's worn_check."""
     out = {}
-    for w in facts["worn"]:
+    for w in stage.places(facts["worn"]):
         out |= {(w["slot"], ATTRIBUTES[a.title()]): found for a, found in stage.misses(w).items()}
         if w["level"] > facts["level"]:
             out[w["slot"], "level"] = w["level"], facts["level"]
@@ -1046,7 +1046,7 @@ def held_back(facts):
     main, worn = stage.judge(facts)[0], rows(facts.get("worn"))
     if not main or not worn:
         return []
-    return gems.first_fixes(facts, worn)[0] or gems.not_usable(facts, stage.usable_stats(facts, worn)[0], worn, main)
+    return gems.first_fixes(facts, worn)[0] or gems.not_usable(facts, stage.usable_stats(facts, worn, False)[0], worn, main)
 
 
 def hushed(stats, was):
@@ -1056,24 +1056,25 @@ def hushed(stats, was):
 
 def still_stuck(at, slot, stats):
     """Whether his weapon or main skill still can't be used after a change in this slot. Estimated from the totals, like would_break(); add() has the last word."""
-    facts, held = at.facts, held_back(at.facts)
-    after = facts | {"stats": facts["stats"] | stats}
+    facts, held, worn = at.facts, held_back(at.facts), at.facts["worn"]
     if not held:
         return False
-    if stage.cannot_summon(facts) and stage.cannot_summon(after):
+    after, before = facts | {"stats": facts["stats"] | stats}, at.stats
+    if {w["slot"] for w in stage.places(worn) if w.get("off") and not w.get("idle")} == {slot}:
+        before = stage.without_unusable(facts, worn)["stats"]              # what comes off here gave him nothing anyway
+    extra = (stats.get("Spirit") or 0) - (before.get("Spirit") or 0)
+    if stage.cannot_summon(facts, worn, extra):
         return True
-    change = {a: (stats.get(a.title()) or 0) - (at.stats.get(a.title()) or 0) for a in ("str", "dex", "int")}
+    change = {a: (stats.get(a.title()) or 0) - (before.get(a.title()) or 0) for a in ("str", "dex", "int")}
     has = lambda w, a: max(w["has"][a] + change[a], w["instead"] + change["str"] if w.get("instead") else 0)
-    if any(w["level"] > facts["level"] or any(n > has(w, a) for a, n in w["needs"].items()) for w in gems.weapons_off(facts["worn"]) if w["slot"] != slot):
-        return True
-    if any(w.get("weapon_off") for w in facts["worn"] if w["slot"] == "Gems") and not gems.weapons_off(facts["worn"]):          # the weapon in use is in the other set, where nothing is tried
+    if any(w["level"] > facts["level"] or any(n > has(w, a) for a, n in w["needs"].items()) for w in gems.weapons_off(worn) if w["slot"] != slot):
         return True
     main, level = stage.judge(facts)[0], (stage.main_gem(facts) or {}).get("level")
     if any(name == main and level in (None, n) for name, n, _ in stage.too_high(facts)[0]):
         return True
     if not level or not stage.gem_needs(main, level):                     # what the gem needs is not known here: then the engine's own sums decide
         return any(line.split(":")[0] in short(after["stats"]) for line in held if main in line)
-    now = stage.usable_stats(facts, facts["worn"])[0]
+    now = stage.usable_stats(facts, worn, False)[0]
     return bool(stage.gem_lacks(main, level, now | {a.title(): now[a.title()] + n for a, n in change.items() if now.get(a.title()) is not None}, known_only=True))
 
 
@@ -1147,7 +1148,7 @@ def broken(old, new):
         for (slot, what), (need, have) in lacking(facts).items():
             a, b = was.get((slot, what), (0, 0)) if ids[0].get(slot) == ids[1].get(slot) else (0, 0)      # an old item's trouble does not excuse a new one
             if need - near[1].get((slot, what), have) > max(0, a - near[0].get((slot, what), b) if a else 0):
-                out.append(f"You could not use your {called(slot.removesuffix(' Swap'))}{which}: {need:.0f} {what} needed, {have:.0f} without its own bonus.")
+                out.append(f"You could not use your {called(re.sub(r' (Swap|Set 3)$', '', slot))}{which}: {need:.0f} {what} needed, {have:.0f} without its own bonus.")
         if n and spirit_left(facts) < min(0, spirit_left(before_)) - 0.5:
             out.append(f"You would be {-spirit_left(facts):.0f} Spirit short{which}.")
     high = [{name: n for name, n, _ in stage.too_high(s)[0]} for s in (old, new)]
@@ -1974,7 +1975,7 @@ def support_lacks(b, name):
 
 def gem_plan(b, stage_, level, g, fits):
     """The skills and supports of this stage, in the order of the guide or note. gems.py ranks them."""
-    own = [(x["gems"][0]["name"], []) for x in b.skills if x["gems"] and not x["gems"][0]["support"] and x["gems"][0]["name"] not in GRANTED | BASIC]
+    own = [(x["gems"][0]["name"], []) for x in b.skills if x["gems"] and not x.get("granted") and not x["gems"][0]["support"] and x["gems"][0]["name"] not in GRANTED | BASIC]
     wanted = list(dict(own).items()) if not fits else CAMPAIGN_GEMS if level < 65 else [(x["gems"][0]["name"], [s["name"] for s in x["gems"][1:] if s["support"]]) for x in g.skills if x["gems"] and x["gems"][0]["name"] not in GRANTED]
     skills, supports, stats = [], [], b.usable if stage_ == "now" else b.stats
     for skill, links in wanted:
@@ -2004,7 +2005,7 @@ def gem_plan(b, stage_, level, g, fits):
             aim["note"] = f"Your file shows level {mine['level']}, which your character level cannot use yet."
         skills.append(aim)
         if b.measured and top and stage_ == "now" and (lacks := stage.gem_lacks(skill, top, stats)) is not None:      # his passives can change what gems ask for
-            aim["missing"] = [f"You have {have:.0f} {n}. Level {top} needs {need}." for n, (need, have) in lacks.items()]
+            aim["missing"] = [f"You have {have:.0f} {n}{stage.WITH_OTHER if lacks.other else ''}. Level {top} needs {need}." for n, (need, have) in lacks.items()]
         if stuck:
             aim["missing"] = stage.unfit(skill, top, level) + (aim["missing"] or []) or aim["missing"]
         have = {x["name"] for x in (group or {"gems": []})["gems"]}
