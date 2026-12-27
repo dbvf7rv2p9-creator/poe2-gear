@@ -15,7 +15,7 @@ LEAGUES = CONFIG["leagues"]      # offered while there is no list from the feed
 DB = DATA / "market.sqlite3"
 UNIQUES = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms",
            "UniqueJewels", "UniqueSanctumRelics", "UniqueTablets"]
-AGENT = "PoE2-Gear/0.1.0"
+AGENT = "PoE2-Gear/0.1.1"
 PATIENCE = 30                    # seconds for a whole answer, however slowly it comes
 
 

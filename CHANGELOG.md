@@ -2,8 +2,10 @@
 
 What players notice, newest first.
 
-## Not released yet
+## 0.1.1
 
+- **Shields and quarterstaves with Path of Building 0.28.0:** a search asks for the right item type again, and pasted shields and quarterstaves can be read. Path of Building 0.28.0 has no usable list of lines for them, so the app cannot suggest lines there. It says so, and you can name the line yourself.
+- A character with a starter buckler is no longer told to get the same buckler for the endgame.
 - Farming asks about your Spirit on a line of its own when only the game can tell. It is no longer shown in red, as if something were broken.
 - Skills says "Mana per attack" or "Mana per cast" instead of "Mana per use".
 - Planner shows how much Spirit a gem takes, now also for skeletal minions, Spectre and the buffs that work with runes. For minions it is the cost of one minion at your gem's level. If the cost can't be known, for example because your file doesn't name the Spectre's monster, it says so.

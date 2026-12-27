@@ -1098,7 +1098,8 @@ def bases_for(b, has, slot, level, today):
     if kind in ("Ring", "Amulet", "Belt") and mine and mine["rarity"] != "UNIQUE":
         return [mine["base"]]
     asks = lambda d: {a for a in ("str", "dex", "int") if d.get(a)}
-    main = asks(own) or {max(("str", "dex", "int"), key=has.get)}
+    every = [a for a in (asks(d) for d in bases().values() if d["type"] == kind) if a]          # what every base of this kind asks, such as Dexterity of a buckler
+    main = asks(own) or (set.intersection(*every) if every else set()) or {max(("str", "dex", "int"), key=has.get)}
     fit = [(d["worth"], d["level"], n) for n, d in bases().items() if d["type"] == kind and not d["hidden"] and "not_for_sale" not in d["tags"] and d["level"] <= level and "Runeforged" not in n
            and (all(d[a] <= has[a] for a in asks(d)) if today else asks(d) <= main)]
     return [n for *_, n in sorted(fit, reverse=True)[:4]]

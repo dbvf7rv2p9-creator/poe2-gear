@@ -132,7 +132,9 @@ def engine(command, timeout=300, **args):
             return live.engine(command, timeout=timeout, **args)
     except subprocess.TimeoutExpired:
         raise Problem("Path of Building took too long. Try again in a moment.") from None
-    except (RuntimeError, OSError, ValueError):
+    except (RuntimeError, OSError, ValueError) as problem:
+        if str(problem) == live.NO_LIST:
+            raise Problem(live.NO_LIST) from None
         raise Problem("Path of Building could not read that. Copy the item again in the game.") from None
 
 
@@ -247,10 +249,12 @@ def bases():
             name, kind = re.search(r'\bname = "([^"]+)"', block), re.search(r'\btype = "([^"]+)"', block)
             sub, tags = re.search(r'\bsubType = "([^"]+)"', block), re.search(r"\btags = \{([^}]*)\}", block)
             if name and kind and name[1] != kind[1]:                     # a base called just "Ring" is a stand-in, not an item
+                # the trade site and the game's copies keep bucklers apart, so that type stays
+                kind, sub = (kind[1], sub[1] if sub else None) if kind[1] == "Buckler" else live.old_kind(kind[1], sub[1] if sub else None)
                 asks = dict(re.findall(r"\b(level|str|dex|int) = (\d+)", (re.search(r"\breq = \{([^}]*)\}", block) or "  ")[1]))
                 needs = {a: int(asks.get(a.lower(), 0)) for a in ("Str", "Dex", "Int")}
                 implicit = re.search(r'\bimplicit = "((?:[^"\\]|\\.)*)"', block)
-                one = out.setdefault(name[1], {"name": name[1], "kind": kind[1], "sub": sub[1] if sub else None, "level": int(asks.get("level", 1)), "needs": needs, "implicit": [],
+                one = out.setdefault(name[1], {"name": name[1], "kind": kind, "sub": sub, "level": int(asks.get("level", 1)), "needs": needs, "implicit": [],
                                                "tags": {t for t in re.findall(r"(\w+) = true", tags[1] if tags else "") if not t.startswith("genesis_tree")}})
                 one["needs"] = {a: min(v, needs[a]) for a, v in one["needs"].items()}      # a few names stand for several bases: the lowest is certain
                 one["implicit"] += [re.sub(r"\{[^}]*\}", "", t) for t in implicit[1].split("\\n")] if implicit else []
@@ -1101,7 +1105,7 @@ def slot_wants(slot, build, base, level):
     if NEEDS["life"] not in texts[:8] and can(NEEDS["life"]):
         texts.insert(min(2, len(texts)), NEEDS["life"])
     if not texts:
-        raise Problem("I found nothing for this slot that helps your build. Name what you need instead.")
+        raise Problem(live.NO_LIST)          # not "nothing helps": 0.28.0 weighs no ordinary quarterstaff modifier
     return texts[:2], texts[2:8]
 
 

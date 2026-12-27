@@ -30,7 +30,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 from pob_engine import DATA, ENGINE
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 STATE = DATA / "state"
 STATUS = STATE / "status.json"
 LOCK = STATE / "refresh.lock"
@@ -40,6 +40,13 @@ SETTLE = 1                           # seconds a saved file must stay the same b
 MOST = 5_000_000                     # bytes of a build file
 NOT_BUILDS = {"settings.xml", "poe_api_response.json", "launch.lua", "manifest.xml", "builds"}       # a folder with one of these is Path of Building's own
 QUIET = subprocess.CREATE_NO_WINDOW | subprocess.IDLE_PRIORITY_CLASS
+
+
+# Path of Building 0.28 gave the kinds of shield and the quarterstaff item types of their own. Slots, searches, pasted copies and crafting rules go by the older names.
+def old_kind(kind, sub=None):
+    if kind == "Quarterstaff":
+        return "Staff", "Warstaff"
+    return "Shield" if kind in ("Tower Shield", "Crest Shield", "Targe", "Buckler") else kind, sub
 
 
 # ---------------------------------------------------------------- files
@@ -167,6 +174,8 @@ SLOWLY = "Path of Building took too long or stopped before it was done. It is tr
 
 
 SAY = [(re.compile(text), text) for text in ("PoB could not read this item", "PoB cannot search this slot", "skill not socketed", "unknown slot")]
+NO_LIST = "Path of Building gave me no modifier to search for in this slot. Name what you need instead."
+SAY.append((re.compile("found no mods to search for"), NO_LIST))          # 0.28.0 has no such weights for shields
 
 
 def clean(problem):
@@ -344,6 +353,11 @@ def engine(command, timeout=90, **args):
         raise NotStarted
     if not reply.get("ok"):
         raise Told(clean(reply.get("error")))
+    if command == "parts":
+        for item in reply["result"]["items"] or []:
+            item["kind"], sub = old_kind(item.get("kind"), item.get("sub"))
+            if sub:
+                item["sub"] = sub
     return reply["result"]
 
 

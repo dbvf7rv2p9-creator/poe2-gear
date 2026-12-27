@@ -60,7 +60,8 @@ A pasted code does not update by itself. Paste a new one when your gear changes.
 - Prices are what others ask or paid. They do not promise what your item will sell for.
 - If Path of Building cannot read an item, the app cannot judge it.
 - The app checks that the Path of Building download is the file that GitHub lists. It cannot check who made that file.
-- Not tested yet: Windows 10, a PC without Chrome, and the searches on the live trade site.
+- Not tested yet: Windows 10, a PC without Chrome, and the searches on the live trade site. Check the item type there before you buy, above all for shields.
+- With Path of Building 0.28.0 the app cannot suggest lines for shields and quarterstaves. You can still search for a line that you name.
 - Known mistakes are on the [issue list](../../issues).
 
 ## What it reads
