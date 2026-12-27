@@ -1014,6 +1014,19 @@ def first_fixes(summary):
     return whole, other
 
 
+def not_usable(summary, stats, worn, main):
+    """What keeps his weapon or main skill from being used once only the items count that he can use. The plain numbers of the build still hold what the others give."""
+    off, out = {w["slot"] for w in worn or () if w.get("off")}, []
+    has = ", ".join(f"{stats[s]:.0f} {long}" for s, long in ATTRIBUTES if stats.get(s) is not None)
+    for i in summary.get("gear") or []:
+        if i.get("slot") in off and i.get("slot") in ("Weapon 1", "Weapon 2") and i.get("base") in weapon_bases():
+            out.append(f"You can't use your {str(i.get('name')).removeprefix('Guide item, ')} yet" + (f": without the items you can't use, you have {has}." if has else "."))
+    level = max((g.get("level") or 0 for group in summary.get("skills") or [] if group.get("enabled", True) for g in group["gems"] if g["name"] == main and not g.get("off")), default=0)
+    if stats and level and (lacks := truth.gem_lacks(main, level, stats, known_only=True)):
+        out.append(f"{main} level {level} needs {truth.in_words(lacks)}, without the items you can't use.")
+    return out
+
+
 def defer(items, whole, other):
     """Nothing that costs currency is for now while the weapon, the main skill or the skill to be changed cannot be used. Returns what held back something he could buy today."""
     held = []
@@ -1476,10 +1489,11 @@ def advise(path, level, stage, boss):
     try:
         text = Path(facts["xml"]).read_text(encoding="utf-8")
         seen = truth.measure(text)                           # facts() asked the same, so this is kept
-        me["stats"], me["unsure"] = truth.wearing(text, seen)
+        me["worn"] = truth.worn(text, seen)
+        me["stats"], me["unsure"] = truth.usable_stats(seen, me["worn"])
         me["gone"] = {s: n for s, _ in ATTRIBUTES if me["stats"] and (n := (seen["stats"].get(s) or 0) - (me["stats"].get(s) or 0))}
     except truth.FAILED:
-        me["stats"], me["unsure"] = truth.usable_stats({}, None)
+        me["worn"], (me["stats"], me["unsure"]) = None, truth.usable_stats({}, None)
     out["needs"] = facts["unusable"] + ([me["unsure"]] if me["unsure"] else [])
     out["notes"] = [t for t in (facts["penalty"]["why"], None if facts["area_known"] else facts["area_why"], *facts["warnings"]) if t]
     me["main"] = next((g for g in me["groups"] if g["skill"] == facts["main_skill"]), None)
@@ -1544,6 +1558,7 @@ def advise(path, level, stage, boss):
         chosen = choose(ideas, me, found, sockets(path), notes)
         items = finish([*first, *(i for i in chosen if (i["gem"], i["skill"]) not in fixes or i["have"] is True)], me, found, stage, wanted)
         whole, other_skills = first_fixes(whole_build)
+        whole = whole or not_usable(whole_build, me["stats"], me["worn"], me["main"]["skill"])
         held = defer(items, whole, other_skills)
         confirm(items, facts["xml"], me["main"]["skill"])
         either_or(items, free, me["open"])

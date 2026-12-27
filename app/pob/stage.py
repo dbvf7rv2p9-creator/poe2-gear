@@ -818,7 +818,12 @@ def usable_stats(facts, worn):
 
 
 def wearing(text, summary, wait=True):
-    """usable_stats() of a prepared build and its summary. One more run of the engine for each build, and the answer is kept."""
+    """usable_stats() of a prepared build and its summary."""
+    return usable_stats(summary, worn(text, summary, wait))
+
+
+def worn(text, summary, wait=True):
+    """The engine's worn_check of a prepared build, or None. One more run of the engine for each build, and the answer is kept."""
     key = hashlib.sha256(ANSWER + b"worn" + engine_version() + text.encode("utf-8")).hexdigest()
     found = remembered(key)
     if found is None and not wait:
@@ -833,7 +838,7 @@ def wearing(text, summary, wait=True):
             keep(key, found)
         except (*FAILED, LookupError, TypeError, AttributeError):
             found = {"worn": None}
-    return usable_stats(summary, found["worn"])
+    return found["worn"]
 
 
 def in_words(lacks):

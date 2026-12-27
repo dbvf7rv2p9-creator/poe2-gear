@@ -72,6 +72,20 @@ class GemLevels(Case):
         return {"level": 48, "class": "Mercenary", "ascendancy": None, "main_skill": SKILL, "main_kind": "attack", "warnings": [], "gear": [], "config": {},
                 "stats": {"AverageDamage": 50, "TotalDPS": 40, "Str": 40, "Dex": 200, "Int": 7} | stats, "skills": [{"main": True, "enabled": True, "gems": [{"name": ROUNDS, "level": level, "support": False} | self.bad]}]}
 
+    def test_nothing_is_bought_for_what_he_cannot_use(self):
+        """An amulet he can't wear gives the attributes that his weapon and his main skill need. The plain numbers of the build hide that."""
+        facts = self.summary(12, Str=60, Dex=60)
+        facts["gear"] = [{"slot": "Weapon 1", "name": "Made-up Bow", "base": "Made-up Bow", "required_level": 1}, {"slot": "Weapon 2", "name": "Made-up Quiver", "base": "Made-up Quiver", "required_level": 1}]
+        self.swap(gems, "weapon_bases", lambda: {"Made-up Bow": {}})
+        self.assertEqual(gems.first_fixes(facts)[0], [])
+        self.assertEqual(gems.not_usable(facts, facts["stats"], [{"slot": "Weapon 1"}, {"slot": "Gems"}], ROUNDS), [])
+        found = gems.not_usable(facts, {"Str": 11, "Dex": 60, "Int": 7}, [{"slot": "Weapon 1", "off": True}, {"slot": "Weapon 2", "off": True}], ROUNDS)
+        self.assertEqual(len(found), 2)
+        self.assertIn("can't use your Made-up Bow yet", found[0])
+        self.assertIn("11 Strength", found[0])
+        self.assertIn("level 12 needs 46 Strength (you have 11)", found[1])
+        self.assertEqual(gems.not_usable(facts, {}, None, ROUNDS), [])                        # not known: the notes say so already
+
     def test_a_level_that_is_too_high_is_a_problem(self):
         self.assertEqual(stage.too_high(self.summary(12))[0], [])
         self.assertEqual(stage.too_high(self.summary(20))[0], [(ROUNDS, 20, 12)])
