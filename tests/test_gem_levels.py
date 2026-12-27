@@ -113,8 +113,13 @@ class GemLevels(Case):
                 plan = object.__new__(gearplan.List)
                 plan.b, plan.start, plan.useless = None, state(11), set()
                 plan.clear()
-                self.assertEqual(plan.add("a", "item", "Made-up step", after, buy=buy), stays)
-                self.assertEqual([s["title"] for s in plan.left_out], [] if stays else ["Made-up step"])
+                self.assertEqual(plan.add("a", "item", "Made-up step", after, buy=buy, slot="Weapon 1"), stays)
+                said = gearplan.kept_because(plan, "Weapon 1")
+                self.assertFalse(plan.add("b", "passive", "Made-up passive", after, buy={}) if after < 46 and damage == 100 else False)       # as on Passive tree
+                self.assertEqual("until this is fixed" in said, not stays)                 # never "nothing beats it" about a better one that he can't use yet
+                self.assertEqual("Nothing we tried" in said, stays)
+                self.assertIn("Nothing we tried", gearplan.kept_because(plan, "Boots"))
+                self.assertEqual([s["title"] for s in plan.left_out if s["title"] == "Made-up step"], [] if stays else ["Made-up step"])
 
     def test_another_copy_of_the_main_gem_stops_nothing(self):
         for extra, stops in (({"enabled": True}, False), ({"enabled": True, "main": True}, True)):

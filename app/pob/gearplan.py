@@ -1360,7 +1360,7 @@ class List:
         self.clear()
 
     def clear(self):
-        self.at, self.steps, self.bought, self.left_out, self.later, self.states, self.chosen = self.start, [], {}, [], set(), [self.start], []
+        self.at, self.steps, self.bought, self.left_out, self.later, self.waits, self.states, self.chosen = self.start, [], {}, [], set(), {}, [self.start], []
 
     def add(self, id, kind, title, path, why="", slot=None, how=(), buy=None, unknown=None, art=None, links=(), action=None, needs=(), least=None, free="nothing to buy", gives_up=(), extra=(), pays=(), **more):
         """Applies one step. Returns whether it stays in the list. least: points it must gain. extra: [(points, gain)] and pays: losses that the totals of the main skill do not show. buy: {name: count}, None when the amount is unknown, {} when it is free."""
@@ -1376,10 +1376,12 @@ class List:
             return False
         if least is not None and (told_["plus"] < least or told_["plus"] < CLEARLY * told_["minus"]):
             return False
-        if buy != {} and told_["damage"] > 0 and (held := held_back(new.facts)):
+        if (buy != {} or kind == "passive") and told_["damage"] > 0 and (held := held_back(new.facts)):
             rest = told_["plus"] - more_ - told_["damage"] * POINTS["damage"]         # what it gives while his main skill still can't be used
             if rest < ENOUGH or rest < CLEARLY * told_["minus"]:
                 self.left_out.append({"title": title, "because": [f"Fix this first, because more damage does nothing until then: {held[0]}"]})
+                if slot:
+                    self.waits[slot] = held[0]
                 return False
         cost = {"exalted": 0, "divine": 0, "text": free, "why_unknown": None} if buy == {} else bill(buy) if buy else no_price(unknown)
         self.steps.append({"step": len(self.steps) + 1, "id": id, "kind": kind, "slot": slot, "title": title, "why": f"{why} {trade_off(told_)}".strip(), "steps": list(how), "gains": told_["gains"], "losses": told_["losses"], "small": told_["small"], "gives_up": told_["gives_up"], "worth": told_["order"],
@@ -1668,6 +1670,13 @@ def bill(buy):
     return got | {"why_unknown": got.get("why_unknown")}
 
 
+def kept_because(todo, slot):
+    """The rest of 'Keep your bow': the true reason why the list has no new one."""
+    if slot in todo.waits:
+        return f" for now. A better one is possible, but more damage does nothing until this is fixed: {todo.waits[slot]}"
+    return " for now. A better one is possible, but the steps of the list help more." if slot in todo.later else ". Nothing we tried at its lowest rolls clearly beats it."
+
+
 @answered
 def steps(snap):
     """The one list of what to do now. Home and the planner both show exactly this."""
@@ -1687,7 +1696,7 @@ def steps(snap):
     if open_:
         sure = {k: cost[k] for k in ("exalted", "divine", "text")} if set(parts) - set(open_) and cost["exalted"] is not None else None
         cost |= {"known": sure, "exalted": None, "divine": None, "why_unknown": f"No price for {listed(open_)}.", "text": f"{sure['text']} plus {listed(open_)}" if sure else f"no price for {listed(open_)}"}
-    keep = {s: f"Keep your {called(s, b.gear[s]['base'])}" + (" for now. A better one is possible, but the steps of the list help more." if s in todo.later else ". Nothing we tried at its lowest rolls clearly beats it.") for s in SLOTS if s in b.gear and s not in todo.bought and s not in b.unread and s not in {x for x, _ in lacking(todo.at.facts)}}
+    keep = {s: f"Keep your {called(s, b.gear[s]['base'])}{kept_because(todo, s)}" for s in SLOTS if s in b.gear and s not in todo.bought and s not in b.unread and s not in {x for x, _ in lacking(todo.at.facts)}}
     return b.head() | {"steps": todo.steps, "keep": keep, "after": todo.end(), "cost": cost, "rule": RULE, "left_out": todo.left_out, "none": None if todo.steps else FEW,
                        "notes": [f"No advice for your {called(s)}: Path of Building could not read that item." for s in b.unread] + ([todo.told["why_unknown"]] if todo.told.get("why_unknown") else [])}
 
