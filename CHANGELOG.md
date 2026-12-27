@@ -39,6 +39,8 @@ What players notice, newest first.
 - Prices leads on to Market, where you can compare your item yourself.
 - A search for an item type without its own category on the trade site, such as a flask, a charm or a trap, asks for exactly that item type.
 - "Look at finished ones" in Craft no longer compares with items that are weaker than what the recipe always gives. For the evasion chest it asks for evasion.
+- Passive tree names the attribute to choose on the way and lists every point in order. It names what to fix first when you can't use your weapon or skill yet.
+- Passive tree uses the tree version your build was saved with. It marks points of only one weapon set, and says when a jewel opens points that it can't count.
 
 ## 0.1.0
 

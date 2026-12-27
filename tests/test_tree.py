@@ -81,7 +81,7 @@ class Tree(Case):
         self.swap(gearplan, "Build", lambda _: self.saved_old_build())
         result = gearplan.tree_next.__wrapped__(None)
         self.assertEqual(result["nodes"], [])
-        self.assertIn("older passive tree", result["none"])
+        self.assertIn("can't read the version", result["none"])
 
     def test_a_path_changing_jewel_is_named_instead_of_no_notable(self):
         self.tree_file("0_4", "Old name", 10)
@@ -91,9 +91,15 @@ class Tree(Case):
         self.swap(gearplan, "held_back", lambda _: [])
         self.swap(gearplan, "ask", lambda *_, **kw: {"nodes": [], "path_jewels": ["Made-up Radius Jewel"]})
         found = gearplan.tree_next.__wrapped__(None, 1)
-        self.assertIn("Made-up Radius Jewel", found["none"])
-        self.assertNotIn("no notable", found["none"])
-        self.assertEqual((found["used"], found["picks"]), (0, []))
+        self.assertIn("Made-up Radius Jewel", found["not_counted"])
+        self.assertIn("on the ordinary paths", found["none"])
+        pick = {"order": 1, "cost": 1, "path": []}
+        self.swap(gearplan, "tree_picks", lambda *a, **k: ([pick], {}, {}))                # the ordinary advice stays
+        found = gearplan.tree_next.__wrapped__(None, 1)
+        self.assertEqual((found["picks"], found["none"]), ([pick], None))
+        self.assertIn("Made-up Radius Jewel", found["not_counted"])
+        self.swap(gearplan, "ask", lambda *_, **kw: {"nodes": [], "path_jewels": []})
+        self.assertIsNone(gearplan.tree_next.__wrapped__(None, 1)["not_counted"])
 
     def test_weapon_set_only_points_are_marked_as_such(self):
         self.tree_file("0_4", "Passive", 10)
