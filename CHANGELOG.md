@@ -29,6 +29,10 @@ What players notice, newest first.
 - On smaller windows or with a larger zoom, the pictures of your gear no longer cover the details of the item you opened. Long item names stay inside the page, and the search shows the names of what it found.
 - With the keyboard, the page you are on in the list at the side stays visible, and opening a recipe keeps your place.
 - Prices no longer promises today's prices in a version that has no price data.
+- Craft now shows the warnings of every currency in its list, for example that a bone also removes a random line from a full item. Help says the same about Perfect and corrupted Essences.
+- Craft no longer promises that a Greater or Perfect orb only adds high lines. It names the exception and the item level the orb needs.
+- Look for names the gem level you can use now, when it knows your skill, and no longer lists items that are only a base for a recipe this version does not have.
+- The app notices when even one file of Path of Building is missing, and offers to load it again.
 
 ## 0.1.0
 

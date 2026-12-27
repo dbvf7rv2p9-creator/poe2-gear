@@ -217,7 +217,7 @@
     {"slot": "jewel", "use": "sell", "bases": ["Time-Lost Emerald"], "rarity": ["Rare"], "why": "Changes the passives around it. Hard to judge as a beginner, so check its price before you use it."},
     {"slot": "flask", "use": "wear", "bases": ["Ultimate Life Flask", "Ultimate Mana Flask"], "rarity": ["Magic"], "addon": false, "all": true, "why": "The highest base, usable from level 60. Your mana flask matters on bosses."},
     {"slot": "charm", "use": "wear", "bases": ["Thawing Charm", "Stone Charm", "Silver Charm"], "rarity": ["Magic"], "addon": false, "all": true, "why": "Protects against freeze, stun or slows. Pick the one for what stops you."},
-    {"slot": "gem", "use": "use", "gem": "Uncut Skill Gem", "all": "Raises your main skills.", "why": "Raises your main skills. Fubgun's order: Lightning Rod, then Lightning Arrow, then Herald of Thunder."},
+    {"slot": "gem", "use": "use", "gem": "Uncut Skill Gem", "all": "Raises your main skills.", "why": "Raises your main skills. Fubgun's order: Lightning Rod, then Lightning Arrow."},
     {"slot": "gem", "use": "use", "gem": "Uncut Spirit Gem", "all": "For skills that stay on and hold Spirit.", "why": "For Herald of Thunder, Wind Dancer and the mirage skills."},
     {"slot": "gem", "use": "use", "gem": "Uncut Support Gem", "all": true, "why": "New support gems are cheap damage. Pick up the first ones of each kind you still need."},
     {"slot": "currency", "use": "money", "names": ["Divine Orb", "Perfect Exalted Orb", "Perfect Chaos Orb", "Fracturing Orb", "Orb of Annulment", "Perfect Jeweller's Orb", "Hinekora's Lock", "Mirror of Kalandra"], "all": true, "why": "Usually worth more sold than used at your stage."},
@@ -229,7 +229,7 @@
     {"slot": "omen", "use": "use", "class": "Omen", "names": ["Omen of Greater Exaltation", "Omen of Sinistral Necromancy", "Omen of Dextral Necromancy", "Omen of Dextral Exaltation"], "all": "Steer what an orb or a bone does to an item. Look up the price before you use it.", "why": "Used in the bow and quiver recipes."},
     {"slot": "essence", "use": "use", "names": ["Greater Essence of Abrasion", "Perfect Essence of Battle", "Greater Essence of the Body", "Essence of the Body", "Essence of Hysteria"], "why": "Gives one certain modifier. Used in your recipes."},
     {"slot": "essence", "use": "use", "essence_resist": true, "all": true, "why": "Adds {element} resistance to a blue item and makes it rare."},
-    {"slot": "rune", "use": "use", "class": "Augment", "names": ["Greater Iron Rune", "Masterwork Rune", "Astrid's Creativity"], "why": "For your bow. Read the rune's text first, because replacing a rune destroys the old one."},
+    {"slot": "rune", "use": "use", "class": "Augment", "names": ["Greater Iron Rune", "Masterwork Rune", "Astrid's Creativity"], "why": "For your bow. Read the rune's text first, because replacing a rune destroys the old one. Astrid's Creativity fills its socket for good."},
     {"slot": "rune", "use": "money", "class": "Augment", "names": ["Aldur's Legacy", "Emergent Vigour", "Emergent Possibility", "Greater Rune of Alacrity", "Perfect Iron Rune"], "all": true, "why": "Look up the price before you socket it."},
     {"slot": "unique", "use": "unique", "all": true, "why": "The label shows only the base. Look up the name after you identify it."}
   ],

@@ -6,6 +6,7 @@ Nothing here signs in, asks GGG for a character, or opens Path of Building's set
 """
 from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
+from functools import lru_cache
 import hashlib
 from contextvars import ContextVar
 import ctypes
@@ -329,8 +330,21 @@ def patient(command, raw, timeout, program=None):
     return done
 
 
+@lru_cache(4)
+def listed(manifest, changed):
+    """The files that Path of Building's own list names. The ones only its window needs (part "runtime") lie elsewhere and don't count."""
+    files = re.findall(r"<File\b([^>]*)/>", Path(manifest).read_text(encoding="utf-8", errors="replace"))
+    return tuple(name[1] for file in files if re.search(r'\bpart="(?:program|tree)"', file) and (name := re.search(r'\bname="([^"]+)"', file)))
+
+
 def engine_ready():
-    """Is there a whole engine? updates.py moves it into place in one step."""
+    """Is there a whole engine? updates.py moves it into place in one step, but a cleaner or a virus scanner can take files out later."""
+    manifest = ENGINE / "manifest.xml"
+    try:
+        if not all((ENGINE / name).is_file() for name in listed(str(manifest), manifest.stat().st_mtime_ns)):
+            return False
+    except OSError:
+        return False
     return all((ENGINE / name).exists() for name in ("manifest.xml", "Launch.lua", "lua51.dll", "Classes", "Modules", "Data/Bases", "Data/Gems.lua"))       # a half deleted one is offered again
 
 

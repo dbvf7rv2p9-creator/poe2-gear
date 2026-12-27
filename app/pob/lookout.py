@@ -417,6 +417,8 @@ def watch(build, stage="now"):
             old = items[name, cls, rarity]
             old["why"] += " " + rule["why"].format(defence="", element="")
             continue
+        if rule["use"] == "craft" and rule.get("recipe") and rule["recipe"] not in known:
+            continue                             # only a base for a recipe that this version does not have
         slot, base = rule["slot"], base_named(name, cls)
         why = rule["why"].format(defence=more.get("defence", "Evasion").lower(), element=more.get("element", ""))
         floor, unlocks = rule.get("min"), None
@@ -443,7 +445,7 @@ def watch(build, stage="now"):
                 wear["why"] = ["For a later stage." + (f" It needs {' and '.join(needs)}." if needs else "") + " Compare it with what you wear then."]
         where = max(area, min(80, floor or 0))    # a level 81 item is not found in a level 65 map
         if "gem_level" in more:
-            why += f" Useful from uncut level {more['gem_level']} at your level."
+            why += gem_hint(facts, more["gem_level"], name == "Uncut Skill Gem" and stage == "now" and for_him(facts) is True)
         links = [{"text": recipe["title"], "page": "craft", "id": recipe["id"]}] if recipe else []
         if rarity is None:
             links += [{"text": r["title"], "page": "craft", "id": r["id"]} for r in known.values() if r["kind"] in ("Bow", "Quiver") and any(name in s["uses"] for s in r["steps"])][:2]
@@ -505,6 +507,16 @@ def need_text(facts):
         guilty = sorted({n for e in unknown for n in facts["doubt"].get(e, [])})
         out.append(f"Your {', '.join(unknown)} resistance is not known here" + (f", because part of it comes from {', '.join(guilty)}, which you can't use" if guilty else "") + ". Look at it on your character sheet, inside the area you play.")
     return " ".join(out)
+
+
+def gem_hint(facts, gem, arrow):
+    """Which level of an uncut gem is worth picking up. His attributes count only for the one skill that is known here."""
+    import stage
+    stats, unsure = facts.get("usable") or ({}, None)
+    can = stage.gem_level_now("Lightning Arrow", facts["level"], stats) if arrow and not unsure else None
+    if can and can < gem:
+        return f" With your attributes Lightning Arrow can use level {can} now. Level {gem} is for later."
+    return f" Your level allows gem level {gem}. Check first that you have the attributes the skill needs for it."
 
 
 def gem_text(facts):
