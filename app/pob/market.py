@@ -1065,6 +1065,8 @@ def wants_rows(wants, base, level, measured=False):
         least = want.get("min") if want.get("min") is not None else abs(got["value"]) if got["value"] is not None and got["turned"] else got["value"]
         out.append(row(label(text) if "#" in text else text, got, base, level, least, measured=measured))
         out[-1]["on"] = out[-1]["on"] and want.get("on", True) is not False
+        if want.get("sure") and out[-1]["min"] is not None:             # a recipe always gives this much, so no version compares with less
+            out[-1]["tier_min"]["budget"] = max(out[-1]["tier_min"]["budget"], out[-1]["min"])
     return out
 
 
@@ -1293,6 +1295,7 @@ def draft(what, mode="flexible", build=None, item_level=None, item=None):
         if item["unidentified"]:
             raise Problem("Identify the item first, then copy it again.")
         base, category = item["base"], category_of(bases()[item["base"]])
+        only = None if category else base               # flasks and charms have no category here, so the exact type is asked for
         level = item_level or item["item_level"] or build["level"] or 100
         rows, lost = item_rows(item, mode, level)
         corrupted = item["corrupted"] if mode == "exact" else None          # estimate() asks for a unique this way

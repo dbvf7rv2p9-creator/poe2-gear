@@ -201,7 +201,7 @@ def budget(id, title, kind, item_level, bases, luck, start, has, clash, essence,
         step("Use one Exalted Orb, then look", fill, enough, act("RARE #3", "Exalted Orb"), has=keep, tip="Don't use Chaos Orbs to fix it. They remove a random line."),
         step("Use a second Exalted Orb only if you still need something", fill, enough, act("RARE #4", "Exalted Orb", extra=True), has=keep),
         step("Use one more Exalted Orb for the last spot only if it is worth it", fill, enough, act("RARE #5", "Exalted Orb", extra=True), has=keep)], note=note,
-                finished={"kind": kind, "base": bases.split(" or ")[0].split(",")[0], "item_level": item_level, "must": [{"text": text, "min": least} for text, least in must], "nice": nice})
+                finished={"kind": kind, "base": bases.split(" or ")[0].split(",")[0], "item_level": item_level, "must": [{"text": text, "min": least, "sure": least is not None} for text, least in must], "nice": nice})
 
 
 LIFE = {"+# to maximum life": 0}
@@ -212,7 +212,7 @@ RECIPES = [
     budget("chest-budget", "Evasion chest, cheap", "Body Armour", 65, "Slipstrike Vest, or Swiftstalker Coat below level 70", "Medium", "Buy a blue chest with evasion and one resistance", {"evasion": 0, "resistance": 0}, "maximum Life",
            "Greater Essence of the Body", "Makes it rare and always adds 120 to 139 maximum Life. That isn't the best tier.", LIFE,
            source("PoE2 Crafting Guide", "https://brandon-van-zyl.github.io/poe2-crafting-guide/recipes/armour/", None), "Compare with finished chests on the trade site first.",
-           [("# to maximum Life", 120)], ["#% increased Evasion Rating", *RESISTANCES]),
+           [("# to maximum Life", 120), ("#% increased Evasion Rating", None)], RESISTANCES),
     budget("gloves-budget", "Attack gloves, cheap", "Gloves", 65, "Stalking Bracers, Grand Bracers from level 70 or Barbed Bracers from level 75", "Medium", "Buy blue gloves with flat attack damage and attack speed", {"damage to attacks": 0, SPEED: 0}, "maximum Life",
            "Greater Essence of the Body", "Makes them rare and always adds 100 to 119 maximum Life.", LIFE,
            source("Neon Vanguard's beginner guide", "https://neon-vanguard.com/2026/12/09/path-of-exile-2-1-0-ultimate-beginners-guide-everything-you-need-to-know-2026/", "2026-12-09"),

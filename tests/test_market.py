@@ -356,6 +356,20 @@ class Links(Game):
                     self.assertTrue(recipe["finished"]["must"])
                     self.assertIn(recipe["finished"]["base"], recipe["bases"])
 
+    def test_what_a_recipe_always_gives_is_in_every_search(self):
+        sure = market.draft({"slot": "Ring 1", "base": "Storm Ring", "item_level": 30, "must": [{"text": "# to maximum Life", "min": 30, "sure": True}], "nice": []}, build=self.BUILD)
+        loose = market.draft({"slot": "Ring 1", "base": "Storm Ring", "item_level": 30, "must": [{"text": "# to maximum Life", "min": 30}], "nice": []}, build=self.BUILD)
+        self.assertEqual([t["rows"][0]["min"] for t in sure["tiers"]][:2], [30, 30])
+        self.assertEqual(loose["tiers"][0]["rows"][0]["min"], 10)
+        for recipe in recipes.RECIPES:
+            self.assertEqual([m["sure"] for m in recipe["finished"]["must"]], [m["min"] is not None for m in recipe["finished"]["must"]])
+
+    def test_an_item_type_without_a_category_is_named(self):
+        """The site has no category for flasks, charms and traps, so the search must name the type, with a line and without."""
+        self.swap(market, "category_of", lambda base: None)
+        self.assertEqual(asked(market.estimate("Item Class: Rings\nRarity: Rare\nViper Coil\nStorm Ring\n--------\nRequires: Level 16\n--------\nItem Level: 40\n--------\n+25% to Lightning Resistance (implicit)\n--------\n+35 to maximum Life", self.BUILD)["search"]["tiers"][0])["type"], "Storm Ring")
+        self.assertEqual(asked(market.draft({"slot": "Ring 1", "base": "Storm Ring", "must": [{"text": "# to maximum Life", "min": 30}], "nice": []}, build=self.BUILD)["tiers"][0])["type"], "Storm Ring")
+
     def test_the_page_hands_it_on(self):
         self.assertIn("shop(s,l.search)", PAGE)
         self.assertIsNone(re.search(r'go\("market",(?!"sell"|""|slot\))', PAGE))         # only shop() opens a search
