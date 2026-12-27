@@ -440,7 +440,8 @@ DEEP = 30         # real builds have about five levels; a million of them stop t
 def whole(data):
     """The build as XML, or an error when it is cut off, nested too deep or something else."""
     with suppress(ElementTree.ParseError, ValueError, LookupError):
-        tree = ElementTree.fromstring(data) if b"<!DOCTYPE" not in data and b"\0" not in data else None      # Path of Building writes UTF-8; in UTF-16 a DOCTYPE would not be seen
+        text = data.decode("utf-8-sig")                          # Path of Building writes UTF-8. In another encoding a DOCTYPE could hide
+        tree = ElementTree.fromstring(text) if "<!DOCTYPE" not in text and "\0" not in text else None
         if tree is not None and tree.tag == "PathOfBuilding2" and tree.find("Build") is not None:
             level = [tree]
             for _ in range(DEEP):

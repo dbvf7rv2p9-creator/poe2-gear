@@ -18,17 +18,19 @@ You need Windows 10 or 11, 64 bit.
 1. Open the [releases page](../../releases) and download the zip file listed under "Assets" of the newest version. "Source code" is not the app. If the page is empty, there is no download yet.
 2. Right-click the zip, choose "Extract All" and pick a folder. Do not start the app from inside the zip.
 3. Open the new folder and double-click **Start PoE2 Gear.cmd**.
-4. On the first start, the app asks once if it may download Path of Building from its official GitHub page. The app needs it for all calculations. The download was about 500 MB in December 2026.
+4. On the first start, the app asks once if it may download Path of Building from its official GitHub page. The app needs it for all calculations. The download was about 500 MB in December 2026. Keep about 3 GB free for it.
 
-Windows may warn you about a file from the internet. Continue only if you downloaded it from the releases page of this project.
+Windows may warn you about a file from the internet. Continue only if you downloaded it from the releases page of this project. `Read me.txt` in the zip says how to check the file. If Windows or your virus scanner blocks the app, do not switch them off. Tell us instead.
 
 ## Bring in your build
+
+The copy that the app downloads only calculates in the background. To import your character you need the normal [Path of Building for Path of Exile 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases). It is free, and many players already have it.
 
 **A saved build**
 
 1. In Path of Building for Path of Exile 2, open **Import/Export** and import your character.
 2. Press **Save** and give the build a name.
-3. In PoE2 Gear, choose your league, then pick the build from the list.
+3. In PoE2 Gear, pick the build from the list, then choose your league.
 
 When your gear changes, import the character again in Path of Building and save. The app takes the new version by itself.
 
@@ -63,11 +65,11 @@ A pasted code does not update by itself. Paste a new one when your gear changes.
 ## What it reads
 
 - Builds in Path of Building's "Builds" folder, codes and items you paste, and what you type.
-- The names of running programs, to see whether the game is running. Large downloads wait until you stop playing.
+- The names of running programs, to see whether the game is running. The app's own checks and downloads in the background wait until you stop playing. A download that you start with a button begins at once.
 
 It does not read Path of Building's settings file, which can hold a sign-in.
 
-Your data stays on your PC, in `%LOCALAPPDATA%\PoE2 Gear`.
+Your data stays on your PC, in `%LOCALAPPDATA%\PoE2 Gear`. While it calculates, the app keeps short-lived copies of your build there, too.
 
 ## What it sends
 
@@ -93,6 +95,8 @@ The official trade site opens only when you click a search. It then gets your le
 1. Close the app.
 2. Delete the folder you unpacked.
 3. Press the Windows key and R, type `%LOCALAPPDATA%`, press Enter and delete the folder `PoE2 Gear`. This deletes your saved searches and settings, too.
+
+The app opens its window with Chrome or Edge, otherwise in your normal browser. Its history may then still show the app's old address, which leads nowhere once the app is closed.
 
 Your own Path of Building and your saved builds are not touched.
 

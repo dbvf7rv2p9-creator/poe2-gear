@@ -53,8 +53,8 @@ That download brings its own `LICENSE.md`, which also names the libraries inside
 https://poe2db.tw/
 
 - Much of `app/pob/sources.json`, the part `site` of `app/pob/enemies_data.json` and many entries of `app/pob/craft_rules.json`
-  and `app/pob/farming.json` were put together from PoE2DB pages read on 21 December 2026. Each entry names its page.
-- The app can ask PoE2DB for crafting odds, one page per item type, at most once a week, from your PC.
+  and `app/pob/farming.json` were put together from PoE2DB pages read on 21 December 2026. The files name the pages, some of them once for a whole group.
+- The app can ask PoE2DB for crafting odds, one page per item type, normally once a week, from your PC. It asks sooner after a failure or a new league.
   This is switched off (`"poe2db": false` in `app/config.json`), because we have not asked PoE2DB yet. No PoE2DB page is in this repository.
 
 PoE2DB says: "Wikis Content is available under CC BY-NC-SA 3.0 unless otherwise noted."
@@ -76,7 +76,7 @@ https://poe.ninja/
 
 Prices come from poe.ninja's economy data. The app never asks poe.ninja itself.
 `feed/` collects the lists in one place, as poe.ninja asks apps to do (https://poe.ninja/docs/api), and the app reads them from there.
-No prices are in this repository.
+No price lists are in this repository. A few sentences of advice name a price with its date.
 
 ## Guides and their authors
 
@@ -89,4 +89,4 @@ The farming advice names what single players said they earned. Those are their o
 ## Python (only in the download, not in the repository)
 
 The folder `runtime` of the download is the unchanged "embeddable" Python for Windows from https://www.python.org/.
-Its licence and the licences of the libraries inside it are in `runtime/LICENSE.txt`.
+Its licence is in `runtime/LICENSE.txt`. The licences of the libraries inside it are there and in `PYTHON_NOTICES.txt`.

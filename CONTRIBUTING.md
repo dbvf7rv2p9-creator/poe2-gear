@@ -22,7 +22,7 @@ Security problems go through [SECURITY.md](SECURITY.md), not through issues.
 - It never reads Path of Building's `Settings.xml`.
 - It never asks poe.ninja for prices from a player's PC. Prices come from the feed.
 - Its server listens on `127.0.0.1` only and checks its key, `Host` and `Origin`.
-- No game art, game files, Path of Building files, stored web pages or builds of other people go into this repository.
+- No game art, game files, new Path of Building files (one small, credited one is there), stored web pages or builds of other people go into this repository.
 - No personal data in code, tests, logs or pictures. Tests use made-up builds and folders.
 - Text for players is short and plain. If a number is not known, say so. Do not guess.
 - If you change advice, name your source and its date.

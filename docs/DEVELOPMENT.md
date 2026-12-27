@@ -17,7 +17,7 @@ Windows 10 or 11, 64 bit, Python 3.12 and Git.
 
 ## Checks
 
-Run these in the main folder. They are the same as on GitHub, apart from the secret scan.
+Run these in the main folder. GitHub runs them too, without `--all`, and a secret scan.
 
 ```
 py -3.12 .github/scripts/check_repository.py --all
@@ -35,7 +35,7 @@ Tests are files named `test*.py` for Python's own `unittest`. They must not use 
 
 ### Forbidden files
 
-The first command refuses pictures, sound, video, fonts, programs, archives, databases, logs, Path of Building files, builds outside `tests/`, user folders, email addresses and some words. The words are stored only as checksums, so they are not published here.
+The first command refuses pictures, sound, video, fonts, programs, archives, databases, logs, Path of Building files, builds outside `tests/`, user folders, email addresses and some words. The words are stored only as checksums, so they are not published here. It is a helper, not a proof: look at your changes yourself, too.
 
 You can check for your own words, such as your name or your characters. Put one on each line of a text file **outside** this folder:
 

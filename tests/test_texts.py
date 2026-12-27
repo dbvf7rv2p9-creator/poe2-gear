@@ -73,6 +73,23 @@ class Help(unittest.TestCase):
         self.assertIn("THIRD_PARTY_NOTICES.md", DATA)
         self.assertTrue((ROOT / "THIRD_PARTY_NOTICES.md").is_file())
 
+    def test_nothing_stays_outside_the_folder(self):
+        """Help says that deleting two folders removes everything."""
+        self.assertNotIn("localStorage", PAGE)
+        self.assertNotIn("document.cookie", PAGE)
+        source = (POB / "app.py").read_text(encoding="utf-8")
+        self.assertIn('work = live.STATE / "tmp"', source)
+        self.assertIn("tempfile.tempdir = str(work)", source)
+        for file in POB.glob("*.py"):
+            with self.subTest(file=file.name):
+                self.assertNotRegex(file.read_text(encoding="utf-8"), r"""(?:Temporary\w+|mkdtemp|mkstemp)\([^)]*dir=|gettempdir|environ[^\n]*["']TE?MP["']""")
+
+    def test_the_licences_of_the_bundled_python(self):
+        text = (ROOT / "PYTHON_NOTICES.txt").read_text(encoding="utf-8")
+        for name in ("Expat maintainers", "Stefan Krah", "Meta Platforms", "Jean-loup Gailly", "Apache License", "libffi"):
+            with self.subTest(name=name):
+                self.assertIn(name, text)
+
     def test_the_page_loads_nothing_from_outside(self):
         self.assertNotRegex(PAGE, r'(?i)<(?:script|link|img|iframe|source)[^>]+(?:src|href)\s*=\s*["\']?(?:https?:)?//')
         self.assertNotRegex(PAGE, r"(?i)@import|url\(\s*[\"']?https?:")
@@ -113,7 +130,7 @@ class Zip(unittest.TestCase):
         self.assertEqual(self.file.with_name(self.file.name + ".sha256").read_text(), f"{hashlib.sha256(self.file.read_bytes()).hexdigest()}  {self.file.name}\n")
 
     def test_what_is_in_it(self):
-        self.assertEqual({name.split("/")[0] for name in self.files}, {"Start PoE2 Gear.cmd", "Read me.txt", "LICENSE", "THIRD_PARTY_NOTICES.md", "app", "runtime"})
+        self.assertEqual({name.split("/")[0] for name in self.files}, {"Start PoE2 Gear.cmd", "Read me.txt", "LICENSE", "THIRD_PARTY_NOTICES.md", "PYTHON_NOTICES.txt", "app", "runtime"})
         self.assertEqual(self.files["app/config.json"], (ROOT / "app/config.json").read_bytes())
         for name in self.files:
             with self.subTest(name=name):

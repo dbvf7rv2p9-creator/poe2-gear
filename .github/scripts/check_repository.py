@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 # Exact paths that were checked by a person and may be published although a rule below refuses them.
-ALLOWED = set()
+ALLOWED = {"PYTHON_NOTICES.txt"}       # licence texts with the addresses of their authors
 
 ENDINGS = {
     "a picture": "png jpg jpeg jfif gif webp avif bmp ico icns tif tiff dds svg psd kra xcf heic",

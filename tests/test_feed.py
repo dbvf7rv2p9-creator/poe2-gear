@@ -99,6 +99,16 @@ class Prices(Case):
         rates.refresh()                         # nothing is due
         self.assertEqual(Feed.asked, [])
 
+    def test_the_same_prices_confirmed_again_are_not_downloaded(self):
+        self.offer(checked=int(time.time()) - 5000)
+        self.refresh()
+        self.offer(checked=int(time.time()) - 100)
+        self.refresh()
+        self.assertEqual(Feed.asked, ["/index.json"])
+        with contextlib.closing(sqlite3.connect(economy.DB)) as db:
+            newest = db.execute("SELECT max(checked) FROM cache WHERE payload IS NOT NULL").fetchone()[0]
+        self.assertGreater(newest, time.time() - 1000)
+
     def test_a_bad_list_does_not_replace_a_good_one(self):
         self.offer()
         self.refresh()

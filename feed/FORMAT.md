@@ -76,7 +76,7 @@ Lines of the `Unique…` types look like this:
 
 ## How to read it
 
-1. Get `index.json`, at most once an hour, with `If-None-Match`. Refuse a `format` you do not know and keep the saved prices.
+1. Get `index.json`, at most once an hour (without any stored list, a player's "Try again" may ask after one minute), with `If-None-Match`. Refuse a `format` you do not know and keep the saved prices.
 2. For the player's league (`id` or `name`), get only the files whose `sha256` differs from the saved one. For the others only `checked` changes.
 3. Check size and SHA-256 before saving. On a mismatch, a 404 or a broken download keep the old list and its old time, and try again at the next round.
 

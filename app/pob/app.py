@@ -14,9 +14,11 @@ from pathlib import Path
 import re
 import secrets
 import select
+import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -847,6 +849,10 @@ def main():
     with contextlib.suppress(updates.Stop):
         updates.settle()
     updates.JOB.ready = forget
+    work = live.STATE / "tmp"                          # copies of his build while it is measured: here, so that they go with the folder
+    shutil.rmtree(work, ignore_errors=True)            # what a run left behind that was cut off
+    work.mkdir(exist_ok=True)
+    tempfile.tempdir = str(work)
     Handler.token = secrets.token_urlsafe(24)
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.daemon_threads = True

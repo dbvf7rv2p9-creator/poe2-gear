@@ -64,6 +64,10 @@ class Codes(Case):
             for text in (doctype + plain, plain):
                 with self.subTest(code=code, doctype=text != plain), self.assertRaises(live.Damaged):
                     live.whole((mark + text).encode(code))
+        latin = '<?xml version="1.0" encoding="iso-8859-1"?>' + plain.replace("/></Path", "/><Notes>caf\u00e9</Notes></Path")
+        self.assertEqual(live.whole(latin.encode()).findtext("Notes"), "caf\u00e9")
+        with self.assertRaises(live.Damaged):
+            live.whole(latin.encode("iso-8859-1"))
 
     def test_depth(self):
         self.assertIn("<a>", app.decode(packed(build(extra=nested(20)))))

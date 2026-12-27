@@ -19,7 +19,7 @@ PYTHON = "3.14.11"
 PYTHON_SHA256 = "516a66eb4ac3e0ae7d3ec16ae637f7857b4e7e50bfd7655a66a3c483cfbc8c47"
 SOURCE = f"https://www.python.org/ftp/python/{PYTHON}/python-{PYTHON}-embeddable-amd64.zip"
 SHIPPED = {".py", ".json", ".lua", ".html"}
-PAPERS = ("LICENSE", "LICENSE.md", "LICENSE.txt", "THIRD_PARTY_NOTICES.md", "NOTICE", "NOTICE.md")      # from the top folder, those that are there
+PAPERS = ("LICENSE", "LICENSE.md", "LICENSE.txt", "THIRD_PARTY_NOTICES.md", "PYTHON_NOTICES.txt")      # from the top folder, those that are there
 WHEN = (2026, 1, 1, 0, 0, 0)
 
 START = r"""@echo off
@@ -43,14 +43,14 @@ Start: double-click "Start PoE2 Gear.cmd". Windows 10 or 11, 64 bit.
 Unpack the whole zip first. The file does not work from inside the zip.
 Unpack it into a folder of your own, such as Documents, not C:\\Games: others who use this PC could change it there.
 
-Windows may warn you, because this free program has no paid signature:
-- "Windows protected your PC": click "More info", then "Run anyway".
-- "Open File - Security Warning": click "Run".
-- "Smart App Control blocked ...": delete the unpacked folder. Right-click the zip, choose Properties,
-  tick "Unblock" at the bottom, press OK and unpack it again.
-The .sha256 file beside the download lets you check that you have the right file.
+Windows may warn you, because this free program has no paid signature. First make sure that you have the right file:
+- Did you download the zip from the releases page of this project on GitHub? If not, delete it.
+- To be sure, open PowerShell in the folder of the zip and type: Get-FileHash NAME-OF-THE-ZIP
+  The result must be the long number in the .sha256 file on the releases page. If it is not, delete the zip.
+Only then: under "Windows protected your PC" click "More info", then "Run anyway".
+If Smart App Control or your virus scanner blocks the app, do not switch them off. Leave it, and tell us on GitHub.
 
-Your data is in the folder "PoE2 Gear" in %LOCALAPPDATA%. To remove everything, delete that folder and this one.
+Your data is in the folder "PoE2 Gear" in %LOCALAPPDATA%. To remove everything, close the app, then delete that folder and this one.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 """

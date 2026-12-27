@@ -8,7 +8,7 @@ Do not open a public issue for a security problem.
 2. Choose **Report a vulnerability**. You need a GitHub account.
 3. Say which version you use, what happens and how to repeat it. Use made-up builds and items.
 
-Only you and the maintainers can read the report. If the button is missing, open an issue that says only "Please open private reporting". Do not put any details in it.
+The report is not a public issue. GitHub shows it to you, to the maintainers and to people they invite to help. Even so, leave out personal data. If the button is missing, open an issue that says only "Please open private reporting". Do not put any details in it.
 
 This is a volunteer project, so we cannot promise a time for an answer. Please give us a chance to fix the problem before you publish it.
 
