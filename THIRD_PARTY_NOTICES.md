@@ -1,6 +1,6 @@
 # Third-party notices
 
-The code of PoE2 Gear is under the MIT licence in `LICENSE`. That licence does not cover anything named on this page.
+The code of PoE2 Gear is under the MIT licence in `LICENSE`. That licence does not cover the material of others that this page names.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
