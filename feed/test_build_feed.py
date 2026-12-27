@@ -12,8 +12,9 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "app/pob")]
 import build_feed as feed
+import economy
 
 START = 1_800_000_000
 LEAGUES = [{"id": "Made Up", "name": "Made Up League", "url": "x"}, {"id": "Second", "name": "Second"}]
@@ -211,6 +212,29 @@ class Feed(unittest.TestCase):
         data["core"].update(primary="chaos", rates={"exalted": 3})
         self.site.special = {"Currency": (200, {}, json.dumps(data).encode())}
         self.assertFalse(self.run_it()[0])
+
+    def test_prices_the_app_refuses_keep_the_former_list(self):
+        self.assertTrue(self.run_it()[0])
+        old = self.files()["Currency"]
+        self.assertTrue(economy.priced((self.out / old["path"]).read_bytes()))
+        tiny_rate, missing_name = exchange(), exchange()
+        tiny_rate["core"].update(primary="chaos", rates={"divine": 1e-10})
+        missing_name["items"].append({"id": "thing"})  # the last entry for an id wins in the app
+        for data in (exchange(1e-10), exchange(1e12), tiny_rate, missing_name):
+            with self.subTest(data=data):
+                self.assertFalse(economy.priced(data))
+                self.site.special = {"Currency": (200, {}, json.dumps(data).encode())}
+                self.assertTrue(self.run_it()[0])
+                self.assertEqual(self.files()["Currency"], old)
+
+    def test_list_that_grows_past_the_size_limit_keeps_the_former_file(self):
+        self.assertTrue(self.run_it()[0])
+        old = self.files()["Runes"]
+        body = b'{"core":{"primary":"divine"},"lines":[{"name":"Made Up Thing","primaryValue":0.25}]}'
+        self.site.special = {"Runes": (200, {}, body)}
+        with mock.patch.object(feed, "LIMIT", len(body)):
+            self.assertTrue(self.run_it()[0])
+        self.assertEqual(self.files()["Runes"], old)
 
     def test_new_league_waits_until_it_is_whole(self):
         self.run_it()

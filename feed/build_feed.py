@@ -199,12 +199,17 @@ def overview(data):
             "items": names(data.get("items") or []), "lines": [fields(row, LINE) for row in listed(data["lines"])]}
 
 
+def positive(value):
+    """The app's price and rate bounds (app/pob/economy.py)."""
+    return type(value) in (int, float) and 1e-9 < value < 1e12
+
+
 def priced(data):
     """Does this list hold a price that the app can show?"""
     core = data["core"]
-    known = {row["id"] for row in [*core["items"], *data["items"]] if row.get("name") and "id" in row}
-    return (core["rates"] | {core["primary"]: 1}).get("divine", 0) > 0 and any(
-        row.get("primaryValue", 0) > 0 and (row.get("name") or row.get("id") in known) for row in data["lines"])
+    known = {row["id"]: row.get("name") for row in [*core["items"], *data["items"]] if "id" in row}
+    return positive((core["rates"] | {core["primary"]: 1}).get("divine")) and any(
+        positive(row.get("primaryValue")) and (row.get("name") or known.get(row.get("id"))) for row in data["lines"])
 
 
 def league_list(data):
@@ -311,11 +316,13 @@ def build(out, state, contact, *, leagues=1, limit=100, send=send, sleep=time.sl
                 data = overview(data)
                 if not priced(data) and (kind == "Currency" or entry and priced(load(out / entry["path"]))):
                     raise ValueError("no price in a list that needs some")       # a list that was always empty may stay empty
-                return data
+                blob = dump(data)
+                if len(blob) > LIMIT:
+                    raise ValueError("the published list would be too large")
+                return blob
             try:
-                data, tag = site.ask(path, etag(path, entry["sha256"]) if entry else None, check)
-                if data is not None:
-                    blob = dump(data)
+                blob, tag = site.ask(path, etag(path, entry["sha256"]) if entry else None, check)
+                if blob is not None:
                     folder = re.sub(r"[^a-z0-9]+", "-", league["name"].lower()).strip("-")[:60] or "league"
                     entry = {"path": f"{folder}/{kind}-{digest(blob)[:16]}.json", "size": len(blob), "sha256": digest(blob)}
                     blobs[entry["path"]] = blob
