@@ -422,6 +422,23 @@ class GemLevels(Case):
         for name in ("Herald of Thunder", "Raging Spirits", "Made-up Aura"):
             self.assertEqual(gems.uncut(name, 9), "Uncut Spirit Gem (Level 9)")
         self.assertIn("gems.uncut_kind(skill)", (POB / "gearplan.py").read_text(encoding="utf-8"))
+        self.assertEqual((lookout.uncut_kind("Raging Spirits"), lookout.uncut_kind("Skeletal Sniper")), ("Uncut Spirit Gem", "Uncut Skill Gem"))
+        self.assertIn('name == uncut_kind(facts["main_skill"])', (POB / "lookout.py").read_text(encoding="utf-8"))
+
+    def test_a_main_skill_inside_another_gem(self):
+        """Fireball in Cast on Critical is the main skill. The group carries the name of the outer gem, and one from an item may have no support."""
+        self.swap(gems, "about", lambda n: {"tier": 1, "family": n, "persistent": False, "support": n.startswith("Link"), "lineage": False})
+        page = '<PathOfBuilding2><Build level="70"/><Skills activeSkillSet="1"><SkillSet id="1">{}</SkillSet></Skills></PathOfBuilding2>'
+        gem = '<Gem nameSpec="{}" level="12" enabled="true"/>'
+        path = TEMP / "inside.xml"
+        for source in ("", ' source="Item:1:Made-up Wand"'):
+            path.write_text(page.format(f'<Skill enabled="true"{source}>{gem.format("Outer")}{gem.format("Inner")}</Skill>'), encoding="utf-8")
+            groups = gems.read_build(path)["groups"]
+            self.assertEqual([[a["name"] for a in g["active"]] for g in groups], [["Outer", "Inner"]])
+        self.assertIn('truth.data_name(a["name"]) == main for a in g["active"][1:]', (POB / "gems.py").read_text(encoding="utf-8"))
+
+    def test_not_known_is_never_shown_as_nothing_to_get(self):
+        self.assertIn("message:big?null:d.message||d.why_unknown", (POB / "app.html").read_text(encoding="utf-8"))
 
     def test_skills_and_planner_say_the_same(self):
         group = {"at": 1, "skill": ROUNDS, "active": [{"name": ROUNDS, "level": 1, "quality": 0, "corrupted": False}], "supports": [], "granted": False, "corrupted": False}

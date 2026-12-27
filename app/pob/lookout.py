@@ -465,7 +465,7 @@ def watch(build, stage="now"):
                 wear["why"] = ["For a later stage." + (f" It needs {' and '.join(needs)}." if needs else "") + " Compare it with what you wear then."]
         where = max(area, min(80, floor or 0))    # a level 81 item is not found in a level 65 map
         if "gem_level" in more:
-            why += gem_hint(facts, more["gem_level"], facts.get("main_skill") if name == "Uncut Skill Gem" and stage == "now" else None)
+            why += gem_hint(facts, more["gem_level"], facts.get("main_skill") if stage == "now" and facts.get("main_skill") and name == uncut_kind(facts["main_skill"]) else None)
         links = [{"text": recipe["title"], "page": "craft", "id": recipe["id"]}] if recipe else []
         if rarity is None:
             links += [{"text": r["title"], "page": "craft", "id": r["id"]} for r in known.values() if r["kind"] in ("Bow", "Quiver") and any(name in s["uses"] for s in r["steps"])][:2]
@@ -531,6 +531,12 @@ def need_text(facts):
 
 # The skills the bow part of lookout.json was written for.
 ARROW = ("Lightning Arrow", "Lightning Rod")
+
+
+def uncut_kind(skill):
+    """The uncut gem his main skill is cut from: the same answer as in Skills and Planner."""
+    import gems
+    return gems.uncut_kind(skill)
 
 
 def gem_hint(facts, gem, skill):

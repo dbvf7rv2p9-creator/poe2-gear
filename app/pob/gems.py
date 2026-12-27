@@ -436,7 +436,7 @@ def read_build(path, level=None):
         place = next((g["name"] for g in gems if not about(g["name"])["support"]), "an empty group")
         if not skill.get("source"):
             spare += [g | {"at": at, "place": place} for g in gems if not g["on"] or not active]
-        if not active or skill.get("source") and not supports:
+        if not active or skill.get("source") and not supports and len(active) < 2:
             continue                                         # switched off, or granted by the tree or the weapon without gems in it
         groups.append({"at": at, "skill": active[0]["name"], "active": active, "supports": supports, "granted": bool(skill.get("source")), "corrupted": active[0]["corrupted"]})
     return {"path": str(path), "level": int(level or head.get("level") or 1), "groups": groups, "spare": spare}
@@ -1526,7 +1526,8 @@ def advise(path, level, stage, boss):
     out["needs"] = facts["unusable"] + ([me["unsure"]] if me["unsure"] else [])
     out["notes"] = [t for t in (facts["penalty"]["why"], None if facts["area_known"] else facts["area_why"], *facts["warnings"]) if t]
     main = truth.data_name(facts["main_skill"])
-    me["main"] = next((g for g in me["groups"] if main and truth.data_name(g["skill"]) == main), None)
+    # First a group of its own; else the skill sits inside another gem, such as Fireball in Cast on Critical.
+    me["main"] = next((g for g in me["groups"] if main and truth.data_name(g["skill"]) == main), None) or next((g for g in me["groups"] if main and any(truth.data_name(a["name"]) == main for a in g["active"][1:])), None)
     if me["main"] is None:
         return out | {"why_unknown": truth.FROM_ITEM + " Its supports can't be ranked here." if truth.from_item(seen) else "This build has no usable main skill, so its gems cannot be ranked. Socket an attack or a spell first."}
     guided = facts["ascendancy"] == "Deadeye" and me["main"]["skill"] in GUIDE_MAIN and any(g["skill"] == "Lightning Arrow" for g in me["groups"]) and GUIDES.is_dir()
