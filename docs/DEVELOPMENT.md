@@ -9,11 +9,21 @@
 | `tests/` | Tests of the server, builds, downloads, the feed reader and the texts |
 | `.github/` | Forms and checks |
 
-`app/pob/app.py` takes requests from the page and passes each one to the module for that topic. `app/pob/host.lua` runs Path of Building without a window. Path of Building itself is never committed.
-
 ## What you need
 
 Windows 10 or 11, 64 bit, Python 3.12 and Git.
+
+## Windows quickstart
+
+1. Open a terminal in the clone. To keep dev data separate, set `LOCALAPPDATA` in that terminal to an empty folder you own, outside the clone. Use a throwaway Windows user to try build imports without seeing your usual Documents folder.
+2. Run `py -3.12 -B app/pob/app.py --no-window`. The server writes its `port` and `key` to `%LOCALAPPDATA%\PoE2 Gear\state\app\app.json`.
+3. To view the first-start page, open `http://127.0.0.1:PORT/?k=KEY` locally using those values. Don't share the URL. With no engine, the download button is shown. Leave it alone for an offline smoke test; calculations need the separate Path of Building download. Close the page when done, or press Ctrl+C in the launch terminal.
+
+For a quick offline text check, run `py -3.12 -B -m unittest discover -s tests -p test_texts.py` from the clone.
+
+## From page to engine
+
+`app/pob/app.html` maps page requests in `ASK` and `DO`. `app/pob/app.py` routes them through `ACTIONS` to the topic handlers. For example, choosing a build goes through `live.py`, which keeps a local snapshot. `stage.py` prepares and measures builds for advice. Engine calls go through `pob_engine.py` into `host.lua`, which runs Path of Building without a window. The engine itself is not committed.
 
 ## Checks
 
