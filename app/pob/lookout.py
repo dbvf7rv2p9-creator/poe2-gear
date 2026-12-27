@@ -250,6 +250,8 @@ def warnings(facts):
         out.append(DATA["only_for"] + (f" Your {what}" if what else " I can't see your main skill") + (f", and your class is {facts['class']}" if facts["class"] not in (None, "Deadeye", "Ranger") else "") + ". So you see only what helps every character.")
     if facts["why_unknown"]:
         out.append(facts["why_unknown"])
+    if facts.get("chaos_immune"):
+        out.append("With Chaos Inoculation, Life does nothing for you. Where this page names Life, look for energy shield instead.")
     out += facts["unusable"]
     heavy = [f"{w['name']}: {w['why_not']}" for w in facts["worn"].values() if w["why_not"]]
     if heavy:
@@ -330,8 +332,9 @@ def rows_for(slot, facts, cap, base=None, families=None):
         name = f"{name}_{SUFFIX.get(base['sub'] if base else defence_of(slot, facts))}"
     if not name or not part:
         return [], []
-    first = [row(name, f, m, cap) for f, m in families or part["look_for"]]
-    other = [row(name, f, m, cap, on=False) for f, m in part["good"]]
+    use = lambda some: [(f, m) for f, m in some if not (f == "IncreasedLife" and facts.get("chaos_immune"))]
+    first = [row(name, f, m, cap) for f, m in use(families or part["look_for"])]
+    other = [row(name, f, m, cap, on=False) for f, m in use(part["good"])]
     if spec.get("resist"):
         lacking = [e for _, e in short_of(facts)]
         first += [row(name, f"{e.title()}Resistance", "", cap) for e in lacking]
@@ -418,10 +421,18 @@ def watch(build, stage="now"):
             old = items[name, cls, rarity]
             old["why"] += " " + rule["why"].format(defence="", element="")
             continue
+        if name.endswith("Life Flask") and facts.get("chaos_immune"):
+            continue
         if rule["use"] == "craft" and rule.get("recipe") and rule["recipe"] not in known:
             continue                             # only a base for a recipe that this version does not have
         slot, base = rule["slot"], base_named(name, cls)
         why = rule["why"].format(defence=more.get("defence", "Evasion").lower(), element=more.get("element", ""))
+        if rule.get("arrow") and for_him(facts) is True and facts.get("main_skill") in ARROW:
+            why += rule["arrow"]
+        if rarity is None and (uses := [r["title"] for r in known.values() if any(name in s["uses"] + s["extra"] for s in r["steps"])]):
+            why += f" Used in: {'; '.join(uses)}."
+        if slot == "essence" and (name.startswith("Perfect ") or name == "Essence of Hysteria"):
+            why += " It first removes a random line from a rare item."           # as in Help
         floor, unlocks = rule.get("min"), None
         if rule.get("gate"):
             pool_name = DATA["slots"][slot]["pool"] + (f"_{SUFFIX[base['sub']]}" if slot in ARMOUR else "")
@@ -446,7 +457,7 @@ def watch(build, stage="now"):
                 wear["why"] = ["For a later stage." + (f" It needs {' and '.join(needs)}." if needs else "") + " Compare it with what you wear then."]
         where = max(area, min(80, floor or 0))    # a level 81 item is not found in a level 65 map
         if "gem_level" in more:
-            why += gem_hint(facts, more["gem_level"], name == "Uncut Skill Gem" and stage == "now" and for_him(facts) is True)
+            why += gem_hint(facts, more["gem_level"], facts.get("main_skill") if name == "Uncut Skill Gem" and stage == "now" else None)
         links = [{"text": recipe["title"], "page": "craft", "id": recipe["id"]}] if recipe else []
         if rarity is None:
             links += [{"text": r["title"], "page": "craft", "id": r["id"]} for r in known.values() if r["kind"] in ("Bow", "Quiver") and any(name in s["uses"] for s in r["steps"])][:2]
@@ -510,26 +521,32 @@ def need_text(facts):
     return " ".join(out)
 
 
-def gem_hint(facts, gem, arrow):
-    """Which level of an uncut gem is worth picking up. His attributes count only for the one skill that is known here."""
+# The skills the bow part of lookout.json was written for.
+ARROW = ("Lightning Arrow", "Lightning Rod")
+
+
+def gem_hint(facts, gem, skill):
+    """Which level of an uncut gem is worth picking up. His attributes count only for his main skill, when it is known."""
     import stage
     stats, unsure = facts.get("usable") or ({}, None)
-    can = stage.gem_level_now("Lightning Arrow", facts["level"], stats) if arrow and not unsure else None
-    if can and can < gem:
-        return f" With your attributes Lightning Arrow can use level {can} now. Level {gem} is for later."
+    can = stage.gem_level_now(skill, facts["level"], stats) if skill and not unsure else None
+    if can:
+        return f" With your attributes {skill} can use level {can} now." + (f" Level {gem} is for later." if can < gem else "")
     return f" Your level allows gem level {gem}. Check first that you have the attributes the skill needs for it."
 
 
 def gem_text(facts):
-    """Which uncut gem helps Lightning Arrow today: the level that he and his attributes allow, and what is missing for the next aim."""
+    """Which uncut gem helps his main skill today: the level that he and his attributes allow, and what is missing for the next aim."""
     import stage
-    skill, level = "Lightning Arrow", facts["level"]
+    skill, level = facts.get("main_skill"), facts["level"]
     gem = next(gem for need, gem in DATA["gem_levels"] if level >= need)
     stats, unsure = facts.get("usable") or ({}, None)
     if unsure:
         return unsure
-    can = stage.gem_level_now(skill, level, stats)
-    if can and can < gem:
+    can = stage.gem_level_now(skill, level, stats) if skill else None
+    if can is None:
+        return gem_hint(facts, gem, None).strip()
+    if can < gem:
         return f"With your attributes {skill} can use gem level {can} now. Look for uncut gems of level {can} or lower that are above what you have. Level {gem} needs {stage.in_words(stage.gem_lacks(skill, gem, stats))}."
     return f"At level {level} {skill} can use gem level {gem}. Look for uncut gems of level {gem} or lower that are above what you have."
 

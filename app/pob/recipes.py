@@ -179,7 +179,8 @@ HELD_BACK = [
 ]
 NOTES = ["Risk: none means no step removes a line. It doesn't promise that the result is worth the money, so check what a finished item costs first.",
          "The rules behind each step come from one table, checked on December 21.",
-         "Recipes that need expensive currency or can cost you a good line are held back for now."]
+         "Recipes that need expensive currency or can cost you a good line are held back for now.",
+         "All five are built around maximum Life. With Chaos Inoculation, Life does nothing for you, so they are not for you."]
 
 
 def source(label, url, date):
@@ -221,7 +222,7 @@ RECIPES = [
     budget("ring-budget", "Damage ring, cheap", "Ring", 65, "Prismatic Ring, or Ruby, Sapphire or Topaz for the resistance you need", "Medium", "Buy a blue ring with flat attack damage and one resistance", {"damage to attacks": 0, "resistance": 0}, "maximum Life",
            "Essence of the Body", "Makes it rare and always adds 80 to 99 maximum Life. The Greater version doesn't work on rings.", LIFE, source("P4wnyhof's video", "https://www.youtube.com/watch?v=IXo5RA6_miM", "2026-12-18"),
            "Buying a finished ring is usually better. Flat attack damage does nothing for spells.",
-           [("# to maximum Life", 80)], [*TO_ATTACKS, *RESISTANCES]),
+           [("# to maximum Life", 80)], [{"text": text, "of": of} for of, some in (("damage", TO_ATTACKS), ("resistance", RESISTANCES)) for text in some]),      # one of each
     budget("belt-budget", "Life and Strength belt, cheap", "Belt", 66, "Heavy Belt or Utility Belt", "Medium", "Buy a blue belt with maximum Life and Strength", {"+# to maximum life": 0, "to strength": 0}, "lightning resistance",
            "Greater Essence of Grounding", "Makes it rare and always adds 31 to 35% lightning resistance. For fire use Insulation, for cold Thawing. Their price differs.", {"lightning resistance": 0},
            source("Exiles Base", "https://exilesbase.com/blog/poe2-crafting-for-profit-1-0", "2026-12-20"), "Buying is usually better unless you need Strength too.",

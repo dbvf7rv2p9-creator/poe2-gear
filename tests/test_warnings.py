@@ -1,4 +1,5 @@
 """What can cost an item is said before he uses it, and an engine with a missing file is not called ready."""
+import re
 import unittest
 
 from common import Case, POB, live
@@ -25,10 +26,43 @@ class Said(Case):
     def test_a_gem_level_he_cannot_use_yet_is_for_later(self):
         self.swap(stage, "gem_level_now", lambda name, level, stats: 13 if stats["Dex"] < 157 else 20)
         facts = lambda dex: {"level": 92, "usable": ({"Dex": dex}, None)}
-        self.assertIn("can use level 13 now. Level 20 is for later", lookout.gem_hint(facts(100), 20, True))
-        self.assertIn("allows gem level 20", lookout.gem_hint(facts(250), 20, True))
-        for other in (lookout.gem_hint(facts(100), 20, False), lookout.gem_hint({"level": 92, "usable": ({}, "not known")}, 20, True), lookout.gem_hint({"level": 92}, 20, False)):
+        self.assertIn("Made-up Shot can use level 13 now. Level 20 is for later", lookout.gem_hint(facts(100), 20, "Made-up Shot"))
+        self.assertTrue(lookout.gem_hint(facts(250), 20, "Made-up Shot").endswith("Made-up Shot can use level 20 now."))
+        for other in (lookout.gem_hint(facts(100), 20, None), lookout.gem_hint({"level": 92, "usable": ({}, "not known")}, 20, "Made-up Shot"), lookout.gem_hint({"level": 92}, 20, None)):
             self.assertIn("Check first that you have the attributes", other)
+
+    def look(self, **more):
+        """{name: why} of the list for a level 92 Deadeye with a bow, and the warnings."""
+        self.swap(stage, "gem_level_now", lambda name, level, stats: 18)
+        self.swap(lookout, "price", lambda *a: {"divine": None, "why_unknown": "made up"})
+        facts = {"level": 92, "class": "Deadeye", "weapon": "Bow", "skill": more.get("main_skill"), "usable": ({"Dex": 200}, None), "why_unknown": None, "unusable": [], "worn": {}, "notes": [], "area_known": True, "area_level": 80,
+                 "resist": {}, "doubt": {}, "attributes": {a: (None, None) for a in lookout.ATTRIBUTES}, "spirit": None, "checked": True}
+        self.swap(lookout, "read", lambda build: facts | more)
+        self.swap(lookout, "for_him", lambda facts: True)
+        self.swap(lookout, "base_named", lambda *a: None)
+        self.swap(lookout, "entries", lambda facts, stage: [(r, n, r.get("class"), None, {"gem_level": 20} if r.get("gem") else {}) for r in lookout.DATA["drops"] if r["slot"] in ("gem", "omen", "essence", "flask") and r["use"] != "money" for n in r.get("names") or r.get("bases") or [r.get("gem")] if n])
+        got = lookout.watch(None)
+        return {i["base"]: i["why"] for i in got["items"]}, got["warnings"]
+
+    def test_look_for_names_his_own_skill_and_real_recipes(self):
+        arrow, other = (self.look(main_skill=name)[0] for name in ("Lightning Arrow", "Tornado Shot"))
+        self.assertIn("Lightning Rod", arrow["Uncut Skill Gem"])
+        self.assertNotIn("Lightning", other["Uncut Skill Gem"] + other["Uncut Spirit Gem"])
+        self.assertIn("Tornado Shot can use level 18 now", other["Uncut Skill Gem"])
+        titles = {r["title"] for r in lookout.recipes().values()}
+        for name, why in arrow.items():
+            used = re.search(r"Used in: (.*)\.", why)
+            self.assertTrue(set(used[1].split("; ")) <= titles if used else "recipe" not in why, (name, why))
+        self.assertIn("Used in: ", arrow["Greater Essence of the Body"])
+        for name, why in arrow.items():
+            self.assertEqual("first removes a random line" in why, name in ("Perfect Essence of Battle", "Essence of Hysteria"), name)
+
+    def test_life_is_nothing_for_who_is_immune_to_chaos(self):
+        for immune in (True, False):
+            found, said = self.look(main_skill="Tornado Shot", chaos_immune=immune)
+            self.assertEqual("Ultimate Life Flask" in found, not immune)
+            self.assertIn("Ultimate Mana Flask", found)
+            self.assertEqual(any("Life does nothing for you" in t for t in said), immune)
 
 
 class Whole(Case):

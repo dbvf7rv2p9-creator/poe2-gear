@@ -385,6 +385,19 @@ class Links(Game):
         for recipe in recipes.RECIPES:
             self.assertEqual([m["sure"] for m in recipe["finished"]["must"]], [m["min"] is not None for m in recipe["finished"]["must"]])
 
+    def test_one_line_of_each_set(self):
+        """A recipe that starts from a damage line and a resistance never compares with a ring that has two resistances only."""
+        nice = [{"text": "# to maximum Mana", "of": "damage"}, {"text": "#% to Lightning Resistance", "of": "resistance"}]
+        life = {"slot": "Ring 1", "base": "Storm Ring", "item_level": 30, "must": [{"text": "# to maximum Life", "min": 30}]}
+        sets = lambda got: [[(g["value"]["min"], len(g["filters"])) for g in asked(t)["stats"] if g["type"] == "count"] for t in got["tiers"]]
+        got = market.draft(life | {"nice": nice}, build=self.BUILD)
+        on = sum(r["on"] for r in got["nice"])
+        self.assertEqual(sets(got), [[(1, 1)] * on] * 3)
+        again = market.draft(life | {"must": got["must"], "nice": got["nice"]}, build=self.BUILD)         # as the page hands it back
+        self.assertEqual(sets(again), sets(got))
+        ring = next(r for r in recipes.RECIPES if r["id"] == "ring-budget")["finished"]
+        self.assertEqual({n["of"] for n in ring["nice"]}, {"damage", "resistance"})
+
     def test_an_item_type_without_a_category_is_named(self):
         """The site has no category for flasks, charms and traps, so the search must name the type, with a line and without."""
         self.swap(market, "category_of", lambda base: None)

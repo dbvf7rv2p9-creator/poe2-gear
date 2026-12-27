@@ -227,8 +227,9 @@ class Install(Net):
         for name in ("manifest.xml", "Launch.lua"):
             with self.subTest(name):
                 file = live.ENGINE / name
-                file.write_bytes(bytes(file.stat().st_size or 9))
-                self.assertFalse(updates.status()["ready"])
+                for damaged in (bytes(file.stat().st_size or 9), b""):
+                    file.write_bytes(damaged)
+                    self.assertFalse(updates.status()["ready"])
                 self.assertIsNone(self.run_job(pack))
                 self.assertTrue(updates.status()["ready"])
 

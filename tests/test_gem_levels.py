@@ -244,7 +244,7 @@ class GemLevels(Case):
 
     def look(self, level, stats, why):
         self.swap(stage, "skill_gem", lambda name: stage.skill_gems()[ROUNDS])
-        return lookout.gem_text({"level": level, "usable": (stats, why)})
+        return lookout.gem_text({"level": level, "main_skill": ROUNDS, "usable": (stats, why)})
 
     def row(self, gem_level=1, **stats):
         file = TEMP / "home/crossbow.xml"
@@ -408,9 +408,10 @@ class GemLevels(Case):
 
     def test_look_for(self):
         self.swap(stage, "skill_gem", lambda name: stage.skill_gems()[ROUNDS])
-        self.assertIn("can use gem level 4 now", lookout.gem_text({"level": 48, "usable": ({"Str": 40, "Dex": 15}, None)}))
-        for stats in ({"Str": 46, "Dex": 46}, {}):
-            self.assertIn("can use gem level 12. Look", lookout.gem_text({"level": 48, "usable": (stats, None)}))
+        self.assertIn("can use gem level 4 now", lookout.gem_text({"level": 48, "main_skill": ROUNDS, "usable": ({"Str": 40, "Dex": 15}, None)}))
+        self.assertIn("can use gem level 12. Look", lookout.gem_text({"level": 48, "main_skill": ROUNDS, "usable": ({"Str": 46, "Dex": 46}, None)}))
+        for unknown in ({"main_skill": ROUNDS, "usable": ({}, None)}, {"main_skill": None, "usable": ({"Str": 46, "Dex": 46}, None)}):
+            self.assertIn("Check first that you have the attributes", lookout.gem_text({"level": 48} | unknown))
 
     def test_skills_and_planner_say_the_same(self):
         group = {"at": 1, "skill": ROUNDS, "active": [{"name": ROUNDS, "level": 1, "quality": 0, "corrupted": False}], "supports": [], "granted": False, "corrupted": False}

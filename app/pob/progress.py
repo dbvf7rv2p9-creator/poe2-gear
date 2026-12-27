@@ -1058,14 +1058,14 @@ def death(answers):
     else:
         sure, why = "possible", "The summary covers several seconds, so its total does not show how big the last hit was."
     cause("pool", "Too little life and energy shield for what hit you", sure, why, "Compare the last hit, not the total, with your life plus energy shield. Evasion does not make a hit smaller.",
-          "Add life or energy shield on the oldest armour piece, without losing resistance.")
+          f"Add {'energy shield' if immune else 'life or energy shield'} on the oldest armour piece, without losing resistance.")
 
     skips = debuffs and debuffs & {"poisoned", "bleeding"}
     if whole and share and share < 0.7 and "chaos" not in (types or {"chaos"}):
         sure, why = "likely", f"One hit of about {round(amount):,} killed you although you have {round(pool):,} in all, so you were probably hurt already."
     else:
         sure, why = "possible", "Poison and bleeding go past your energy shield, so only your life counted." if skips else "The summary does not say how much life you had when the last hit came."
-    cause("not_full", "You were not at full life", sure, why, "Look at the seconds the summary covers and remember how full your life was.", "Use the life flask earlier, before the next pack.")
+    cause("not_full", f"You were not at full {'energy shield' if immune else 'life'}", sure, why, "Look at the seconds the summary covers and remember how full your life was.", "Let your energy shield refill before the next pack." if immune else "Use the life flask earlier, before the next pack.")
 
     if boss == "no":
         sure, why = "ruled out", "You said that no boss was fighting you."
@@ -1097,7 +1097,7 @@ def death(answers):
     else:
         sure, why = "possible", f"You were {' and '.join(burning)}, but the bar has to show how much that did." if burning else "The split between hits and damage over time is not clear yet."
     cause("over_time", "Burning, poison, bleeding or bad ground", sure, why, "Hover every bar. Fire suggests ignite, chaos suggests poison or bad ground, physical suggests bleeding.",
-          "Step out of the ground effect and use the life flask early.")
+          "Step out of the ground effect" + (". A life flask can't help you, because your Life is always 1." if immune else " and use the life flask early."))
 
     listed = lambda word: debuffs is not None and word in debuffs
     cause("frozen", "Frozen, so you could not get away", *(("likely", "Frozen is in the debuff list, and you cannot move or dodge then.") if listed("frozen") else

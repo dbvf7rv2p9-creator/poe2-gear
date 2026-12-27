@@ -55,6 +55,9 @@ class Death(Case):
                 with self.subTest(immune=immune, types=types):
                     self.assertEqual(any("immune to chaos" in c["text"] for c in got["conflicts"]), immune)
                     self.assertEqual(sure["resistance"], "possible" if immune else "likely")
+            steps = {c["id"]: c["first_step"] for c in progress.death({"build": "made up", "damage_types": ["fire"], "hits": "none", "split": "only over time", "place": "map", "area_level": 80})["causes"]}
+            self.assertEqual("use the life flask" in steps["over_time"], not immune)
+            self.assertEqual("life flask" in steps["not_full"], not immune)
         self.assertFalse(progress.death({"damage_types": ["chaos"]})["conflicts"])            # without a build nobody knows
 
     def test_a_knockdown_needs_a_hit(self):

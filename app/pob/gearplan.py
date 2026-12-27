@@ -1860,6 +1860,8 @@ def flask_plan(b, level, stage, fits):
     out = []
     data = bases()
     for slot, words in (("Flask 1", "Life Flask"), ("Flask 2", "Mana Flask")):
+        if words == "Life Flask" and b.stats.get("ChaosInoculation"):
+            continue                                                             # his Life is 1 for good: there is nothing to heal
         best = max((n for n, d in data.items() if n.endswith(words) and d["type"] == "Flask" and d["level"] <= level), key=lambda n: data[n]["level"])
         mine = b.gear.get(slot)
         have = data.get(mine["base"], {}).get("level", 1) if mine and mine["base"].endswith(words) else 0

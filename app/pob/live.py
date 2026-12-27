@@ -341,11 +341,11 @@ def engine_ready():
     """Is there a whole engine? updates.py moves it into place in one step, but a cleaner or a virus scanner can take files out later."""
     manifest = ENGINE / "manifest.xml"
     try:
-        if not all((ENGINE / name).is_file() for name in listed(str(manifest), manifest.stat().st_mtime_ns)):
+        if not all((ENGINE / name).stat().st_size for name in listed(str(manifest), manifest.stat().st_mtime_ns)):          # an empty one is damaged, too
             return False
         for name in ("manifest.xml", "Launch.lua"):
             with (ENGINE / name).open("rb") as file:                  # when the power fails right after the download, files keep their size but hold only zeros
-                if file.read(1) == b"\0":
+                if file.read(1) in (b"", b"\0"):
                     return False
     except OSError:
         return False

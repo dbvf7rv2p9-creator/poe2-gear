@@ -978,8 +978,12 @@ def query(must, nice, name, category, level, special=None, corrupted=None, limit
     if singles:
         groups.insert(0, {"type": "and", "filters": singles})
     least = min(max(1, round(len(nice) * SHARE[name])), still_fit(must, nice, limit))
-    if nice and least:
-        groups.append({"type": "count", "value": {"min": least}, "filters": [one_filter(r, full, effective(r, name)) for r in nice for full in r["ids"]]})
+    sets = {}
+    for r in nice:
+        sets.setdefault(str(r.get("of", ""))[:20], []).append(r)            # a recipe starts from one line of each set
+    for of, rows_ in sets.items():
+        if least:
+            groups.append({"type": "count", "value": {"min": 1 if of else least}, "filters": [one_filter(r, full, effective(r, name)) for r in rows_ for full in r["ids"]]})
     kinds = {"rarity": {"option": "unique" if special else "nonunique"}}
     named = {k: special[k] for k in ("name", "type")} if special else {"type": only} if only else {}
     if category:
@@ -1068,6 +1072,8 @@ def wants_rows(wants, base, level, measured=False):
         least = want.get("min") if want.get("min") is not None else abs(got["value"]) if got["value"] is not None and got["turned"] else got["value"]
         out.append(row(label(text) if "#" in text else text, got, base, level, least, measured=measured))
         out[-1]["on"] = out[-1]["on"] and want.get("on", True) is not False
+        if want.get("of"):
+            out[-1]["of"] = want["of"]
         if want.get("sure") and out[-1]["min"] is not None:             # a recipe always gives this much, so no version compares with less
             out[-1]["tier_min"]["budget"] = max(out[-1]["tier_min"]["budget"], out[-1]["min"])
     return out

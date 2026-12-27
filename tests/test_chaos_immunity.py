@@ -38,3 +38,10 @@ class ChaosImmunity(Case):
         got = progress.numbers({'stats': ORDINARY}, None, None, None, None, None)
         self.assertEqual(got['max_hit_chaos'], 600)
         self.assertIn('chaos', progress.goals(got, 84, 75, None, ORDINARY))
+
+    def test_no_life_flask_for_a_life_of_one(self):
+        level = {'level': 1, 'type': 'Flask'}
+        self.swap(gearplan, 'bases', lambda: {'Made-up Life Flask': level, 'Made-up Mana Flask': level, 'Thawing Charm': level, 'Silver Charm': level, 'Amethyst Charm': level})
+        for stats, slots in ((IMMUNE, ['Flask 2', 'Charm 1', 'Charm 2']), (ORDINARY, ['Flask 1', 'Flask 2', 'Charm 1', 'Charm 2', 'Charm 3'])):
+            player = SimpleNamespace(stats=stats, level=84, gear={})
+            self.assertEqual([row['slot'] for row in gearplan.flask_plan(player, 84, 'now', False)], slots)

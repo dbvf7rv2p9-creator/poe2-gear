@@ -12,7 +12,7 @@ What players notice, newest first.
 - A corrupted gem that you can't use yet is named, with the reason.
 - Planner also shows the Spirit cost of gems that you already have.
 - Farming asks about your Spirit on a line of its own when only the game can tell. It is no longer shown in red, as if something were broken.
-- Skills says "Mana per attack" or "Mana per cast" instead of "Mana per use".
+- Skills says "Mana per attack" or "Mana per cast" for attacks and spells, instead of "Mana per use".
 - Planner shows how much Spirit a gem takes, now also for skeletal minions, Spectre and the buffs that work with runes. For minions it is the cost of one minion at your gem's level. If the cost can't be known, for example because your file doesn't name the Spectre's monster, it says so.
 - Skills shows the text of a crossbow gem instead of the text of its shot. Skeletal minions, Spectre and some other gems that had no text have one now. A support gem with the same name as a skill shows its own text.
 - Parry and the basic sword and mace attacks name every weapon type they work with. Path of Building 0.27.0 does not say this for all of Parry, so there no weapon is named.
@@ -30,13 +30,13 @@ What players notice, newest first.
 - Prices no longer promises today's prices in a version that has no price data.
 - Craft now shows the warnings of every currency in its list, for example that a bone also removes a random line from a full item. Help says the same about Perfect and corrupted Essences.
 - Craft no longer promises that a Greater or Perfect orb only adds high lines. It names the exception and the item level the orb needs.
-- Look for names the gem level you can use now, when it knows your skill, and no longer lists items that are only a base for a recipe this version does not have.
+- Look for names the gem level your main skill can use now, not always Lightning Arrow. It names only recipes that this version has, and lists no items that are only a base for others.
 - Gear shows the lines of your flasks and charms instead of an error.
 - Market says what is wrong when you note a price that is not above 0.
 - The button at the top says "Build and league", because the league is chosen there, too. After you choose another saved build, the app suggests the league you used last.
 - Prices leads on to Market, where you can compare your item yourself.
 - A search for an item type without its own category on the trade site, such as a flask, a charm or a trap, asks for exactly that item type.
-- "Look at finished ones" in Craft no longer compares with items that are weaker than what the recipe always gives. For the evasion chest it asks for evasion.
+- "Look at finished ones" in Craft no longer compares with items that are weaker than what the recipe always gives. For the evasion chest it asks for evasion, for the damage ring for a damage line and a resistance.
 - Passive tree names the attribute to choose on the way and lists every point in order. It names what to fix first when you can't use your weapon or skill yet.
 - Passive tree uses the tree version your build was saved with. It marks points of only one weapon set, and says when a jewel opens points that it can't count.
 - Tracker says which version of a boss fight its times are for. If there is a quest and a repeat version, you choose.
@@ -45,7 +45,7 @@ What players notice, newest first.
 - Market checks a minimum that you change the same way as one that you add. It says when a search for a rare item also includes other bases.
 - Builds whose main skill is a minion or damage over time get their damage shown, instead of "no main attack".
 - A sceptre's own Spirit no longer counts as proof that the campaign's Spirit rewards are in your file. When that is unclear, the app asks you to check.
-- With Chaos Inoculation there is no chaos resistance goal, no biggest chaos hit and no advice to buy chaos resistance.
+- With Chaos Inoculation there is no chaos resistance goal, no biggest chaos hit, and no advice to buy chaos resistance or a life flask. Look for says that Life does nothing for you.
 - The app names the quarterstaff when a quarterstaff skill is used with a wand.
 - The app notices when its copy of Path of Building is damaged or a file is missing, for example after the PC went down, and offers the download again.
 
