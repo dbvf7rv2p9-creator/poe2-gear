@@ -620,7 +620,7 @@ def report(build, players=(), boss=None, part=None):
         wanted.pop("spirit", None)
         if asks["sure"]:
             wanted["spirit"] = (asks["need"], f"what your other buffs reserve, without {' and '.join(asks['open'])}", "engine")
-    speak, doubt = plain.get("words") or stage.words(None), next((p["text"] for p in problems if not p["sure"]), None)
+    speak, doubt = plain.get("words") or stage.words(None), next((p["text"] for p in problems if not p["sure"] and not p["text"].startswith(stage.UNCHECKED)), None)      # doubt: about Spirit, not a check that gave no answer
     allowed = stage.usable_gem_level(skill, level) if skill else None
     today, own, held = stage.gem_level_now(skill, level, usable) if allowed and not unsure else None, mine["gem_level"] or 0, False
     stuck = bool(skill) and stage.stuck(stage.main_gem(plain))

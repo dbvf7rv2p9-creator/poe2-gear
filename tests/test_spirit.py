@@ -179,6 +179,17 @@ class Spirit(Case):
         self.assertEqual([c["ok"] for c in farm["checks"] if c["what"] in ("build", "spirit")], [True, None])
         self.assertIsNone(lookout.read(path)["spirit"])
 
+    def test_a_check_without_an_answer_is_no_doubt_about_spirit(self):
+        """The engine does not say what he can wear. Tracker says so, but his Spirit is known and enough."""
+        path = self.page(self.facts((HERALD, 90, {}), have=100, free=10, level=70))
+        good = next(r for r in progress.report(path)["rows"] if r["id"] == "spirit")
+        self.swap(stage, "worn", lambda *_: None)
+        got = progress.report(path)
+        row = next(r for r in got["rows"] if r["id"] == "spirit")
+        self.assertIn(stage.UNCHECKED, " ".join(got["unusable"]))
+        self.assertIsNotNone(good["status"])
+        self.assertEqual((row["status"], row["note"], row["sentence"]), (good["status"], good["note"], good["sentence"]))
+
     def test_an_item_that_gives_spirit(self):
         """Taking it off is never called safe while only the game knows how much he has free."""
         slot, place = next((s, d["worn"][0]) for s, d in lookout.DATA["slots"].items() if s in lookout.SLOTS and len(d["worn"]) == 1)
