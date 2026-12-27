@@ -538,8 +538,16 @@ local function look(out)
 end
 -- What every worn item asks for, and what he has without that item: its own bonus does not count. An item he cannot use gives nothing,
 -- so it comes off before the others are looked at. Empty slots and his gems ("Gems") are in the list too. Leaves the open build changed.
+-- Every other place that can hold an item with attributes (the second weapon set, more rings, jewels) is judged the same way, but only the row
+-- "Gems" tells of it: `more` says that something came off there.
 local function worn_check()
-	local tab, found = build.itemsTab, {}
+	local tab, found, others, more = build.itemsTab, {}, {}, nil
+	local listed = {}
+	for _, name in ipairs(WANTED) do listed[name] = true end
+	for name, slot in pairs(tab.slots) do
+		if not listed[name] and tab.items[slot.selItemId] and not name:find("^Flask") and not name:find("^Charm") then others[#others + 1] = name end
+	end
+	table.sort(others)
 	repeat
 		local calc, off = build.calcsTab:GetMiscCalculator(), {}
 		local out = build.calcsTab.mainOutput
@@ -558,12 +566,28 @@ local function worn_check()
 				if row.off then off[#off + 1] = name end
 			end
 		end
+		for _, name in ipairs(others) do
+			local item = tab.items[tab.slots[name].selItemId]
+			if item then
+				local req, base, bare = item.requirements or {}, item.base and item.base.req or {}, nil
+				local bad = math.max(req.level or 0, base.level or 0) > build.characterLevel
+				for _, a in ipairs({ "Str", "Dex", "Int" }) do
+					local key = a:lower()
+					local need = math.max(req[key .. "Mod"] or 0, base[key] or 0, out[a .. "RequirementsOn" .. name] or 0)
+					if need > 0 and not bad then
+						bare = bare or calc({ repSlotName = name }, false)
+						bad = need > (bare[a] or 0)
+					end
+				end
+				if bad then off[#off + 1], more = name, true end
+			end
+		end
 		for _, name in ipairs(off) do tab.slots[name]:SetSelItemId(0) end
 		if #off > 0 then recalc() end
 	until #off == 0
 	local r, out, rules = {}, build.calcsTab.mainOutput, gemRules({})
 	for _, name in ipairs(WANTED) do r[#r + 1] = found[name] end
-	r[#r + 1] = { slot = "Gems", level = 0, rules = next(rules) and rules or nil, needs = { str = out.ReqStr or 0, dex = out.ReqDex or 0, int = out.ReqInt or 0 }, has = { str = out.Str or 0, dex = out.Dex or 0, int = out.Int or 0 } }
+	r[#r + 1] = { slot = "Gems", level = 0, more = more, rules = next(rules) and rules or nil, needs = { str = out.ReqStr or 0, dex = out.ReqDex or 0, int = out.ReqInt or 0 }, has = { str = out.Str or 0, dex = out.Dex or 0, int = out.Int or 0 } }
 	return r
 end
 function cmd.worn_check(a) open(a.xml); return { level = build.characterLevel, worn = worn_check() } end

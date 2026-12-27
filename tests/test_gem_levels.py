@@ -122,6 +122,21 @@ class GemLevels(Case):
         self.assertEqual((got["Str"], got["Dex"], got["GemNeedsTimes"]), (5, 0, .9))
         self.assertIs(stage.usable_stats(facts | {"gear": [self.ring(level=48)]}, self.check(stats))[0], stats)      # all can be used: the same numbers as before
 
+    def test_an_item_outside_the_usual_slots(self):
+        """An unusable weapon in the second set, or a jewel: the engine tells of it only in the row of the gems."""
+        facts, worn = {"level": 48, "stats": {"Str": 40, "Dex": 40, "Int": 7}, "gear": []}, self.check({"Str": 40, "Dex": 15, "Int": 7})
+        self.assertEqual(stage.gem_level_now(ROUNDS, 48, stage.usable_stats(facts, worn)[0]), 10)
+        next(w for w in worn if w["slot"] == "Gems")["more"] = True
+        self.assertEqual(stage.gem_level_now(ROUNDS, 48, stage.usable_stats(facts, worn)[0]), 4)
+        host = (POB / "host.lua").read_text(encoding="utf-8")
+        self.assertIn("for name, slot in pairs(tab.slots) do", host[host.index("local function worn_check()"):host.index("function cmd.worn_check(a)")])
+
+    def test_a_build_that_could_not_be_read(self):
+        for facts in ({}, {"level": 48}, {"level": 48, "stats": {}}):
+            stats, why = stage.usable_stats(facts, None)
+            self.assertEqual(stats, {})
+            self.assertIn("could not be read", why)
+
     def test_what_is_not_known_names_the_item(self):
         facts, ring = {"level": 48, "stats": {"Str": 40, "Dex": 40, "Int": 7}, "gear": [self.ring()]}, "First fix what you cannot use: Made-up Ring 1."
         for worn in (self.check(facts["stats"]), None, []):                                  # the engine still counts it, or did not answer

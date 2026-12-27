@@ -692,12 +692,15 @@ def gem_level_now(name, level, stats):
 
 def usable_stats(facts, worn):
     """(his numbers with only the attributes he has without the items he cannot use, None), or ({}, what to fix first) when that is not known. For every
-    advice about a gem of today. worn: the engine's worn_check, the one judge of what he can use; its row "Gems" is counted after those items came off."""
+    advice about a gem of today. worn: the engine's worn_check, the one judge of what he can use; its row "Gems" is counted after those items came off,
+    also those outside the ten usual slots (`more`)."""
+    if not facts.get("stats"):
+        return {}, "It is not known which gem level you can use now. Your build could not be read. Try again in a moment."
     gems, off = next((w for w in worn or () if w["slot"] == "Gems"), None), {w["slot"] for w in worn or () if w.get("off")}
     gives = {str(i.get("slot")) for i in facts.get("gear") or [] if re.search("Strength|Dexterity|Intelligence|Attribute", " ".join(map(str, i.get("mods") or ())))}
     open_ = [name for name, slot, _ in too_high(facts)[1] if slot not in off and (slot in gives or not gems)]      # too high, and still in the engine's numbers
     if gems and not open_:
-        if not off:
+        if not off and not gems.get("more"):
             return facts["stats"], None
         return {k: v for k, v in facts["stats"].items() if not k.startswith("GemNeeds")} | {a: gems["has"][a.lower()] for a in ("Str", "Dex", "Int")} | (gems.get("rules") or {}), None
     return {}, "It is not known which gem level you can use now. " + (f"First fix what you cannot use: {', '.join(open_)}." if open_ else "Your items could not be checked. Try again in a moment.")
