@@ -95,6 +95,15 @@ class Tree(Case):
         self.assertNotIn("no notable", found["none"])
         self.assertEqual((found["used"], found["picks"]), (0, []))
 
+    def test_weapon_set_only_points_are_marked_as_such(self):
+        self.tree_file("0_4", "Passive", 10)
+        b = self.saved_old_build()
+        b.path.write_text('<PathOfBuilding2><Tree><Spec treeVersion="0_4" nodes="2">'
+                          '<WeaponSet2 nodes="2"/></Spec></Tree></PathOfBuilding2>', encoding="utf-8")
+        self.assertEqual(gearplan.allocated(b.path), ({2}, set()))
+        point, = gearplan.tree_map(b, [])["nodes"]
+        self.assertEqual((point["state"], point.get("weapon_set")), ("have", 2))
+
     def test_movement_speed_is_shown_in_percent(self):
         b = types.SimpleNamespace(words={"rate": "Attacks per second"}, enemy="an ordinary monster")
         found = gearplan.effects({"EffectiveMovementSpeedMod": 1.31}, {"EffectiveMovementSpeedMod": 1.35}, b)

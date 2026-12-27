@@ -524,6 +524,8 @@ def tree_map(b, picks):
               for i in numbers(override.get(key.lower() + "Nodes"))} if override is not None else {}
     if override is not None:
         chosen.update({int(n.get("id")): n.get("dn") for n in override.findall("other") if (n.get("id") or "").isdigit()})
+    weapon_sets = {i: int(n.tag.removeprefix("WeaponSet")) for n in spec if re.fullmatch(r"WeaponSet[1-9][0-9]*", n.tag)
+                   for i in numbers(n.get("nodes"))}
     have, other = (b.nodes & shown) - step.keys(), set()
     if step:
         ends = [(min(places[i][n] for i in step), max(places[i][n] for i in step)) for n in (0, 1)]
@@ -542,7 +544,7 @@ def tree_map(b, picks):
         return "Start" if node.get("classesStart") else node.get("name") or "", list(node.get("stats") or [])
 
     return {"nodes": [{"id": i, "name": name, "x": places[i][0], "y": places[i][1], "kind": kind(nodes[i]), "state": "next" if i in step else "have" if i in have else "other", "step": step.get(i),
-                       "stats": stats} for i in sorted(seen) for name, stats in (words(i),)],
+                       "stats": stats, "weapon_set": weapon_sets.get(i) if i in have else None} for i in sorted(seen) for name, stats in (words(i),)],
             "links": [[i, x] for i in sorted(seen) for x in sorted(nodes[i]["near"]) if i < x and x in seen]}
 
 
