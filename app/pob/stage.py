@@ -622,6 +622,19 @@ def spirit(summary):
     return {"sure": False, "short": need - have, "text": f"Spirit: check it in the game. Your buffs need {need}. Your file shows {have}. With {quests} for Spirit it would be {have + more}. Check your character panel."}
 
 
+def cannot_summon(summary):
+    """Why his main skill can't be used for want of Spirit, or None. Only when it is certain: its own Spirit is more than he has with all the campaign's quests, whatever else he turns off."""
+    found, gem = spirit(summary), main_gem(summary)
+    cost = gem and gem_spirit(gem)
+    if not (found and found["sure"] and cost and cost["spirit"]) or cost["free"] or summary["stats"].get("SpiritUnreserved") is None:
+        return None
+    stats = summary["stats"]
+    booked = sum(g.get("booked") or 0 for group in summary.get("skills") or [] if group.get("enabled", True) for g in group["gems"] if not g.get("off"))
+    own = cost["spirit"] * ((stats["Spirit"] - stats["SpiritUnreserved"]) / booked if booked else 1)       # with what makes it cheaper
+    have = round(stats["Spirit"]) + campaign_more(summary)
+    return f"Spirit: {gem['name']} needs {ceil(own - 0.01)}, and you have {have}" + (" with all the campaign's quests" if campaign_more(summary) else "") + "." if own > have + 0.5 else None
+
+
 def too_high(summary):
     """([(gem, its level, the highest allowed)], [(item, slot, the level it needs)]) that the character level does not allow."""
     level, gems = summary["level"], {}
@@ -811,6 +824,16 @@ def gem_level_now(name, level, stats):
         if not lacks:
             return n
     return 0 if gem else None
+
+
+def counts(row, a):
+    """What he has for this attribute ("str", "dex", "int") of an item in the engine's worn_check: his own, or his Strength where that may stand for it."""
+    return max(row["has"][a], row.get("instead") or 0)
+
+
+def misses(row):
+    """{"str", "dex" or "int": (needed, what he really has)} of one row of worn_check."""
+    return {a: (n, row["has"][a]) for a, n in row["needs"].items() if n > counts(row, a)}
 
 
 def usable_stats(facts, worn):

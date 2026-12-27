@@ -1003,7 +1003,7 @@ def death(answers):
         ask = ["area_level", *(k for k in ask if k != "area_level")]
 
     # His own numbers, at the penalty of the place where he died.
-    resist, life, shield, facts, immune = {}, None, None, None, False
+    resist, life, shield, facts, immune, by_mana = {}, None, None, None, False, None
     if given.get("build"):
         try:
             me = stage.prepare(given["build"], int(at) if at else 65 if place == "map" else None)
@@ -1012,13 +1012,13 @@ def death(answers):
             stats = plain["stats"]
             if at or place == "map":                                 # otherwise the penalty is not known, so neither is the resistance
                 resist = {t: stats[t.title() + "Resist"] for t in RESISTS if stats.get(t.title() + "Resist") is not None}
-            life, shield, immune = stats.get("Life"), stats.get("EnergyShield"), stats.get("ChaosInoculation")
+            life, shield, immune, by_mana = stats.get("Life"), stats.get("EnergyShield"), stats.get("ChaosInoculation"), stats.get("ManaTakesDamage")
             facts = {"area_level": me["area_level"], "penalty": me["penalty"], "unusable": stage.judge(plain)[1]}
             if not resist:
                 facts |= {"area_level": None, "penalty": None, "why_unknown": "Your resistance there depends on the area. Give the area level first."}
         except FAILED as exc:
             facts = {"error": problem(exc)}
-    pool = life + shield if None not in (life, shield) else None
+    pool = life + shield if None not in (life, shield) and not by_mana else None        # with mana in front of life, the two do not say what he survives
     if immune and debuffs and "bleeding" in debuffs:
         odd.append(("debuffs", "debuffs", "Chaos Inoculation makes you immune to bleeding. Look at the list again, or import the build you had when you died."))
     if immune and types and "chaos" in types:                                               # it can't have been chaos: its bar proves nothing
@@ -1055,17 +1055,20 @@ def death(answers):
         sure, why = "possible", f"The one hit was about {round(amount):,} and you have {round(pool):,} in all. Its chaos part takes twice as much energy shield, so it may have been enough."
     elif whole and amount and pool:
         sure, why = "possible", f"The one hit was about {round(amount):,} and you have {round(pool):,} in all, so from full it would not have been enough by itself."
+    elif by_mana:
+        sure, why = "possible", "Your mana takes damage before your life, so life and energy shield alone do not show what you survive."
     else:
         sure, why = "possible", "The summary covers several seconds, so its total does not show how big the last hit was."
-    cause("pool", "Too little life and energy shield for what hit you", sure, why, "Compare the last hit, not the total, with your life plus energy shield. Evasion does not make a hit smaller.",
-          f"Add {'energy shield' if immune else 'life or energy shield'} on the oldest armour piece, without losing resistance.")
+    cause("pool", "Too little life and energy shield for what hit you", sure, why, "Compare the last hit, not the total, with the biggest hit you survive on this page. Evasion does not make a hit smaller." if by_mana else "Compare the last hit, not the total, with your life plus energy shield. Evasion does not make a hit smaller.",
+          "Look at what your biggest hit survived is made of first: your mana counts, too." if by_mana else f"Add {'energy shield' if immune else 'life or energy shield'} on the oldest armour piece, without losing resistance.")
 
     skips = debuffs and debuffs & {"poisoned", "bleeding"}
+    full = "mana" if by_mana else "energy shield" if immune else "life"
     if whole and share and share < 0.7 and "chaos" not in (types or {"chaos"}):
         sure, why = "likely", f"One hit of about {round(amount):,} killed you although you have {round(pool):,} in all, so you were probably hurt already."
     else:
-        sure, why = "possible", "Poison and bleeding go past your energy shield, so only your life counted." if skips and not immune else f"The summary does not say how much {'energy shield' if immune else 'life'} you had when the last hit came."
-    cause("not_full", f"You were not at full {'energy shield' if immune else 'life'}", sure, why, f"Look at the seconds the summary covers and remember how full your {'energy shield' if immune else 'life'} was.", "Let your energy shield refill before the next pack." if immune else "Use the life flask earlier, before the next pack.")
+        sure, why = "possible", "Poison and bleeding go past your energy shield, so only your life counted." if skips and not immune and not by_mana else f"The summary does not say how much {full} you had when the last hit came."
+    cause("not_full", f"You were not at full {full}", sure, why, f"Look at the seconds the summary covers and remember how full your {full} was.", f"Let your {full} refill before the next pack." if immune or by_mana else "Use the life flask earlier, before the next pack.")
 
     if boss == "no":
         sure, why = "ruled out", "You said that no boss was fighting you."

@@ -352,7 +352,8 @@ class Build:
         if slot not in self.gear or not self.measured:
             return None
         found = [f"level {need}, and you are level {have}" if what == "level" else f"{need:.0f} {what}, and you have {have:.0f} without this item" for (s, what), (need, have) in lacking(self.facts).items() if s == slot]
-        return f"Your {called(slot, self.gear[slot]['base'])} ({self.gear[slot]['base']}): needs {' and '.join(found)}. You cannot use it until you fix that. An item's own bonus does not count." if found else None
+        instead = asked(self.facts, slot).get("instead")
+        return f"Your {called(slot, self.gear[slot]['base'])} ({self.gear[slot]['base']}): needs {' and '.join(found)}. You cannot use it until you fix that. An item's own bonus does not count." + (f" Your Strength may stand for it: you have {instead:.0f}." if instead else "") if found else None
 
     @classmethod
     def sketch(cls, snap):
@@ -660,12 +661,24 @@ def asked(facts, slot):
     return next(w for w in facts["worn"] if w["slot"] == slot)
 
 
+def both_sets(facts):
+    """[facts] and, when he has two weapon sets, the same with the other one in his hands. What he buys has to work with both."""
+    other = next((w.get("other") for w in facts["worn"] if w["slot"] == "Gems"), None)
+    return [facts] + ([facts | {"worn": rows(other)}] if other else [])
+
+
+def room_for(facts, slot):
+    """{"str", "dex", "int": what he has without the item in this slot}, with the weapon set that gives him less."""
+    some = [w for f in both_sets(facts) for w in f["worn"] if w["slot"] == slot]
+    return {a: min(stage.counts(w, a) for w in some) for a in ("str", "dex", "int")}
+
+
 def lacking(facts):
     """{(slot, attribute or "level"): (needed, what he has)}: everything he wears and cannot use, and his gems as "Gems". The one check for the whole character.
     An item's own bonus does not count, and an item he cannot use helps no other. facts: read_facts(), or the engine's worn_check."""
     out = {}
     for w in facts["worn"]:
-        out |= {(w["slot"], ATTRIBUTES[a.title()]): (n, w["has"][a]) for a, n in w["needs"].items() if n > w["has"][a]}
+        out |= {(w["slot"], ATTRIBUTES[a.title()]): found for a, found in stage.misses(w).items()}
         if w["level"] > facts["level"]:
             out[w["slot"], "level"] = w["level"], facts["level"]
     return out
@@ -1016,7 +1029,18 @@ def held_back(facts):
     main, worn = stage.judge(facts)[0], rows(facts.get("worn"))
     if not main or not worn:
         return []
-    return gems.first_fixes(facts)[0] or gems.not_usable(facts, stage.usable_stats(facts, worn)[0], worn, main)
+    return gems.first_fixes(facts, worn)[0] or gems.not_usable(facts, stage.usable_stats(facts, worn)[0], worn, main)
+
+
+def hushed(stats, was):
+    """The numbers after a change with the damage it had before: his main skill can't be used with either, so damage may not speak for the change."""
+    return stats | {"TotalDPS": was.get("TotalDPS") or 0}
+
+
+def tries(at, items):
+    """trying() on top of a State. While he lacks the Spirit for his main skill, and the item does not give it, the damage stays out."""
+    stuck = stage.cannot_summon(at.facts)
+    return [new if not stuck or "failed" in new or not stage.cannot_summon(at.facts | {"stats": at.facts["stats"] | new["stats"]}) else new | {"stats": hushed(new["stats"], at.stats)} for new in trying(at.path, items)]
 
 
 def balance(old, new, b=None):
@@ -1073,11 +1097,14 @@ def broken(old, new):
     """The last proof: what stage.judge() says about the whole build after a step and did not say before. [] when he can do it."""
     before, now, out = short(old["stats"]), short(new["stats"]), []
     out += [f"You would be {n} {what} short." for what, n in now.items() if n > before.get(what, 0)]
-    ids, was = [{g["slot"]: g.get("id") for g in rows(s["gear"])} for s in (old, new)], lacking(old)
-    for (slot, what), (need, have) in lacking(new).items():
-        a, b = was.get((slot, what), (0, 0)) if ids[0].get(slot) == ids[1].get(slot) else (0, 0)      # an old item's trouble does not excuse a new one
-        if need - have > max(0, a - b):
-            out.append(f"You could not use your {called(slot)}: {need:.0f} {what} needed, {have:.0f} without its own bonus.")
+    ids = [{g["slot"]: g.get("id") for g in rows(s["gear"])} for s in (old, new)]
+    for n, facts in enumerate(both_sets(new)):
+        before_ = (both_sets(old) + [old])[n]
+        was, near = lacking(before_), [{(w["slot"], ATTRIBUTES[a.title()]): stage.counts(w, a) for w in f["worn"] for a in w["needs"]} for f in (before_, facts)]      # near: with the Strength that may stand for it
+        for (slot, what), (need, have) in lacking(facts).items():
+            a, b = was.get((slot, what), (0, 0)) if ids[0].get(slot) == ids[1].get(slot) else (0, 0)      # an old item's trouble does not excuse a new one
+            if need - near[1].get((slot, what), have) > max(0, a - near[0].get((slot, what), b) if a else 0):
+                out.append(f"You could not use your {called(slot.removesuffix(' Swap'))}{' with your other weapon set' if n else ''}: {need:.0f} {what} needed, {have:.0f} without its own bonus.")
     high = [{name: n for name, n, _ in stage.too_high(s)[0]} for s in (old, new)]
     out += [f"{name} needs a higher character level." for name, n in high[1].items() if n > high[0].get(name, 0)]
     (skill, known, notes), (still, lines, more) = stage.judge(old), stage.judge(new)
@@ -1102,14 +1129,14 @@ def short_of_mana(stats):
 def would_break(at, slot, stats, extra=None):
     """The worn items that would lose attributes they need when only this slot changes. A first estimate from the totals; broken() has the last word. extra: attributes another step gives first."""
     change = {a: (stats.get(a.title()) or 0) - (at.stats.get(a.title()) or 0) + (extra or {}).get(a, 0) for a in ("str", "dex", "int")}
-    room = lambda w, a: w["has"][a] - w["needs"][a]
-    return [w["slot"] for w in at.facts["worn"] if w["slot"] not in (slot, "Gems") and any(n and room(w, a) + change[a] < min(room(w, a), 0) for a, n in w["needs"].items())]
+    room = lambda w, a: stage.counts(w, a) - w["needs"][a]
+    after = lambda w, a: max(w["has"][a] + change[a], w["instead"] + change["str"] if w.get("instead") else 0) - w["needs"][a]
+    return [w["slot"] for facts in both_sets(at.facts) for w in facts["worn"] if w["slot"] not in (slot, "Gems") and any(n and after(w, a) < min(room(w, a), 0) for a, n in w["needs"].items())]
 
 
 def wearable(tried, base, level, has):
-    """Whether he can put this item on: the highest of what the base and the engine ask for, against what he has without the item he wears there now."""
-    asks = bases().get(base, {})
-    return max(tried["required_level"], asks.get("level", 0)) <= level and all(max(tried["needs"][a], asks.get(a, 0)) <= has[a] for a in ("str", "dex", "int"))
+    """Whether he can put this item on: what the engine asks for, which also knows what his gear waives, against what he has without the item he wears there now."""
+    return max(tried["required_level"], bases().get(base, {}).get("level", 0)) <= level and all(tried["needs"][a] <= has[a] for a in ("str", "dex", "int"))
 
 
 # ---------------------------------------------------------------- changing a copy
@@ -1236,7 +1263,7 @@ def free_fix(b):
     override = spec_of(ET.parse(b.path).getroot()).find("Overrides/AttributeOverride")
     if not missing or override is None:
         return None
-    spare = {a: min(w["has"][a.lower()] - w["needs"][a.lower()] for w in b.facts["worn"] if w["needs"][a.lower()] or w["slot"] == "Gems") for a, name in ATTRIBUTES.items() if name not in missing}
+    spare = {a: min(stage.counts(w, a.lower()) - w["needs"][a.lower()] for facts in both_sets(b.facts) for w in facts["worn"] if w["needs"][a.lower()] or w["slot"] == "Gems") for a, name in ATTRIBUTES.items() if name not in missing}
     free = {a: sorted(numbers(override.get(a.lower() + "Nodes")) & b.general) for a in spare}       # not those of only one weapon set
     path, moves, used, closed = b.path, [], [], {}
     for want, n in sorted(missing.items(), key=lambda x: -x[1]):
@@ -1264,15 +1291,15 @@ def trying(path, items):
 def choices(b, at, slots, stage_, level, extra=None):
     """{slot: the best item found that clearly beats what he wears}. at: a State with his gear as good as cheap means make it. For today only items he can wear and that leave the rest of his gear usable.
     extra: the attributes of the next passive. An item that needs them first says so in `after`."""
-    today, out, has = stage_ == "now", {}, {w["slot"]: w["has"] for w in at.facts["worn"]}
+    today, out, has = stage_ == "now", {}, {s: room_for(at.facts, s) for s in SLOTS}
     for count, step in GRADES[stage_]:
         pool = {}
         named = [(slot, base) for slot in slots if slot not in out and slot not in b.unread for base in bases_for(b, has[slot], slot, level, today)]
-        for (slot, base), new in zip(named, trying(at.path, [{"slot": s, "item": rare(n, level, [])} for s, n in named])):
+        for (slot, base), new in zip(named, tries(at, [{"slot": s, "item": rare(n, level, [])} for s, n in named])):
             if slot not in pool and "failed" not in new and (not today or wearable(new, base, b.level, has[slot])):
                 pool[slot] = [base, [tiers for group in ladders(base) for tiers in [tier(base, group, level, step)] if tiers]]
         first = [(slot, m) for slot, (_, lines) in pool.items() for m in [None, *lines]]
-        got = dict(zip([(slot, m and m["text"]) for slot, m in first], trying(at.path, [{"slot": s, "item": rare(pool[s][0], level, [m] if m else [])} for s, m in first])))
+        got = dict(zip([(slot, m and m["text"]) for slot, m in first], tries(at, [{"slot": s, "item": rare(pool[s][0], level, [m] if m else [])} for s, m in first])))
         second = []
         for slot, (_, lines) in pool.items():
             blank = got[slot, None]
@@ -1284,7 +1311,7 @@ def choices(b, at, slots, stage_, level, extra=None):
             sets = sorted(((sum(v for v, _ in some), [m for _, m in some]) for n in range(2, most + 1) for some in combinations(best, n) if all([m["side"] for _, m in some].count(s) <= 3 for s in ("Prefix", "Suffix"))), key=lambda x: -x[0])
             blue = [mods for _, mods in sets if len(mods) == 2 and mods[0]["side"] != mods[1]["side"]][:1]
             second += [(slot, mods) for _, mods in sets[:10]] + [(slot, mods) for mods in blue]
-        for (slot, mods), new in zip(second, trying(at.path, [{"slot": s, "item": rare(pool[s][0], level, mods)} for s, mods in second])):
+        for (slot, mods), new in zip(second, tries(at, [{"slot": s, "item": rare(pool[s][0], level, mods)} for s, mods in second])):
             if "failed" in new or today and (not wearable(new, pool[slot][0], b.level, has[slot]) or short_of_mana(new["stats"]) > short_of_mana(at.stats)):
                 continue
             hurt = would_break(at, slot, new["stats"]) if today else []
@@ -1295,7 +1322,7 @@ def choices(b, at, slots, stage_, level, extra=None):
                 continue
             if slot in b.gear:
                 told_["gives_up"] = given_up(b.gear[slot]["mods"], [*bases()[pool[slot][0]]["implicit"], *(lowest(x) for m in mods for x in m["lines"])])
-            found = {"slot": slot, "base": pool[slot][0], "mods": mods, "told": told_, "stats": new["stats"], "blue": None, "after": hurt}
+            found = {"slot": slot, "base": pool[slot][0], "mods": mods, "told": told_, "stats": new["stats"], "needs": new["needs"], "blue": None, "after": hurt}
             old = out.get(slot)
             if len(mods) == 2 and len(sides) == 2 and not hurt:
                 found["blue"] = found
@@ -1315,7 +1342,7 @@ def nice_lines(at, found, level):
     """Up to three more lines that help on top of the must-haves, and how to say which can stand together."""
     sides, groups = [m["side"] for m in found["mods"]], {m["group"] for m in found["mods"]}
     lines = [m for group in ladders(found["base"]) if group not in groups for m in [tier(found["base"], group, level, 1)] if m and sides.count(m["side"]) < 3]
-    got = trying(at.path, [{"slot": found["slot"], "item": rare(found["base"], level, found["mods"] + [m])} for m in lines])
+    got = tries(at, [{"slot": found["slot"], "item": rare(found["base"], level, found["mods"] + [m])} for m in lines])
     value = sorted(((balance(found["stats"], new["stats"])["order"], m["text"], m) for m, new in zip(lines, got) if "failed" not in new), key=lambda x: x[:2], reverse=True)
     best, words = [m for v, _, m in value if v >= 1][:3], []
     for side in ("Prefix", "Suffix"):
@@ -1374,6 +1401,7 @@ class List:
             return False
         if least is not None and (told_["plus"] < least or told_["plus"] < CLEARLY * told_["minus"]):
             return False
+        shown = new.stats
         if (buy != {} or kind == "passive") and told_["damage"] > 0 and (held := held_back(new.facts)):
             rest = told_["plus"] - more_ - told_["damage"] * POINTS["damage"]         # what it gives while his main skill still can't be used
             if rest < ENOUGH or rest < CLEARLY * told_["minus"]:
@@ -1381,9 +1409,12 @@ class List:
                 if slot:
                     self.waits[slot] = held[0]
                 return False
+            still = balance(self.at.stats, hushed(new.stats, self.at.stats), self.b)               # it stays for the rest, and only the rest is told
+            told_ |= {"gains": cured + still["gains"], "losses": still["losses"], "damage": 0, "plus": still["plus"], "order": round(still["order"] + POINTS["attribute"] * len(cured), 2)}
+            shown = hushed(new.stats, self.at.stats)
         cost = {"exalted": 0, "divine": 0, "text": free, "why_unknown": None} if buy == {} else bill(buy) if buy else no_price(unknown)
         self.steps.append({"step": len(self.steps) + 1, "id": id, "kind": kind, "slot": slot, "title": title, "why": f"{why} {trade_off(told_)}".strip(), "steps": list(how), "gains": told_["gains"], "losses": told_["losses"], "small": told_["small"], "gives_up": told_["gives_up"], "worth": told_["order"],
-                           "effects": effects(self.at.stats, new.stats, self.b), "cost": cost, "free": buy == {}, "buy": buy, "art": art, "links": list(links), "action": action, "needs": [n for n in needs if n in {s["id"] for s in self.steps}]} | more)
+                           "effects": effects(self.at.stats, shown, self.b), "cost": cost, "free": buy == {}, "buy": buy, "art": art, "links": list(links), "action": action, "needs": [n for n in needs if n in {s["id"] for s in self.steps}]} | more)
         self.at = new
         self.states.append(new)
         return True
@@ -1393,7 +1424,7 @@ class List:
         Where all the steps that take room could use it up together, a step that takes some comes after every earlier step that moved it. So each order that respects `needs` keeps as much room as the measured one."""
         def room(state):
             s = state.stats
-            return {(w["slot"], a): w["has"][a] - n for w in state.facts["worn"] for a, n in w["needs"].items()} | {("Spirit", ""): s.get("SpiritUnreserved") or 0, ("Mana", ""): (s.get("ManaUnreserved") or 0) - (s.get("ManaCost") or 0)}
+            return {(w["slot"], a, k): stage.counts(w, a) - n for k, facts in enumerate(both_sets(state.facts)) for w in facts["worn"] for a, n in w["needs"].items()} | {("Spirit", ""): s.get("SpiritUnreserved") or 0, ("Mana", ""): (s.get("ManaUnreserved") or 0) - (s.get("ManaCost") or 0)}
         measured = [room(s) for s in self.states]
         for key, start in measured[0].items():
             moves = [z[key] - a[key] for a, z in zip(measured, measured[1:])]
@@ -1626,7 +1657,7 @@ class List:
         path = wearing(self.at.path, {slot: text})
         old = State(wearing(self.at.path, {slot: better[slot]})) if slot in better else self.at
         tried = trying(self.at.path, [{"slot": slot, "item": text}])[0]
-        if "failed" in tried or not wearable(tried, base, b.level, asked(self.at.facts, slot)["has"]) or not balance(old.stats, State(path).stats)["ok"]:
+        if "failed" in tried or not wearable(tried, base, b.level, room_for(self.at.facts, slot)) or not balance(old.stats, State(path).stats)["ok"]:
             return
         noun, aim = called(slot, base), one["aim"]
         aim = aim | {"search": aim["search"] | {"aim": aim["search"]["aim"] | {"after": bool(self.steps)}}}
@@ -1672,6 +1703,8 @@ def kept_because(todo, slot):
     """The rest of 'Keep your bow': the true reason why the list has no new one."""
     if slot in todo.waits:
         return f" for now. A better one is possible, but more damage does nothing until this is fixed: {todo.waits[slot]}"
+    if short_ := stage.cannot_summon(todo.at.facts):
+        return f" for now. Damage was left out of the comparison, because it does nothing until this is fixed: {short_}"
     return " for now. A better one is possible, but the steps of the list help more." if slot in todo.later else ". Nothing we tried at its lowest rolls clearly beats it."
 
 
@@ -1729,16 +1762,18 @@ def gear_plan(b, stage_, level, todo):
         card |= {"measured": True, "measured_on": f"you today at level {b.level}" + (", with the steps before it done" if stage_ == "now" else "")} | ({"worn_problem": problem} if problem else {})
         card.pop("why_unknown")
         one, buy = found.get(slot), buys.get(slot)
-        if slot in b.unread:
+        if asked(b.facts, slot).get("idle") and slot in b.gear:
+            card |= {"keep": True, "why": " ".join(filter(None, (problem, "Your file has the other weapon set in use, so nothing was measured for this one."))), "where": [], "links": [], "cost": no_price("Nothing to buy here now."), "missing": []}
+        elif slot in b.unread:
             card |= {"yours": "an item Path of Building could not read", "why": "No advice here, because Path of Building could not read this item."}
         elif one or buy:
             aim = buy["aim"] if buy else aim_of(at, one, stage_, level)
             told_ = buy or one["told"] | {"effects": effects(b.stats, one["stats"], b)}
             info = bases()[aim["base"]]
-            needs = {ATTRIBUTES[a.title()]: info[a] for a in ("str", "dex", "int") if info.get(a)}
+            needs = {ATTRIBUTES[a.title()]: n for a in ("str", "dex", "int") if (n := one["needs"][a] if one else info.get(a))}          # after what his gear waives or lowers
             card |= {"keep": False, "aim": aim, "called": called(slot, aim["base"]), "art": {"kind": "base", "name": aim["base"]}, "level": info["level"], "attributes": needs, "step": buy and buy["step"], "why": buy["why"] if buy else trade_off(told_), "effects": told_["effects"], "gains": told_["gains"],
                      "losses": told_["losses"], "gives_up": told_.get("gives_up", []), "counted": "The numbers count only the must-haves, each at its lowest roll.", "stand_in": buy and buy["stand_in"], "where": rare_places(b, slot, aim["base"], level), "links": slot_links(slot, aim["search"]),
-                     "missing": [] if buy else [f"You have {b.stats.get(a, 0):.0f} {n}. This needs {needs[n]}." for a, n in ATTRIBUTES.items() if needs.get(n, 0) > max(b.stats.get(a, 0), asked(b.facts, slot)["has"][a.lower()])] + ([f"You can wear it from level {info['level']}."] if info["level"] > b.level else [])}
+                     "missing": [] if buy else [f"You have {b.stats.get(a, 0):.0f} {n}. This needs {needs[n]}." for a, n in ATTRIBUTES.items() if needs.get(n, 0) > max(b.stats.get(a, 0), asked(b.facts, slot).get("instead") or 0)] + ([f"You can wear it from level {info['level']}."] if info["level"] > b.level else [])}
             card["stand_in_text"] = card["stand_in"]["why"] if card["stand_in"] else "We tried one blue item with two of these lines. It does not clearly beat what you wear." if buy else None
         else:
             wears = slot in b.gear

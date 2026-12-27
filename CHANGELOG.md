@@ -48,6 +48,11 @@ What players notice, newest first.
 - With Chaos Inoculation there is no chaos resistance goal, no biggest chaos hit, and no advice to buy chaos resistance or a life flask. Look for, Market and Help ask for energy shield instead of Life. Planner no longer buys a little energy shield at the price of a lot of damage or resistance. Farming asks for energy shield, Help no longer suggests bleeding, and Skills suggests no gem that takes Life.
 - Planner no longer names a crafting recipe as a way to its item. The recipes made another item, often one your character can't use. You find all five on the Craft page.
 - Gear with "reduced Attribute Requirements" is no longer called unusable when you meet the lower requirement. The same goes for Jarngreipr, with which Strength counts for melee weapons, and each weapon set is judged by its own weapon.
+- With two weapon sets, Planner suggests only purchases that leave both sets usable. It names the set your file has in use and says that the other one was not measured.
+- Planner and Skills no longer suggest more minion damage while you lack the Spirit to summon the minion of your main skill at all.
+- An item you can't use, such as a helmet, no longer counts as a reason why more damage does nothing. Only a weapon in use or your main skill does.
+- The aims for later stages respect items that remove attribute requirements, such as Treefingers and The Vertex.
+- "Why am I dying?" knows when your mana takes damage before your life, and no longer judges a hit by life and energy shield alone then.
 - The app names the quarterstaff when a quarterstaff skill is used with a wand.
 - The app notices when its copy of Path of Building is damaged or a file is missing, for example after the PC went down, and offers the download again.
 

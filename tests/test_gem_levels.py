@@ -192,7 +192,7 @@ class GemLevels(Case):
         next(w for w in worn if w["slot"] == "Gems")["more"] = True
         self.assertEqual(stage.gem_level_now(ROUNDS, 48, stage.usable_stats(facts, worn)[0]), 4)
         host = (POB / "host.lua").read_text(encoding="utf-8")
-        self.assertIn("for name, slot in pairs(tab.slots) do", host[host.index("local function worn_check()"):host.index("function cmd.worn_check(a)")])
+        self.assertIn("for name, slot in pairs(tab.slots) do", host[host.index("local function judged(set)"):host.index("function cmd.worn_check(a)")])
 
     def test_a_build_that_could_not_be_read(self):
         for facts in ({}, {"level": 48}, {"level": 48, "stats": {}}):

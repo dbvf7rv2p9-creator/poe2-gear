@@ -994,10 +994,17 @@ def weapon_bases():
     return out
 
 
-def first_fixes(summary):
-    """([what keeps his weapon or main skill from being used], {other skill: its line}), in the words of stage.py. The rest of its lines stops no purchase."""
+def weapons_off(worn):
+    """The rows of worn_check for the weapons in use that he can't use. One of the other weapon set stops nothing now."""
+    return [w for w in worn or () if w["slot"] in ("Weapon 1", "Weapon 2") and w.get("off") and not w.get("idle")]
+
+
+def first_fixes(summary, worn=None):
+    """([what keeps his weapon or main skill from being used], {other skill: its line}), in the words of stage.py. The rest of its lines stops no purchase.
+    worn: the engine's worn_check. It knows what each weapon really asks for; without it the bases have to do."""
     main, lines, _ = truth.judge(summary)
     high, gear = truth.too_high(summary)
+    checked = worn
     own = (truth.main_gem(summary) or {}).get("level")                       # another copy of the same gem stops nothing here
     main_high = any(name == main and own in (None, level) for name, level, _ in high)
     high, late, stats = {name for name, _, _ in high if name != main or main_high}, {slot for _, slot, _ in gear}, summary["stats"]
@@ -1008,23 +1015,27 @@ def first_fixes(summary):
         short = next((s for s, long in ATTRIBUTES if long == word), None)
         if short:                                            # the engine names only the item that asks for most, so the weapon's own need is looked up too
             asks = main and main in line and (not own or not truth.gem_needs(main, own) or word in truth.gem_lacks(main, own, stats))
-            stops = asks or any(n in line for n in names if n) or any(weapon_bases()[i["base"]].get(short, 0) > (stats.get(short) or 0) for i in worn)
+            stops = asks or (any(short.lower() in truth.misses(w) for w in weapons_off(checked)) if checked else any(n in line for n in names if n) or any(weapon_bases()[i["base"]].get(short, 0) > (stats.get(short) or 0) for i in worn))
         else:
             stops = word == "Item level" and any(i["slot"] in late for i in worn) or word == "Gem level" and main_high
         if stops:
             whole.append(line)
         elif word == "Gem level":
             other = dict.fromkeys(high, line)
+    if main and (short := truth.cannot_summon(summary)):
+        whole.append(short)
     return whole, other
 
 
 def not_usable(summary, stats, worn, main):
     """What keeps his weapon or main skill from being used once only the items count that he can use. The plain numbers of the build still hold what the others give."""
-    off, out = {w["slot"] for w in worn or () if w.get("off")}, []
+    off, out = {w["slot"] for w in weapons_off(worn)}, []
     has = ", ".join(f"{stats[s]:.0f} {long}" for s, long in ATTRIBUTES if stats.get(s) is not None)
     for i in summary.get("gear") or []:
         if i.get("slot") in off and i.get("slot") in ("Weapon 1", "Weapon 2") and i.get("base") in weapon_bases():
             out.append(f"You can't use your {str(i.get('name')).removeprefix('Guide item, ')} yet" + (f": without the items you can't use, you have {has}." if has else "."))
+    named = {str(i.get("name")) for i in summary.get("gear") or [] if i.get("slot") in off}
+    out += [f"You can't use your {name.removeprefix('Guide item, ')} yet, the weapon of the set in use." for w in worn or () for name in w.get("weapon_off") or () if name not in named]
     level = (truth.main_gem(summary) or {}).get("level")
     if stats and level and (lacks := truth.gem_lacks(main, level, stats, known_only=True)):
         out.append(f"{main} level {level} needs {truth.in_words(lacks)}, without the items you can't use.")
@@ -1566,7 +1577,7 @@ def advise(path, level, stage, boss):
             ideas = [i for i in ideas if i["gem"] not in SACRIFICE]
         chosen = choose(ideas, me, found, sockets(path), notes)
         items = finish([*first, *(i for i in chosen if (i["gem"], i["skill"]) not in fixes or i["have"] is True)], me, found, stage, wanted)
-        whole, other_skills = first_fixes(whole_build)
+        whole, other_skills = first_fixes(whole_build, me["worn"])
         whole = whole or not_usable(whole_build, me["stats"], me["worn"], me["main"]["skill"])
         held = defer(items, whole, other_skills)
         confirm(items, facts["xml"], me["main"]["skill"])

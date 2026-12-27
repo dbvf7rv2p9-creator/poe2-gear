@@ -108,6 +108,7 @@ local function pick(out)
 	local dps, mode = PoEGearSkillDamage(out)
 	r.MainDamageMode = mode
 	if out.ChaosInoculation then r.ChaosInoculation = true end
+	if out.AnySpecificMindOverMatter or out.OnlySharedMindOverMatter then r.ManaTakesDamage = true end
 	for _, k in ipairs(STATS) do
 		local v = k == "TotalDPS" and dps or out[k]
 		if k == "ChaosMaximumHitTaken" and r.ChaosInoculation then v = nil end
@@ -591,10 +592,6 @@ local function look(out)
 	r.Level, r.ProjectileSpeedMod = build.characterLevel, out.ProjectileSpeedMod
 	return r
 end
--- What every worn item asks for, and what he has without that item: its own bonus does not count. An item he cannot use gives nothing,
--- so it comes off before the others are looked at. Empty slots and his gems ("Gems") are in the list too. Leaves the open build changed.
--- Every other place that can hold an item with attributes (the second weapon set, more rings, jewels) is judged the same way, but only the row
--- "Gems" tells of it: `more` says that something came off there.
 -- What this item asks of one attribute, and which value of his counts for it. The item knows its own lines, such as "30% reduced Attribute Requirements"; the
 -- base alone counts only when it did not say. The engine's own "RequirementsOn" is no help: it calls the weapon of the set in use "Weapon 1", whichever set that is.
 local function asks(item, name, a, out)
@@ -603,58 +600,78 @@ local function asks(item, name, a, out)
 	local own = (item.requirements or {})[key .. "Mod"] or (item.base and item.base.req or {})[key] or 0
 	return math.floor(own * (out[weapon and "GlobalWeaponAttributeRequirements" or "GlobalItemAttributeRequirements"] or 1))
 end
-local function counts(item, a, bare)
+-- With Jarngreipr his Strength can stand for the other attributes of a melee weapon. It is told beside what he really has, never in place of it.
+local function strength_counts(item)
 	local kind = item and item.base and item.base.weapon and build.data.weaponTypeInfo[item.base.type]
-	if kind and kind.melee and build.calcsTab.mainEnv.player.modDB:Flag(nil, "StrengthSatisfiesMeleeWeaponsAndSkills") then return math.max(bare[a] or 0, bare.Str or 0) end
-	return bare[a] or 0
+	return kind and kind.melee and build.calcsTab.mainEnv.player.modDB:Flag(nil, "StrengthSatisfiesMeleeWeaponsAndSkills") or false
 end
-local function worn_check()
-	local tab, found, others, more = build.itemsTab, {}, {}, nil
-	local listed = {}
-	for _, name in ipairs(WANTED) do listed[name] = true end
+-- What every worn item asks for, and what he has without that item: its own bonus does not count. An item he cannot use gives nothing,
+-- so it comes off before the others are looked at. set: another weapon set than the one in use. Its weapons count then, and those of the set in use do not.
+-- Every place that can hold an item with attributes (more rings, jewels, the weapons of a second set) is judged the same way.
+local function judged(set)
+	local tab, found, names, listed, more, taken = build.itemsTab, {}, {}, {}, nil, {}
+	local now = set or build.calcsTab.mainEnv.weaponSet or 1
+	for _, name in ipairs(WANTED) do names[#names + 1], listed[name] = name, true end
+	local others = {}
 	for name, slot in pairs(tab.slots) do
 		if not listed[name] and tab.items[slot.selItemId] and not name:find("^Flask") and not name:find("^Charm") then others[#others + 1] = name end
 	end
 	table.sort(others)
+	for _, name in ipairs(others) do names[#names + 1] = name end
 	repeat
 		local calc, off = build.calcsTab:GetMiscCalculator(), {}
-		local out = build.calcsTab.mainOutput
-		for _, name in ipairs(WANTED) do
-			local item = tab.slots[name] and tab.items[tab.slots[name].selItemId]
-			if not (found[name] and found[name].off) then
-				local req, base, bare = item and item.requirements or {}, item and item.base and item.base.req or {}, item and calc({ repSlotName = name }, false) or out
-				local row = { slot = name, level = math.max(req.level or 0, base.level or 0), needs = {}, has = {} }
+		local out = set and calc({ weaponSet = set }, false) or build.calcsTab.mainOutput
+		for _, name in ipairs(names) do
+			local slot = tab.slots[name]
+			local item = slot and tab.items[slot.selItemId]
+			if not (slot and slot.weaponSet and slot.weaponSet ~= now) and not (found[name] and found[name].off) and (item or listed[name]) then
+				local req, base, bare = item and item.requirements or {}, item and item.base and item.base.req or {}, item and calc({ weaponSet = set, repSlotName = name }, false) or out
+				local row = { slot = name, name = item and plain(item.name) or nil, level = math.max(req.level or 0, base.level or 0), needs = {}, has = {}, instead = strength_counts(item) and bare.Str or nil }
 				row.off = row.level > build.characterLevel
 				for _, a in ipairs({ "Str", "Dex", "Int" }) do
 					local key = a:lower()
-					row.needs[key], row.has[key] = item and asks(item, name, a, out) or 0, counts(item, a, bare)
-					row.off = row.off or row.needs[key] > row.has[key]
+					row.needs[key], row.has[key] = item and asks(item, name, a, out) or 0, bare[a] or 0
+					row.off = row.off or row.needs[key] > math.max(row.has[key], row.instead or 0)
 				end
 				found[name] = row
-				if row.off then off[#off + 1] = name end
+				if row.off then off[#off + 1], more = name, more or not listed[name] or nil end
 			end
 		end
-		for _, name in ipairs(others) do
-			local item = tab.items[tab.slots[name].selItemId]
-			if item then
-				local req, base, bare = item.requirements or {}, item.base and item.base.req or {}, nil
-				local bad = math.max(req.level or 0, base.level or 0) > build.characterLevel
-				for _, a in ipairs({ "Str", "Dex", "Int" }) do
-					local need = asks(item, name, a, out)
-					if need > 0 and not bad then
-						bare = bare or calc({ repSlotName = name }, false)
-						bad = need > counts(item, a, bare)
-					end
-				end
-				if bad then off[#off + 1], more = name, true end
-			end
-		end
-		for _, name in ipairs(off) do tab.slots[name]:SetSelItemId(0) end
+		for _, name in ipairs(off) do taken[name] = tab.slots[name].selItemId; tab.slots[name]:SetSelItemId(0) end
 		if #off > 0 then recalc() end
 	until #off == 0
-	local r, out, rules = {}, build.calcsTab.mainOutput, gemRules({})
-	for _, name in ipairs(WANTED) do r[#r + 1] = found[name] end
-	r[#r + 1] = { slot = "Gems", level = 0, more = more, rules = next(rules) and rules or nil, needs = { str = out.ReqStr or 0, dex = out.ReqDex or 0, int = out.ReqInt or 0 }, has = { str = out.Str or 0, dex = out.Dex or 0, int = out.Int or 0 } }
+	return found, more, taken, others
+end
+-- The rows of the ten usual slots and his gems ("Gems"), for the weapon set in use. A weapon of the other set is `idle`: it is judged with its own set.
+-- The row "Gems" also tells `more` (something came off in another place), `weapon_off` (weapons in use that he cannot use) and `other`: everything he wears, judged
+-- with the other weapon set. What he buys has to work with both. Leaves the open build changed.
+local function worn_check()
+	local tab, now, other, mine = build.itemsTab, build.calcsTab.mainEnv.weaponSet or 1, {}, {}
+	for set = 1, 3 do
+		local filled = false
+		for _, slot in pairs(tab.slots) do filled = filled or slot.weaponSet == set and tab.items[slot.selItemId] ~= nil end
+		if filled and set ~= now then
+			local found, _, taken = judged(set)
+			for name, row in pairs(found) do
+				if row.name then other[#other + 1] = row end
+				if tab.slots[name].weaponSet == set then mine[name] = row end
+			end
+			local back = false
+			for name, id in pairs(taken) do tab.slots[name]:SetSelItemId(id); back = true end
+			if back then recalc() end
+		end
+	end
+	table.sort(other, function(a, b) return a.slot < b.slot end)
+	local found, more = judged()
+	local r, out, rules, weapon_off = {}, build.calcsTab.mainOutput, gemRules({}), {}
+	for _, name in ipairs(WANTED) do
+		local row = found[name]
+		if not row then row = mine[name] or { slot = name, level = 0, needs = { str = 0, dex = 0, int = 0 }, has = { str = out.Str or 0, dex = out.Dex or 0, int = out.Int or 0 }, off = false }; row.idle = true end
+		r[#r + 1] = row
+	end
+	for name, row in pairs(found) do if row.off and tab.slots[name].weaponSet and row.name then weapon_off[#weapon_off + 1] = row.name end end
+	table.sort(weapon_off)
+	r[#r + 1] = { slot = "Gems", level = 0, more = more, weapon_off = #weapon_off > 0 and weapon_off or nil, other = #other > 0 and other or nil, rules = next(rules) and rules or nil, needs = { str = out.ReqStr or 0, dex = out.ReqDex or 0, int = out.ReqInt or 0 }, has = { str = out.Str or 0, dex = out.Dex or 0, int = out.Int or 0 } }
 	return r
 end
 function cmd.worn_check(a) open(a.xml); return { level = build.characterLevel, worn = worn_check() } end
@@ -703,7 +720,7 @@ function cmd.plan_try(a)
 			local out = calc({ repSlotName = want.slot, repItem = item }, true)
 			local stats = pick(out)
 			stats.Level = build.characterLevel
-			return { stats = stats, required_level = need.level or 0, needs = { str = need.strMod or 0, dex = need.dexMod or 0, int = need.intMod or 0 }, text = not want.item and item:BuildRaw() or nil }
+			return { stats = stats, required_level = need.level or 0, needs = { str = asks(item, want.slot, "Str", out), dex = asks(item, want.slot, "Dex", out), int = asks(item, want.slot, "Int", out) }, text = not want.item and item:BuildRaw() or nil }
 		end)
 		r[i] = ok and found or { failed = tostring(found):match("([^:]*)$") }
 	end
