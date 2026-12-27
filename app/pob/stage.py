@@ -509,8 +509,8 @@ def said_level(text):
 
 
 def describe(summary, text, levels=None):
-    """Adds what the engine leaves out and the file knows. groups: granted (by an item or the tree, so without a level to reach). Gems: corrupt (levels
-    from corruption), corrupted (nothing can raise it any more), off. Gear: required_level, the highest of the engine, the item type and the text; missing when the engine gave none. unread: slots
+    """Adds what the engine leaves out and the file knows. groups: granted (by an item or the tree, so without a level to reach). Gems: corrupted
+    (nothing can raise it any more), off. Gear: required_level, the highest of the engine, the item type and the text; missing when the engine gave none. unread: slots
     with an item that the engine could not read. text may be a tree already; without levels those of the same items are used when they are known."""
     tree = parse(text) if isinstance(text, str) else text
     levels = (item_levels(None, summary, tree) or {}) if levels is None else levels
@@ -530,8 +530,6 @@ def describe(summary, text, levels=None):
         if same.get("source"):
             group["granted"] = True
         for gem, saved in zip(group["gems"], same.findall("Gem")):
-            if number(saved.get("corruptLevel")):
-                gem["corrupt"] = number(saved.get("corruptLevel"))
             if saved.get("corrupted") == "true":
                 gem["corrupted"] = True
             if saved.get("enabled") == "false":
@@ -621,7 +619,7 @@ def too_high(summary):
         for gem in group["gems"]:
             if gem.get("support") or gem.get("off") or gem["name"] in BASIC or not gem.get("level"):
                 continue
-            allowed, own = usable_gem_level(gem["name"], level), gem["level"] - max(0, gem.get("corrupt", 0))
+            allowed, own = usable_gem_level(gem["name"], level), gem["level"]      # without the levels of a corruption: unfit()
             if allowed and allowed < 20 and own > allowed:
                 gems[gem["name"]] = max(own, gems.get(gem["name"], (0,))[0]), allowed
     gear = [(str(i.get("name")).removeprefix("Guide item, "), str(i.get("slot")), i["required_level"]) for i in summary.get("gear") or [] if i.get("required_level", 0) > level]
@@ -845,14 +843,17 @@ def in_words(lacks):
 CORRUPTED = "This gem is corrupted, so its level can't be raised."
 
 
-def stuck(gem, allowed):
-    """Whether this gem is corrupted, so that no higher level may be named for it. One above what his character level allows is planned and keeps its warning."""
-    return bool(gem and gem.get("corrupted")) and not (allowed and own_level(gem) > allowed)
+def stuck(gem):
+    """Whether this gem is corrupted, so that no other level may be named for it."""
+    return bool(gem and gem.get("corrupted"))
 
 
-def own_level(gem):
-    """Its level without what a corruption added."""
-    return gem["level"] - max(0, gem.get("corrupt") or 0)
+def unfit(name, gem_level, level, stats=None):
+    """[why he cannot use this level of the gem]. gem_level: the natural one, as the file and the engine give it. A corruption adds its levels on top of that for the
+    effect only: Path of Building asks for no more character level or attributes then. stats: his numbers, or None when it is not known what he can use."""
+    asks = gem_asks(name, gem_level)
+    lacks = gem_lacks(name, gem_level, stats, known_only=True) if stats else None
+    return ([f"It needs character level {asks}, and you are level {level}."] if asks and asks > level else []) + ([f"It needs {in_words(lacks)}."] if lacks else [])
 
 
 def main_gem(summary):
@@ -951,8 +952,11 @@ def judge(summary):
     if found := spirit(summary):
         (unusable if found["sure"] else warnings).append(found["text"])
     gems, gear = too_high(summary)
-    if gems:
-        unusable.append(f"Gem level: character level {summary['level']} allows only {', '.join(f'{name} {allowed} (this file has {level})' for name, level, allowed in gems)}.")
+    fixed = {(g["name"], g.get("level")) for group in summary.get("skills") or [] for g in group["gems"] if stuck(g)}
+    if free := [g for g in gems if g[:2] not in fixed]:
+        unusable.append(f"Gem level: character level {summary['level']} allows only {', '.join(f'{name} {allowed} (this file has {level})' for name, level, allowed in free)}.")
+    if held := [g for g in gems if g[:2] in fixed]:
+        unusable.append(f"Gem level: character level {summary['level']} is too low for your corrupted {', '.join(f'{name} {level} (needs {gem_asks(name, level)})' for name, level, _ in held)}.")
     if gear:
         unusable.append(f"Item level: character level {summary['level']} is too low for {', '.join(f'{name} (needs {need})' for name, _, need in gear)}.")
     if unchecked(summary):

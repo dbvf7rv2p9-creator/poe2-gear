@@ -371,7 +371,7 @@ class Build:
         main = int(head.get("mainSocketGroup") or 1)
         self.skills = []
         for n, one in enumerate(holder.findall("Skill") if holder is not None else (), 1):
-            gems_ = [{"name": x.get("nameSpec"), "level": int(x.get("level") or 1), "monster": stage.spectres()[1].get(x.get("skillMinion")), "support": data.get(x.get("nameSpec"), {}).get("support", False)} | ({"corrupted": True, "corrupt": stage.number(x.get("corruptLevel"))} if x.get("corrupted") == "true" else {}) for x in one.findall("Gem") if x.get("nameSpec")]
+            gems_ = [{"name": x.get("nameSpec"), "level": int(x.get("level") or 1), "monster": stage.spectres()[1].get(x.get("skillMinion")), "support": data.get(x.get("nameSpec"), {}).get("support", False)} | ({"corrupted": True} if x.get("corrupted") == "true" else {}) for x in one.findall("Gem") if x.get("nameSpec")]
             self.skills.append({"index": n, "main": n == main, "enabled": one.get("enabled") != "false", "gems": gems_})
         self.main = next((x["name"] for g in self.skills if g["main"] and g["enabled"] for x in g["gems"] if not x["support"] and x["name"] not in BASIC), None)
         self.facts, self.gear = {"class": head.get("className"), "ascendancy": head.get("ascendClassName")}, {}
@@ -1804,10 +1804,10 @@ def gem_plan(b, stage_, level, g, fits):
     for skill, links in wanted:
         place, mine, group = told(skill, "skill gem"), b.gem(skill), b.group(skill)
         top = allowed = stage.usable_gem_level(skill, level)
-        stuck = stage.stuck(mine, allowed)
+        stuck = stage.stuck(mine)
         unsure = b.unsure if allowed and stage_ == "now" and not stuck else None
         if stuck:
-            top = allowed = stage.own_level(mine)
+            top = allowed = mine["level"]
         elif unsure:
             top = allowed = None                             # no level is named that he may not be able to use
         can = stage.gem_level_now(skill, level, stats) if stage_ == "now" and not unsure and not stuck else None
@@ -1818,17 +1818,19 @@ def gem_plan(b, stage_, level, g, fits):
         kind = (where(skill, "skill gem") or {}).get("uncut", "Uncut Skill Gem")
         need = f"{kind} (Level {top})" if top and not stuck else None      # without a known level nothing is said about one
         spirit = stage.gem_spirit(mine) if mine else stage.spirit_cost(skill, top)
-        aim = {"name": skill, "art": {"kind": "gem", "name": skill}, "have": bool(mine), "level_now": mine["level"] if mine else None, "level_aim": mine["level"] if stuck else top, "level": stage.gem_asks(skill, top), "attributes": stage.gem_needs(skill, top),
+        aim = {"name": skill, "art": {"kind": "gem", "name": skill}, "have": bool(mine), "level_now": mine["level"] if mine else None, "level_aim": top, "level": stage.gem_asks(skill, top), "attributes": stage.gem_needs(skill, top),
                "ready": ready, "spirit": spirit and spirit["spirit"], "spirit_text": spirit and spirit["text"], "where": place, "level_from": told(need, "uncut gem") | {"name": need} if need and not held else None, "cost": no_price("Your gem has this level already.") if held else price(need) if need else no_price(stage.CORRUPTED) if stuck else no_price("It is not known which gem level you can use."), "held": held, "unsure": unsure, "corrupted": stage.CORRUPTED if stuck else None,
                "next_aim": None if top == allowed else {"level": allowed, "text": f"{'Your attributes hold you back. ' if held else ''}Next aim: level {allowed}. It needs {stage.in_words(stage.gem_lacks(skill, allowed, stats))}."},
                "stand_in": f"Level {max(1, top - 2)} is enough to start. Its uncut gem is easier to find, and the skill is weaker until you raise it." if top and top > 2 and not stuck else None, "links": [link("See your skills", "skills", skill)],
                "why": stage.CORRUPTED if stuck and not spirit else "Its gem level raises its damage, and it costs nothing to use the gems you find." if not spirit else f"It works on its own once you set aside {in_spirit(spirit)}." + (f" {spirit['why_unknown']}" if spirit["why_unknown"] else "")}
         aim["missing"] = [f"You have {stats.get(a, 0):.0f} {n}. Level {top} needs {aim['attributes'][n]}." for a, n in ATTRIBUTES.items() if aim["attributes"].get(n, 0) > stats.get(a, 0)] if b.measured else None
-        if mine and top and mine["level"] > top and not stuck:
+        if mine and top and mine["level"] > top:
             aim["note"] = f"Your file shows level {mine['level']}, which your character level cannot use yet."
         skills.append(aim)
         if b.measured and top and stage_ == "now" and (lacks := stage.gem_lacks(skill, top, stats)) is not None:      # his passives can change what gems ask for
             aim["missing"] = [f"You have {have:.0f} {n}. Level {top} needs {need}." for n, (need, have) in lacks.items()]
+        if stuck:
+            aim["missing"] = stage.unfit(skill, top, level) + (aim["missing"] or []) or aim["missing"]
         have = {x["name"] for x in (group or {"gems": []})["gems"]}
         for name in links:
             place = told(name, "support gem")

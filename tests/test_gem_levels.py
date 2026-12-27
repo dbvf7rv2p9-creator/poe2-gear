@@ -304,14 +304,33 @@ class GemLevels(Case):
         self.worn = []                                                                       # what he wears could not be checked, and that no longer matters
         self.assertEqual(self.row(3)["need"]["why_unknown"], why)
         self.assertEqual(self.plan(3, "now", usable={}, unsure="Not known.", Str=1)["unsure"], None)
-        self.worn, self.bad = None, {"corrupted": True, "corrupt": 1}                        # the corruption added a level: 13 is allowed where 12 is
-        self.assertEqual((self.row(13, Str=60)["corrupted"], self.plan(13, "now", Str=60, Dex=200)["level_aim"], self.plan(13, "now", Str=60, Dex=200).get("note")), (True, 13, None))
-        self.assertIn("planned build", self.row(20, Str=60)["why_unknown"])                  # above what his level allows: the old warning
-        self.bad = {}
+        self.worn, self.bad = None, {}
         self.assertEqual((self.row(3, Dex=200, Str=60)["need"]["value"], self.plan(3, "now", Str=60, Dex=200)["corrupted"]), (12, None))
         two = SimpleNamespace(skills=[{"gems": [gem_]}, {"gems": [{"name": ROUNDS, "level": 2}]}])
         self.assertEqual(gearplan.Build.gem(two, ROUNDS)["level"], 2)                        # of two, the one that can be raised
         self.assertEqual((gearplan.Build.gem(two, "Unheard-of Gem"), gearplan.Build.gem(SimpleNamespace(skills=two.skills[:1]), ROUNDS)), (None, gem_))
+
+    def test_a_corrupted_gem_he_cannot_use(self):
+        """The file and the engine give the natural level, and that one is what a gem asks for. What a corruption added is on top, so it excuses nothing."""
+        self.bad = {"corrupted": True, "corrupt": 1}
+        why = "It needs character level 52, and you are level 48."
+        row = self.row(13, Str=60)
+        self.assertEqual((row["unfit"], row["status"], row["need"]["value"], row["need"]["why_unknown"]), (why, None, None, f"{why} It is corrupted."))
+        self.assertEqual(row["sentence"], f"Main skill gem level: 13. {why} It is corrupted.")
+        self.assertEqual([f["text"] for f in self.report["fix_first"]], [f"Gem level: character level 48 is too low for your corrupted {ROUNDS} 13 (needs 52)."])
+        aim = self.plan(13, "now", Str=60, Dex=200)
+        self.assertEqual((aim["missing"], aim["level_aim"], aim["level_from"], aim["next_aim"], aim["stand_in"], aim["cost"]["why_unknown"]), ([why], 13, None, None, None, "This gem is corrupted, so its level can't be raised."))
+        self.assertEqual(self.plan(13, "now")["missing"], [why])                             # the level needs no measuring
+        row = self.row(12, Str=40)                                                           # his level is enough, his attributes are not
+        self.assertEqual(row["unfit"], "It needs 46 Strength (you have 40).")
+        self.assertEqual(self.plan(12, "now", Str=40, Dex=200)["missing"], ["You have 40 Strength. Level 12 needs 46."])
+        self.assertIsNone(self.row(12, Str=46)["unfit"])
+        self.assertEqual(stage.too_high(self.summary(12))[0], [])
+        self.worn = []                                                                       # his attributes are not known: only the level is said
+        self.assertEqual(self.row(13, Str=1)["unfit"], why)
+        self.worn, self.bad = None, {}
+        self.assertIn("planned build", self.row(20, Str=60)["why_unknown"])                  # one that is not corrupted keeps its words
+        self.assertIsNone(self.row(20, Str=60)["unfit"])
 
     def test_the_file_says_that_a_gem_is_corrupted(self):
         file = build().replace('<SkillSet id="1"/></Skills>', f'<SkillSet id="1"><Skill><Gem nameSpec="{ROUNDS}" level="3" corrupted="true" corruptLevel="0"/><Gem nameSpec="Made-up Strike" level="3" corrupted="false"/></Skill></SkillSet></Skills>')
@@ -319,6 +338,7 @@ class GemLevels(Case):
         self.assertEqual([g.get("corrupted") for g in found["skills"][0]["gems"]], [True, None])
         page = (POB / "app.html").read_text(encoding="utf-8")
         self.assertIn('r.corrupted?["Corrupted"]', page)
+        self.assertLess(page.index("""r.unfit?["You can't use it yet","bad"]"""), page.index('r.blocked?["Blocked: "'))
         self.assertIn("g.corrupted?div(", page)
 
     def test_look_for(self):
