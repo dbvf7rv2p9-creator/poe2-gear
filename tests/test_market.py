@@ -441,6 +441,13 @@ class Worth(Game):
     def ring_copy(self, line, level=40):
         return f"Item Class: Rings\nRarity: Rare\nViper Coil\nStorm Ring\n--------\nRequires: Level 16\n--------\nItem Level: {level}\n--------\n+25% to Lightning Resistance (implicit)\n--------\n{line}"
 
+    def test_rare_price_comparison_says_when_it_includes_other_bases(self):
+        found = self.worth(self.ring_copy("+35 to maximum Life"))["search"]
+        self.assertTrue(found["tiers"])
+        for tier in found["tiers"]:
+            self.assertNotIn("type", asked(tier))
+        self.assertEqual(found["lines_note"], "The search includes every base of this kind.")
+
     def test_the_tier_counts_among_all_rolls(self):
         """The item level of his item doesn't make a low roll a high one, and what is lower than every roll has no tier."""
         for level in (16, 40):

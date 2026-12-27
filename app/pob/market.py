@@ -1652,6 +1652,8 @@ def estimate(item_text, build=None):
     if item["rarity"] == "UNIQUE":
         return unique(item, build)
     search = draft(None, build=build, item=item)
+    if item["rarity"] == "RARE" and search["category"] and not search["lines_note"] and not search["why_no_link"]:
+        search["lines_note"] = "The search includes every base of this kind."
     good = next(t for t in search["tiers"] if t["name"] == "good")               # "great" asks for more than this item has
     why = good["why_unknown"]
     if why == RARE:                                                            # the sentence fits what stands on the page
