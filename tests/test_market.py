@@ -202,6 +202,26 @@ class Links(Game):
         self.assertNotIn("Fixes the problem", PAGE)
 
 
+class Weapons(Game):
+    """The weapons that a skill works with. Some gems stand in the data once for each kind of weapon, all under one name."""
+
+    def table(self, *gems):
+        (live.ENGINE / "Data/Gems.lua").write_text("return {\n" + "".join(f'\t["Made/{n}"] = {{\n\t\tname = "{name}",\n\t\tgrantedEffectId = "Made{n}",\n' + (f'\t\tweaponRequirements = "{needs}",\n' if needs else "") + "\t},\n"
+                                                                            for n, (name, needs) in enumerate(gems)) + "}\n")
+        self.forget()
+
+    def test_variants_with_one_name_are_merged(self):
+        self.table(("Made-up Parry", "Buckler, Targe"), ("Made-up Parry", "One Hand Sword, Two Hand Sword"), ("Made-up Parry", "Dagger"), ("Made-up Parry", "One Hand Sword, Two Hand Sword"), ("Made-up Shot", "Bow"), ("Spark", None))
+        self.assertEqual(market.weapons_for("Made-up Parry"), ["Buckler", "Targe", "One Hand Sword", "Two Hand Sword", "Dagger"])
+        self.assertEqual((market.weapons_for("Made-up Shot"), market.weapons_for("Spark"), market.weapons_for("Unheard-of Gem")), (["Bow"], [], None))
+        with self.assertRaisesRegex(market.Problem, "needs one of: Buckler, Targe, One Hand Sword, Two Hand Sword, Dagger"):
+            market.empty_hand("Weapon 1", "Made-up Parry", None)
+
+    def test_a_variant_that_does_not_say_its_weapon(self):
+        self.table(("Made-up Parry", None), ("Made-up Parry", "Dagger"))
+        self.assertEqual(market.weapons_for("Made-up Parry"), [])
+
+
 def stack(name="Divine Orb", size="Stack Size: 2/10", cls="Stackable Currency", rarity="Currency"):
     return "\n--------\n".join(p for p in (f"Item Class: {cls}\nRarity: {rarity}\n{name}", size) if p)
 

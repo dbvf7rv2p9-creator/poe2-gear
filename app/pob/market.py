@@ -1222,18 +1222,20 @@ def worn_base(slot, build):
 
 
 def weapons_for(skill):
-    """The weapons a skill works with, in the game's words. []: any, such as a spell. None: no such skill gem."""
+    """The weapons a skill works with, in the game's words. []: any, such as a spell, or one of its variants does not say. None: no such skill gem."""
     return weapon_table().get(skill)
 
 
 @lru_cache(1)
 def weapon_table():
+    """Some gems stand there once for each kind of weapon, all under one name, such as Parry. Together they say what works. When one of them does not say it,
+    as in Path of Building 0.27.0, the others would be only some of the weapons, so none is named."""
     out = {}
     for block in re.split(r'\n\t\["', read("Gems.lua")):
         name, needs = re.search(r'\n\t\tname = "([^"]+)"', block), re.search(r'\n\t\tweaponRequirements = "([^"]*)"', block)
         if name and "grantedEffectId" in block:
-            out[name[1]] = needs[1].split(", ") if needs else []
-    return out
+            out.setdefault(name[1], []).append(needs[1].split(", ") if needs else [])
+    return {name: list(dict.fromkeys(weapon for needs in variants for weapon in needs)) if all(variants) else [] for name, variants in out.items()}
 
 
 def empty_hand(slot, skill, weapon):

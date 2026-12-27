@@ -6,6 +6,7 @@ What players notice, newest first.
 
 - Planner shows how much Spirit a gem takes, now also for skeletal minions, Spectre and the buffs that work with runes. For minions it is the cost of one minion at your gem's level. If the cost can't be known, for example because your file doesn't name the Spectre's monster, it says so.
 - Skills shows the text of a crossbow gem instead of the text of its shot. Skeletal minions, Spectre and some other gems that had no text have one now. A support gem with the same name as a skill shows its own text.
+- Parry and the basic sword and mace attacks name every weapon type they work with. Path of Building 0.27.0 does not say this for all of Parry, so there no weapon is named.
 
 ## 0.1.0
 
