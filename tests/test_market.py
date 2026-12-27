@@ -464,6 +464,20 @@ class Worth(Game):
         for bad in ("Recovers Life over 3.00 Seconds", "Recovers 50 Life over Seconds", "Lasts Seconds", "Consumes 10 of Charges on use", "Currently has Charges"):
             self.assertIsNone(market.sort_of(bad), bad)
 
+    def test_pocket_item_properties_are_not_modifier_rows(self):
+        cases = (("Life Flasks", "Glass Life Flask", "Flask", "Recovers 50 Life over 3.00 Seconds"),
+                 ("Charms", "Ice Charm", "Charm", "Lasts 3.00 Seconds"))
+        with (live.ENGINE / "Data/Bases/made-up.lua").open("a") as file:
+            for _, base, kind, _ in cases:
+                file.write(f'\nitemBases["{base}"] = {{\n\tname = "{base}",\n\ttype = "{kind}",\n\ttags = {{ default = true, }},\n\treq = {{ level = 10, }},\n}}\n')
+        for cls, base, _, duration in cases:
+            with self.subTest(base=base):
+                text = f"Item Class: {cls}\nRarity: Normal\n{base}\n--------\n{duration}\nConsumes 10 of 60 Charges on use\nCurrently has 1 Charge\n--------\nRequires: Level 10\n--------\nItem Level: 40"
+                self.assertEqual(market.parse(text)["lines"], [])
+                found = self.worth(text)["search"]
+                self.assertEqual(found["unmatched"], [])
+                self.assertEqual(asked(found["tiers"][0])["type"], base)
+
     def test_an_uncut_gem_that_contradicts_itself(self):
         gem = lambda line, name, cls="Uncut Skill Gems": stack(name, line, cls)
         self.refused(gem("Level: 1", "Uncut Skill Gem (Level 20)"), gem("Level: 20", "Uncut Skill Gem", "Uncut Support Gems"), gem("Level: 2", "Uncut Support Gem"))

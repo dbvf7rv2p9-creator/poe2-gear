@@ -803,7 +803,7 @@ def parse_item(text):
     for part in sections[1:]:
         found, header, reminder, i = [], {}, False, 0
         part = [line for line in part if not re.match(r"[A-Z][A-Za-z' ()]*: ?(?!.*\bModifier\b)", line) or line.startswith("Grants Skill:")]
-        part = [line for line in part if sort_of(line) not in ("story", "help")]
+        part = [line for line in part if sort_of(line) not in ("property", "story", "help")]
         while i < len(part):
             line, i = part[i], i + 1
             top = HEADER.match(line)
