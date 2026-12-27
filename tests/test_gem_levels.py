@@ -414,6 +414,15 @@ class GemLevels(Case):
         for unknown in ({"main_skill": ROUNDS, "usable": ({}, None)}, {"main_skill": None, "usable": ({"Str": 46, "Dex": 46}, None)}):
             self.assertIn("Check first that you have the attributes", lookout.gem_text({"level": 48} | unknown))
 
+    def test_which_uncut_gem_makes_a_skill(self):
+        """Skeletons hold Spirit, and still come from an Uncut Skill Gem. Skills and Planner ask the same function."""
+        self.swap(gems, "about", lambda n: {"tier": 1, "family": n, "persistent": True, "support": False, "lineage": False})
+        for name in ("Skeletal Sniper", "Skeletal Arsonist", "Skeletal Brute", "Skeletal Cleric", "Skeletal Frost Mage", "Skeletal Reaver", "Skeletal Storm Mage", "Tame Beast"):
+            self.assertEqual(gems.uncut(name, 9), "Uncut Skill Gem (Level 9)")
+        for name in ("Herald of Thunder", "Raging Spirits", "Made-up Aura"):
+            self.assertEqual(gems.uncut(name, 9), "Uncut Spirit Gem (Level 9)")
+        self.assertIn("gems.uncut_kind(skill)", (POB / "gearplan.py").read_text(encoding="utf-8"))
+
     def test_skills_and_planner_say_the_same(self):
         group = {"at": 1, "skill": ROUNDS, "active": [{"name": ROUNDS, "level": 1, "quality": 0, "corrupted": False}], "supports": [], "granted": False, "corrupted": False}
         me = {"level": 48, "groups": [group], "main": group, "spare": [], "stats": {"Str": 200, "Dex": 200}}

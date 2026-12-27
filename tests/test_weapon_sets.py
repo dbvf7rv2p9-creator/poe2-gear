@@ -223,8 +223,28 @@ class Attributes(Case):
         self.assertFalse(stage.from_item({"skills": [group]}))
         self.assertTrue(stage.from_item({"skills": [group | {"granted": True}]}))
         self.assertEqual(lookout.gem_text({"main_skill": "Made-up Bolt", "level": 84, "usable": ({}, None), "skill_given": True}), stage.FROM_ITEM)
+        self.swap(gems, "about", lambda n: {"tier": 1, "family": n, "persistent": False, "support": False, "lineage": False})
         plan = lambda **more: gearplan.gem_plan(SimpleNamespace(skills=[group | more], gem=lambda n: group["gems"][0], group=lambda n: group, usable={}, stats={}, unsure=None, measured=False), "next", 84, None, False)[0]
         self.assertEqual((len(plan()), len(plan(granted=True))), (1, 0))
+
+    def test_no_currency_for_a_skill_from_an_item(self):
+        """A wand gives the skill. Supports can be swapped, but no orb, prism or uncut gem works on something that is no gem."""
+        self.swap(gems, "about", lambda n: {"tier": 1, "family": n, "persistent": False, "support": n.startswith("Link"), "lineage": False})
+        self.swap(gems, "cut_from", lambda n: "")
+        self.swap(gems, "source_gem", lambda n: n)
+        self.swap(stage, "usable_gem_level", lambda *a: 16)
+        self.swap(stage, "gem_level_now", lambda *a: 16)
+        self.swap(gems.rates, "price", lambda n: {"divine": None, "text": ""})
+        group = {"at": 1, "skill": "Made-up Bolt", "active": [{"name": "Made-up Bolt", "level": 13, "quality": 0, "corrupted": False}], "supports": ["Link A", "Link B"], "granted": False, "corrupted": False}
+        for granted in (False, True):
+            mine = group | {"granted": granted}
+            me = {"level": 60, "stats": {}, "groups": [mine], "main": mine, "spare": []}
+            with self.subTest(granted=granted):
+                self.assertEqual(bool(gems.level_ideas(me, "now", 60, {"skills": {"Made-up Bolt"}, "guide": False})), not granted)
+                self.assertEqual(bool(gems.quality_ideas(me, False)), not granted)
+                self.assertEqual(gems.row_idea(me, mine, {"name": "Link C"}) is None, granted)
+                self.assertEqual(gems.row_idea(me, mine, {"name": "Link C", "replaces": "Link A"})["kind"], "support")
+                self.assertEqual(gems.adapted({"supports": {1: ["Link A", "Link B", "Link C"]}}, me, me) is None, granted)
 
     def test_only_an_attack_needs_its_weapon(self):
         host = (POB / "host.lua").read_text(encoding="utf-8")

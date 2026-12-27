@@ -1992,13 +1992,13 @@ def gem_plan(b, stage_, level, g, fits):
             top = can
         held = bool(mine) and top != allowed and mine["level"] == top       # nothing higher today, and only his attributes are why
         ready = (place.get("level") or 1) <= level
-        kind = (where(skill, "skill gem") or {}).get("uncut", "Uncut Skill Gem")
+        kind = gems.uncut_kind(skill)
         need = f"{kind} (Level {top})" if top and not stuck else None      # without a known level nothing is said about one
         spirit = stage.gem_spirit(mine) if mine else stage.spirit_cost(skill, top)
         aim = {"name": skill, "art": {"kind": "gem", "name": skill}, "have": bool(mine), "level_now": mine["level"] if mine else None, "level_aim": top, "level": stage.gem_asks(skill, top), "attributes": stage.gem_needs(skill, top),
                "ready": ready, "spirit": spirit and spirit["spirit"], "spirit_text": spirit and spirit["text"], "where": place, "level_from": told(need, "uncut gem") | {"name": need} if need and not held else None, "cost": no_price("Your gem has this level already.") if held else price(need) if need else no_price(stage.CORRUPTED) if stuck else no_price("It is not known which gem level you can use."), "held": held, "unsure": unsure, "corrupted": stage.CORRUPTED if stuck else None,
                "next_aim": None if top == allowed else {"level": allowed, "text": f"{'Your attributes hold you back. ' if held else ''}Next aim: level {allowed}. It needs {stage.in_words(stage.gem_lacks(skill, allowed, stats))}."},
-               "stand_in": f"Level {max(1, top - 2)} is enough to start. Its uncut gem is easier to find, and the skill is weaker until you raise it." if top and top > 2 and not stuck else None, "links": [link("See your skills", "skills", skill)],
+               "stand_in": f"Level {max(gems.about(skill)['tier'], top - 2)} is enough to start. Its uncut gem is easier to find, and the skill is weaker until you raise it." if top and top > max(2, gems.about(skill)["tier"]) and not stuck else None, "links": [link("See your skills", "skills", skill)],
                "why": stage.CORRUPTED if stuck and not spirit else "Its gem level raises its damage, and it costs nothing to use the gems you find." if not spirit else f"It works on its own once you set aside {in_spirit(spirit)}." + (f" {spirit['why_unknown']}" if spirit["why_unknown"] else "")}
         aim["missing"] = [f"You have {stats.get(a, 0):.0f} {n}. Level {top} needs {aim['attributes'][n]}." for a, n in ATTRIBUTES.items() if aim["attributes"].get(n, 0) > stats.get(a, 0)] if b.measured else None
         if mine and top and mine["level"] > top:

@@ -500,7 +500,7 @@ def adapted(change, start, now):
         gone, fresh = [n for n in old if n not in names], [n for n in names if n not in old]
         after = [n for n in there if n not in gone] + fresh
         families = [about(n)["family"] or n for n in after]
-        if set(gone) - set(there) or len(set(families)) < len(families) or len(after) > max(2 if have[at]["corrupted"] else SLOTS, len(there)):
+        if set(gone) - set(there) or len(set(families)) < len(families) or len(after) > max(0 if have[at].get("granted") else 2 if have[at]["corrupted"] else SLOTS, len(there)):
             return None
         supports[at] = after
     return change | ({"supports": supports} if supports else {})
@@ -609,8 +609,21 @@ def bill(parts):
     return got | ({"why_unknown": f"The saved data does not say which uncut gem makes {odd[0]}."} if odd else {})
 
 
+@lru_cache(maxsize=1)
+def cut_kinds():
+    """{gem: the uncut gem it is cut from} of the sources table."""
+    rows = json.loads(Path(__file__).with_name("sources.json").read_text(encoding="utf-8"))["rows"]
+    return {r["name"]: r["uncut"] for r in rows if r["kind"] == "skill gem" and r.get("uncut")}
+
+
+def uncut_kind(name):
+    """The uncut gem that makes this skill, for every page. Holding Spirit does not decide it: the skeletons of a summoner do, and come from an Uncut Skill Gem.
+    The table does not know Skeletal Sniper, but all other skeletons."""
+    return cut_kinds().get(name) or ("Uncut Spirit Gem" if about(name)["persistent"] and not name.startswith("Skeletal ") else "Uncut Skill Gem")
+
+
 def uncut(name, level):
-    return f"Uncut {'Spirit' if about(name)['persistent'] else 'Skill'} Gem (Level {level})"
+    return f"{uncut_kind(name)} (Level {level})"
 
 
 def uncut_support(name):
@@ -638,7 +651,7 @@ def cut_from(name):
 def level_ideas(me, stage, target_level, main_two):
     ideas = []
     for group in me["groups"]:
-        for gem in group["active"]:
+        for gem in group["active"][1:] if group.get("granted") else group["active"]:       # a skill from an item has no gem to raise
             allowed, can = truth.usable_gem_level(gem["name"], me["level"]), truth.gem_level_now(gem["name"], me["level"], me["stats"])
             if allowed is None or about(gem["name"])["tier"] == 0:
                 continue                                     # an ascendancy skill grows by itself
@@ -797,7 +810,7 @@ def quality_ideas(me, guided):
     ideas, by_skill = [], {g["skill"]: g for g in me["groups"]}
     for place, name in enumerate(QUALITY_ORDER if guided else (me["main"]["skill"],)):
         group = by_skill.get(name)
-        if group and not group["corrupted"]:
+        if group and not group["corrupted"] and not group.get("granted"):
             has = group["active"][0]["quality"]
             count = max(1, -(-(20 - has) // PRISM))
             idea = {"kind": "quality", "name": f"20% quality on {name}", "gem": name, "skill": name, "group": group["at"], "weight": 1 - place * .1, "have": has >= 20, "guided": guided, "breaks": [],
@@ -1083,8 +1096,8 @@ def links_after(group, row):
 def row_idea(me, group, row, **more):
     """An idea from one scanned support. Without something to replace it needs one more socket."""
     count, old = len(group["supports"]) + 1, row.get("replaces")
-    if not old and count >= 3 and (group["corrupted"] or count > SLOTS):
-        return None                                          # no orb works on a corrupted gem
+    if not old and (group.get("granted") or count >= 3 and (group["corrupted"] or count > SLOTS)):
+        return None                                          # no orb works on a corrupted gem, or on a skill that comes with an item
     own = spare_gem(me, row["name"], None)
     orb = [(ORBS[count], 1)] if not old and count >= 3 else []
     supports = {group["at"]: links_after(group, row)} | (own["supports"] if own else {})
@@ -1115,7 +1128,7 @@ def lineage_items(me, found, cap, never_twice):
             base, others = found["base"][str(group["at"])], []
             for other in [*(found["scans"].get(f"lineage {group['at']}") or []), *(found["scans"].get(f"plain {group['at']}") or [])]:
                 cheap = rates.price(source_gem(other["name"]))
-                if other["name"] != row["name"] and cheap["divine"] is not None and cheap["divine"] <= price["divine"] / 10 and gain(base, other) > 1 and worth_a_look(other, base, group):
+                if other["name"] != row["name"] and (other.get("replaces") or not group.get("granted")) and cheap["divine"] is not None and cheap["divine"] <= price["divine"] / 10 and gain(base, other) > 1 and worth_a_look(other, base, group):
                     others.append((gain(base, other), other["name"], cheap["text"], other.get("replaces")))
             if others:
                 other = max(others)
@@ -1207,7 +1220,7 @@ def choose(ideas, me, found, room, notes):
         every = [(how, old, names, found["trials"].get(f"{n} {k}") or {"refused": "failed"}) for k, (how, old, names) in enumerate(idea["options"])]
         tried = [t for t in every if not t[3].get("refused") and t[1] not in state["gone"]]
         known = room.get(idea["skill"])
-        locked = group["corrupted"] and state["used"] + 1 > max(2, known or 0)
+        locked = group.get("granted") or group["corrupted"] and state["used"] + 1 > max(2, known or 0)
         best = lambda which: max((t for t in tried if t[0] in which), key=lambda t: gain(base, t[3]), default=None)
         pick, add = best(("upgrade", "swap")), best(("add",))
         if add and state["used"] < SLOTS and not locked and (pick is None or pick[0] == "swap" and gain(base, pick[3]) <= 0.5):
@@ -1215,7 +1228,7 @@ def choose(ideas, me, found, room, notes):
         if pick is None or pick is not add and pick[0] == "add":
             refused = {t[3].get("refused") for t in every}
             notes.append(f"{idea['name']} on {idea['skill']}: " + ("it does not fit this skill." if "does not fit" in refused else "the engine could not test it." if not tried else
-                         "the gem is corrupted, so it gets no new socket." if locked else "all five sockets are already used by the guide's gems."))
+                         "the skill comes with an item or your tree, so no new socket is advised." if group.get("granted") else "the gem is corrupted, so it gets no new socket." if locked else "all five sockets are already used by the guide's gems."))
             continue
         how, old, names, idea["result"] = pick
         own = spare_gem(me, idea["name"], idea["wanted"], idea["group"])
@@ -1532,7 +1545,8 @@ def advise(path, level, stage, boss):
         ideas = support_ideas(me, wanted, title) + skill_ideas(me, wanted, title, stage)
     strong = [g for g in me["groups"] if g["skill"] in GUIDE_MAIN] if guided else [me["main"]]
     ideas += level_ideas(me, stage, target, {"skills": {g["skill"] for g in strong}, "guide": guided}) + quality_ideas(me, guided)
-    out["notes"] += [f"{g['skill']} is corrupted. Currency does not work on it, so no sockets, quality or level are advised for this gem." for g in me["groups"] if g["corrupted"]]
+    out["notes"] += [f"{g['skill']} is corrupted. Currency does not work on it, so no sockets, quality or level are advised for this gem." for g in me["groups"] if g["corrupted"] and not g.get("granted")]
+    out["notes"] += [f"{g['skill']} comes with an item or your tree. There is no gem of it, so no sockets, quality or level are advised for it." for g in me["groups"] if g.get("granted")]
     enemy, other, enemy_text = cases(boss)
     never = lambda g: (*NEVER.get(g["skill"], ()), *(SACRIFICE if seen["stats"].get("ChaosInoculation") else ()))
     job = {"cases": [enemy, other], "xml": facts["xml"], "home": me["main"]["at"], "groups": [g["at"] for g in me["groups"]], "quiet": {str(g["at"]): True for g in me["groups"] if g["skill"] in DEFENCE} or {"0": True},
@@ -1550,7 +1564,7 @@ def advise(path, level, stage, boss):
         keep = [n for n in g["supports"] if guided and n in CLEAR or n in UNCOUNTED]       # never offer to drop what the engine cannot see
         job["scans"] |= {f"lineage {g['at']}": {"group": g["at"], "lineage": True, "keep": keep, "never": never(g)},
                          f"plain {g['at']}": {"group": g["at"], "keep": keep, "never": never(g), "limit": 25}}
-    if not guided and 2 <= len(me["main"]["supports"]) < SLOTS and not me["main"]["corrupted"]:
+    if not guided and 2 <= len(me["main"]["supports"]) < SLOTS and not me["main"]["corrupted"] and not me["main"].get("granted"):
         job["scans"][f"more {me['main']['at']}"] = {"group": me["main"]["at"], "slots": SLOTS, "keep": [n for n in me["main"]["supports"] if n in UNCOUNTED], "never": never(me["main"]), "limit": 25}
     try:
         found = tidy(engine(job))

@@ -56,7 +56,8 @@ What players notice, newest first.
 - "Why am I dying?" knows when your mana takes damage before your life, and no longer judges a hit by life and energy shield alone then. It looks at how much of that damage your mana takes.
 - Farming and Tracker name an item that only its own bonus lets you wear, instead of saying that every requirement is met.
 - With two weapon sets, a higher gem level is suggested only if both sets have the attributes for it. The weapons of the second set are judged like all others while that set is in use.
-- A skill that comes with an item, such as Chaos Bolt from a wand, is no longer shown as a gem to raise.
+- Skills names the right uncut gem for skeleton minions: an Uncut Skill Gem, not an Uncut Spirit Gem.
+- A skill that comes with an item, such as Chaos Bolt from a wand, is no longer shown as a gem to raise, and no orb or prism is suggested for it.
 - An item you can't use yet gives no Spirit to your minions, and a unique you can't use yet no longer counts as the source of your main skill.
 - What makes a minion cheaper in Spirit counts, and a sceptre of your other weapon set no longer changes the Spirit you have now.
 - The app names the quarterstaff when a quarterstaff skill is used with a wand.
