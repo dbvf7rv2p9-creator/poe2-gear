@@ -936,6 +936,19 @@ FALLS = (("Mana", "mana"), ("ManaRegenRecovery", "mana regained a second"), ("Ar
 RISES = (("ManaCost", "mana for each use"), ("ManaPerSecondCost", "mana spent a second"))
 
 
+def shortage(facts):
+    """How much he lacks in all for what he wears and uses."""
+    return sum(need - have for need, have in lacking(facts).values())
+
+
+def held_back(facts):
+    """[why his weapon or main skill can't be used in the game], as on Skills. [] when it can, or when that is not known."""
+    main, worn = stage.judge(facts)[0], rows(facts.get("worn"))
+    if not main or not worn:
+        return []
+    return gems.first_fixes(facts)[0] or gems.not_usable(facts, stage.usable_stats(facts, worn)[0], worn, main)
+
+
 def balance(old, new, b=None):
     """What a change gives and costs, in words and in points (POINTS). ok: clearly better, and nothing runs short. b: the build, when the words are shown: it names the enemy and the kind of skill."""
     foe, own = f" against {b.enemy}" if b else "", b.words["a_second"] if b else "uses a second"
@@ -1288,6 +1301,11 @@ class List:
             return False
         if least is not None and (told_["plus"] < least or told_["plus"] < CLEARLY * told_["minus"]):
             return False
+        if buy != {} and told_["damage"] > 0 and (held := held_back(self.at.facts)) and shortage(new.facts) >= shortage(self.at.facts):
+            rest = told_["plus"] - more_ - told_["damage"] * POINTS["damage"]         # what it gives while his main skill can't be used
+            if rest < ENOUGH or rest < CLEARLY * told_["minus"]:
+                self.left_out.append({"title": title, "because": [f"Fix this first, because more damage does nothing until then: {held[0]}"]})
+                return False
         cost = {"exalted": 0, "divine": 0, "text": free, "why_unknown": None} if buy == {} else bill(buy) if buy else no_price(unknown)
         self.steps.append({"step": len(self.steps) + 1, "id": id, "kind": kind, "slot": slot, "title": title, "why": f"{why} {trade_off(told_)}".strip(), "steps": list(how), "gains": told_["gains"], "losses": told_["losses"], "small": told_["small"], "gives_up": told_["gives_up"], "worth": told_["order"],
                            "effects": effects(self.at.stats, new.stats, self.b), "cost": cost, "free": buy == {}, "buy": buy, "art": art, "links": list(links), "action": action, "needs": [n for n in needs if n in {s["id"] for s in self.steps}]} | more)

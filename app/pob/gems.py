@@ -1369,7 +1369,7 @@ def finish(ideas, me, found, stage, wanted):
 def confirm(items, path, main):
     """Applies every candidate to a copy of the build and reads it back. Only what the engine then accepts becomes 'do now'."""
     text = Path(path).read_text(encoding="utf-8")
-    todo = [i for i in items if i["group"] == "candidate"]
+    todo = [i for i in items if i["group"] == "candidate" or i["group"] == PRICELESS and not i["when"] and i["_change"]]      # an unknown price excuses no missing attribute
     if not todo:
         return
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
@@ -1383,7 +1383,7 @@ def confirm(items, path, main):
         for item, file, after in zip(todo, files, answers):
             wait = verdict(before, truth.describe(after, truth.parse(file.read_text(encoding="utf-8")), levels), main, item["_skill"]) if after else ["once the engine can read this change"]
             item["checked"] = bool(after)
-            item["group"], item["when"] = ("save up for", "later, " + " and ".join(wait)) if wait else ("do now", "now")
+            item["group"], item["when"] = ("save up for", "later, " + " and ".join(wait)) if wait else (PRICELESS, None) if item["group"] == PRICELESS else ("do now", "now")
 
 
 def together(items, xml, main, enemies):

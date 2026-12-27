@@ -41,6 +41,9 @@ def engine(version="9.8.7", *more):
     return [("Launch.lua", b"made up"), ("lua51.dll", b"made up"), ("manifest.xml", f'<PoBVersion><Version number="{version}"/></PoBVersion>'.encode()), *more]
 
 
+REST = (("Classes/a.lua", b"x"), ("Modules/a.lua", b"x"), ("Data/Bases/a.lua", b"x"), ("Data/Gems.lua", b"x"))          # with them it is whole
+
+
 class Net(Case):
     def answers(self, said, raw=None):
         """GitHub answers with these. Returns the addresses that were asked."""
@@ -205,8 +208,17 @@ class Install(Net):
         return job.problem
 
     def test_the_first_engine(self):
-        self.assertIsNone(self.run_job(zipped(engine())))
+        self.assertIsNone(self.run_job(zipped(engine("9.8.7", *REST))))
         self.assertEqual((updates.engine_version(), live.engine_ready(), self.left()), ("9.8.7", True, ["engine"]))
+
+    def test_a_damaged_engine_is_offered_again(self):
+        self.run_job(zipped(engine("9.8.7", *REST)))
+        for name in ("Modules", "Data"):
+            with self.subTest(name):
+                updates.clear(live.ENGINE / name)
+                self.assertFalse(updates.status()["ready"])
+                self.assertIsNone(self.run_job(zipped(engine("9.8.7", *REST))))          # the button repairs it at once
+                self.assertTrue(updates.status()["ready"])
 
     def test_what_is_not_put_in_place(self):
         good = zipped(engine())
@@ -229,8 +241,8 @@ class Install(Net):
         self.assertEqual(asked, [])
 
     def test_a_newer_engine_waits_for_the_next_start(self):
-        self.run_job(zipped(engine()))
-        newer = zipped(engine("9.9.0"))
+        self.run_job(zipped(engine("9.8.7", *REST)))
+        newer = zipped(engine("9.9.0", *REST))
         said = release(newer, tag_name="v9.9.0", asset={"browser_download_url": f"https://github.com/{updates.REPO}/releases/download/v9.9.0/{updates.ASSET}"})
         with updates.change() as state:
             state["engine"] = {}

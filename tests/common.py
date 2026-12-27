@@ -97,6 +97,9 @@ class Case(unittest.TestCase):
         live.ENGINE.mkdir(parents=True, exist_ok=True)
         for name in ("manifest.xml", "Launch.lua", "lua51.dll"):
             (live.ENGINE / name).write_text("made up")
+        for name in ("Classes", "Modules", "Data/Bases"):
+            (live.ENGINE / name).mkdir(parents=True, exist_ok=True)
+        (live.ENGINE / "Data/Gems.lua").write_text("return {}\n")
         calls = []
         self.swap(live, "engine", lambda command, timeout=90, **args: (calls.append(command), dict(answer or READ))[1])
         return calls

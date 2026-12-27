@@ -331,7 +331,7 @@ def patient(command, raw, timeout, program=None):
 
 def engine_ready():
     """Is there a whole engine? updates.py moves it into place in one step."""
-    return all((ENGINE / name).is_file() for name in ("manifest.xml", "Launch.lua", "lua51.dll"))
+    return all((ENGINE / name).exists() for name in ("manifest.xml", "Launch.lua", "lua51.dll", "Classes", "Modules", "Data/Bases", "Data/Gems.lua"))       # a half deleted one is offered again
 
 
 def engine(command, timeout=90, **args):

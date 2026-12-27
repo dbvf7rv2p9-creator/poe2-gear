@@ -18,6 +18,11 @@ What players notice, newest first.
 - Parry and the basic sword and mace attacks name every weapon type they work with. Path of Building 0.27.0 does not say this for all of Parry, so there no weapon is named.
 - "What is mine worth?" never calls an item damaged because its name is new. It says that it doesn't know the name, and which known name is close. A known currency or gem with an item class or rarity that it can't have is no longer accepted.
 - Tracker, Home and Planner no longer name a higher level for a corrupted gem. Tracker and Planner say that it is corrupted.
+- Home, Planner and Skills no longer put purchases for more damage first while you can't use your weapon or main skill. They name what to fix first.
+- A support without a known price is no longer advised for now when you lack the attributes for it.
+- The Gear page works again when Path of Building can't read one of your items. Tracker names every item you can't use yet.
+- "Why am I dying?" no longer blames critical hits when no hit is listed.
+- A damaged Path of Building download is noticed, and the app offers to load it again.
 
 ## 0.1.0
 

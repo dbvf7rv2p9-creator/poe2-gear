@@ -86,6 +86,17 @@ class GemLevels(Case):
         self.assertIn("level 12 needs 46 Strength (you have 11)", found[1])
         self.assertEqual(gems.not_usable(facts, {}, None, ROUNDS), [])                        # not known: the notes say so already
 
+    def test_damage_is_not_for_now_while_the_main_skill_waits(self):
+        facts = self.summary(12, Str=60, Dex=60)
+        row = {"slot": "Gems", "level": 0, "needs": {"str": 46, "dex": 46, "int": 0}, "has": {"str": 60, "dex": 60, "int": 7}}
+        self.assertEqual(gearplan.held_back(facts | {"worn": [row]}), [])
+        self.assertEqual(gearplan.held_back(facts | {"worn": []}), [])                        # not known
+        less = row | {"has": {"str": 60, "dex": 15, "int": 7}}
+        amulet = {"slot": "Amulet", "level": 52, "needs": {"str": 0, "dex": 0, "int": 0}, "has": {"str": 0, "dex": 0, "int": 0}, "off": True}
+        found = gearplan.held_back(facts | {"worn": [amulet, less]})
+        self.assertIn("level 12 needs 46 Dexterity (you have 15)", found[0])
+        self.assertGreater(gearplan.shortage(facts | {"worn": [less]}), gearplan.shortage(facts | {"worn": [row]}))
+
     def test_a_level_that_is_too_high_is_a_problem(self):
         self.assertEqual(stage.too_high(self.summary(12))[0], [])
         self.assertEqual(stage.too_high(self.summary(20))[0], [(ROUNDS, 20, 12)])

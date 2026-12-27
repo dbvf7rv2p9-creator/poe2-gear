@@ -966,7 +966,7 @@ def death(answers):
         parts = dict.fromkeys(parts)
     if place == "campaign" and (a["map_tier"] or (a["area_level"] or 0) > 65 or mods and mods != {"none of these"}) or place == "map" and a["area_level"] and a["area_level"] < 65:
         odd.append(("place", "area_level", "The place does not fit the tier, the area level or the modifiers. Look at it again."))
-        place = at = None
+        place = at = mods = None
     needless = MAP_ONLY if place == "campaign" else ("area_level",) if a["map_tier"] else ("map_tier",) if a["area_level"] else ()     # one of the two is enough
     fitting = [k for q in QUESTIONS for k in (shape if q == "split" else [q])]
     ask = [k for k in fitting if k in ask and k not in needless]
@@ -1070,7 +1070,7 @@ def death(answers):
     if listed("corrupted blood"):
         cause("corrupted_blood", "Corrupted Blood took extra life", "likely", "It is in the debuff list. In 1.0 it makes damage cost extra life, up to half of your maximum. It is not damage over time.",
               "Look at which enemy put it on you.", "Recover past full life to clear it.")
-    ran = a["sprinting"] == "yes" and hits != "none" and not every("only over time")
+    ran = a["sprinting"] == "yes" and hits in ("one", "several") and not every("only over time")
     cause("stunned", "Stunned or knocked down", "likely" if ran else "possible", "A hit while sprinting normally knocks you down, and then you cannot evade." if ran else "A hit that is big for your life can stun. The answers do not settle it.",
           "Remember whether you fell over or stood still for a moment.", "Do not sprint near enemies. A Stone Charm helps against stun.")
 
@@ -1081,12 +1081,16 @@ def death(answers):
 
     names = lambda found: " and ".join(sorted(found))
     lowering, bigger = (mods or set()) & {"lower maximum resistance", "penetration"}, (mods or set()) & {"extra damage", "critical hits"}
+    no_hit = hits == "none" or every("only over time")
+    bigger -= {"critical hits"} if no_hit else set()
     if place == "campaign":
         sure, why = "ruled out", "Campaign areas have no waystone modifiers."
     elif bigger or lowering and elements:
         sure, why = "likely", f"The waystone had {names(bigger | (lowering if elements else set()))}, which makes such hits bigger."
     elif mods and mods & {"less recovery", "fast or accurate monsters"}:
         sure, why = "possible", f"The waystone had {names(mods & {'less recovery', 'fast or accurate monsters'})}. That makes mistakes cost more."
+    elif mods and "critical hits" in mods and no_hit:
+        sure, why = "possible", "The waystone had critical hits, but they only make hits bigger, and no hit is listed."
     elif mods == {"more monster life"}:
         sure, why = "possible", "More monster life does not make hits bigger, but fights last longer."
     else:
