@@ -216,6 +216,7 @@ class Attributes(Case):
         self.assertEqual((both["Int"], one["Int"]), (97, 119))
         self.assertEqual(stage.in_words(stage.unmet({"Intelligence": 116}, both)), "116 Intelligence (you have 97 with your other weapon set)")
         self.assertEqual(stage.unmet({"Intelligence": 116}, one), {})
+        self.assertEqual(gems.missing({}, {"Int": 97, "need": {"Int": 116}, "OtherSet": ["Int"]}), ["with 116 Intelligence (you have 97 with your other weapon set)"])
 
     def test_a_skill_from_an_item_has_no_gem_to_raise(self):
         group = {"main": True, "enabled": True, "gems": [{"name": "Made-up Bolt", "level": 13, "support": False}]}

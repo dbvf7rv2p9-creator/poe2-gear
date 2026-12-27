@@ -943,7 +943,7 @@ def missing(base, after, level=None, open_=()):
         have, total, before = after.get(short) or 0, after.get("Req" + short) or 0, base.get("Req" + short) or 0
         want = max(need.get(short) or 0, total if total > before else 0)
         if want > have:
-            first.append(f"with {want:.0f} {long} (you have {have:.0f})")
+            first.append(f"with {want:.0f} {long} (you have {have:.0f}{truth.WITH_OTHER if short in after.get('OtherSet', ()) else ''})")
     free, was = after.get("SpiritUnreserved") or 0, base.get("SpiritUnreserved") or 0
     if open_ and free < was:
         first.append(f"once you know how much Spirit {' and '.join(open_)} takes")
@@ -1315,7 +1315,7 @@ def finish(ideas, me, found, stage, wanted):
         more = gain(base, after) if after else 0
         measured = effects(base, after, skill) if after else []
         if after:
-            after = after | {s: (after.get(s) or 0) - n for s, n in (me.get("gone") or {}).items()}      # items he cannot use give nothing
+            after = after | {s: (after.get(s) or 0) - n for s, n in (me.get("gone") or {}).items()} | {"OtherSet": (me.get("stats") or {}).get("OtherSet") or ()}      # items he cannot use give nothing
             if kind in ("level", "new skill") and after.get("need"):      # with what his passives say about gem requirements
                 short_ = truth.unmet({long: after["need"].get(s) or 0 for s, long in ATTRIBUTES}, me["stats"] | {s: after.get(s) or 0 for s, _ in ATTRIBUTES}, (truth.skill_gem(idea["gem"]) or {}).get("melee"))
                 after = after | {"need": {s: short_[long][0] for s, long in ATTRIBUTES if long in short_}}
