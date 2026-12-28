@@ -1,11 +1,4 @@
-"""Makes the static price feed described in FORMAT.md from poe.ninja's documented Path of Exile 2 economy lists.
-
-  python build_feed.py --contact https://PROJECT-ADDRESS --out FOLDER [--state FILE] [--leagues N] [--max-requests N]
-
-One round: the league list, then every list of the first N leagues, one request at a time. Exit code 0: FOLDER holds a whole set that may be
-published. 1: nothing new came, the folder is as before. 2: wrong use. Only what https://poe.ninja/docs/api documents is asked for.
-Run one at a time per folder.
-"""
+"""Makes the static price feed described in FORMAT.md from poe.ninja's documented Path of Exile 2 economy lists. How to run it: docs/MODULES.md."""
 import argparse
 import hashlib
 import json
@@ -37,7 +30,6 @@ PATIENCE = 60                    # seconds for one whole answer
 GIVE_UP = 5                      # bad answers in a row
 
 
-# ---------------------------------------------------------------- one request
 class Stay(HTTPRedirectHandler):
     """A list that moved is a bad answer, so nothing but the documented address is ever asked."""
     def redirect_request(self, *_):
@@ -137,7 +129,6 @@ class Site:
         return found, got.get("ETag")
 
 
-# ---------------------------------------------------------------- checking and trimming an answer
 def text(value):
     if not isinstance(value, str) or len(value) > 300:
         raise ValueError("a text is wrong")
@@ -220,7 +211,6 @@ def league_list(data):
     return found
 
 
-# ---------------------------------------------------------------- the folder
 def dump(data):
     return json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
 
@@ -278,7 +268,6 @@ def tidy(out, keep):
                 path.parent.rmdir()
 
 
-# ---------------------------------------------------------------- one round
 def build(out, state, contact, *, leagues=1, limit=100, send=send, sleep=time.sleep, clock=time.time):
     """True when `out` holds a whole set that may be published. `leagues` counts from the top of poe.ninja's list, 0 is all of them."""
     if not re.fullmatch(r"(https://|mailto:)[!-'*-~]{4,200}", contact):

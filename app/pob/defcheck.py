@@ -1,27 +1,4 @@
-"""What one monster hit does to one character, step by step, and which of the offered changes helps most.
-
-check(character, hit, changes=None) -> dict       one hit in full, and a comparison of real offers
-max_hits(character, penetration=None) -> dict     largest hit survived of each damage type; cheap enough to call for every item
-shown(amount) -> int                              the number for the page. Never show the exact amount
-No game or engine needed. Formulas and their sources: notes: math_defence.
-All percentages are whole numbers (75 means 75%); fractions of a percent are refused. Damage types: physical, fire, cold, lightning, chaos.
-
-character: life is required. Optional: level, energy_shield, mana, ward, evasion, armour, deflection (rating),
-  resist {type: value shown in brackets on the character sheet, above the cap is fine}, max_resist {type: 75},
-  deflect_prevents (40), physical_reduction (Crushed is -15), armour_applies {type: percent}, mana_before_life (percent),
-  taken_as {from: {to: percent}}, taken_increased (sum, shock is 20), taken_more (list, 10% less is -10).
-  Life, mana and energy shield are what you had when the hit landed.
-hit: amount (before your defences and before the critical bonus) is required. Optional: mix {type: share}, level, accuracy, crit,
-  crit_bonus (30), penetration {type: percent}, red_flash (cannot be evaded), deflected (this hit was deflected).
-changes: real offers, each a partial character that is added on top, with an optional name and price:
-  [{"name": "Ruby Ring", "price": "3 exalted", "life": 40, "resist": {"fire": 30}}, {"taken_more": [-10]}]. level is not an offer.
-
-Three separate answers: "this_hit" (deflected or not, as given), "not_deflected" (the worst case) and "average_per_swing".
-Every change is compared with the baseline under the same condition. A survival limit is the largest whole "amount" that is survived:
-{"amount": 7287, "status": "exact"}, or amount None with status "immune", "beyond search range" or "not known" (several damage types against
-mana protection and Runic Ward, where the order of the types would decide). The last two carry "at_least".
-"amount" and "at_least" can be a few points too high: Path of Building rounds each part of a hit, this module does not. Use shown() for them.
-"""
+"""What one monster hit does to one character, step by step, and which of the offered changes helps most. See docs/MODULES.md."""
 from fractions import Fraction
 import json
 import math

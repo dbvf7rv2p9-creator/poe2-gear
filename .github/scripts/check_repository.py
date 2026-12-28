@@ -1,12 +1,4 @@
-"""Refuses files that must not be published: art, pictures, programs, databases, Path of Building, builds and personal data.
-
-  check_repository.py [--all] [--words FILE]
-
---all    also new files that are not in Git yet
---words  a private list, one word or name on each line, kept outside this folder
-
-It prints where something was found, but never the text itself, because the logs on GitHub are public.
-"""
+"""Refuses files that must not be published: art, pictures, programs, databases, Path of Building, builds and personal data. How to run it: docs/MODULES.md."""
 import argparse
 import hashlib
 from pathlib import Path, PurePosixPath

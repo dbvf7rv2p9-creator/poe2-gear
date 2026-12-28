@@ -1,12 +1,4 @@
-"""The Path of Building engine: getting it the first time, noticing a new version, and keeping the PoE2DB pages fresh.
-
-  updates.py auto [PAGE ...]   look for a new release (at most every 6 hours) and get modifier pages that are old or were missed
-  updates.py probe FOLDER      exit code 0 when the engine in this folder can open a build
-
-Nothing here downloads an engine by itself. fetch_engine() runs only after the player pressed a button. The first engine goes straight
-into place. A newer one waits as `engine-new` until the next start, because an engine in use cannot be moved.
-Until there is an engine, no request is sent at all. Every request goes through web.py. All text from the network is only data.
-"""
+"""The Path of Building engine: getting it the first time, noticing a new version, and keeping the PoE2DB pages fresh. See docs/MODULES.md."""
 from contextlib import contextmanager, suppress
 import hashlib
 from http.client import HTTPException
@@ -72,7 +64,6 @@ class Stop(RuntimeError):
         self.key = key
 
 
-# ---------------------------------------------------------------- what is remembered
 def shaped(state):
     """The same dictionary with every part present and of the right type."""
     state = state if isinstance(state, dict) else {}
@@ -219,7 +210,6 @@ def refresh_pages(missed=()):
                 state["pages"] = {"failures": failures, "next": max(until, time.time() + HOUR * 2 ** failures if failures else 0)}
 
 
-# ---------------------------------------------------------------- the engine
 def manifest_version(folder):
     try:
         found = ElementTree.parse(folder / "manifest.xml").getroot().findall("Version")
@@ -464,7 +454,6 @@ def status():
         return {"ready": live.engine_ready(), "version": None, "newer": None, "newer_size": None, "waits": None, "step": JOB.step, "percent": 0, "size": None, "problem": TEXT["file"]}
 
 
-# ---------------------------------------------------------------- the background round
 _seen = {"child": None, "looked": 0}
 
 

@@ -26,6 +26,7 @@ Security problems go through [SECURITY.md](SECURITY.md), not through issues.
 - No personal data in code, tests, logs or pictures. Tests use made-up builds and folders.
 - Text for players is short and plain. If a number is not known, say so. Do not guess.
 - If you change advice, name your source and its date.
+- Comments say why, not what. No divider lines, and one or two lines at the top of a file. How a module is used belongs in [docs/MODULES.md](docs/MODULES.md).
 
 Send only work that you may share. By sending a pull request you agree that your work is published under the [MIT licence](LICENSE).
 

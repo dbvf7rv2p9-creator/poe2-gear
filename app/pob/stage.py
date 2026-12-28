@@ -1,19 +1,4 @@
-"""One truth about the character. Every module asks here first and measures the prepared copy, never the raw file.
-
-facts(build, area_level=None) -> {"ok", "class", "ascendancy", "level", "area_level", "area_known", "area_why", "stage", "penalty": {"in_file", "used", "why"},
-                                  "main_skill"|None, "unusable": [text], "warnings": [text], "xml": path of the prepared copy, "why_unknown"}
-    ok false:       the file could not be read or measured. Every number is None and why_unknown says why.
-    unusable:       what stops this build from working as written. While it is not empty, grade nothing as fine.
-    area_known false: area_level is assumed from the character level. Say so.
-measure(text, inputs=None, config=None)   one engine answer, kept in memory and on disk. All engine runs go through one limit shared by every request:
-                                          three side by side, one while the game is open.
-
-build is a path, or {"path", "level", "area_level"}. A level that differs from the file's is refused: the engine cannot level a character up.
-Path of Building uses -60 when a file names no penalty, and keeps whatever a file names. Neither is trusted. The penalty of the area is written once
-into every settings page of the copy, and a custom line that repeats it is taken out, so it is never subtracted twice. Afterwards confirm() compares it
-with the penalty the engine says it used; when they differ there are no numbers at all.
-Builds are read and changed as XML, so the way a file is spelled does not matter.
-"""
+"""One truth about the character. Every module asks here first and measures the prepared copy, never the raw file. See docs/MODULES.md."""
 from collections import OrderedDict
 from functools import lru_cache
 import hashlib

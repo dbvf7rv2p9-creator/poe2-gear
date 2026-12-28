@@ -1,20 +1,4 @@
-"""Where the character stands, how to earn without needless risk, and what may have killed him.
-
-report(build, players=[], boss=None, part=None)
-                             rows: yours, the guide stage, what is asked for, pasted player builds, a status and a sentence
-                             part="first" makes one engine run at most and answers with what is known; "pending" says what the full call adds
-                             boss is a name from "bosses", or {"name", "level"} for another level of the same fight
-farming(build, confirmed=()) what to do now, what he has to confirm first, next, later and not for him. confirmed = ids he ticked off
-death(answers)               likely, possible and ruled-out causes from the Death Summary. Nothing is ever called proved
-
-build is a path or {"path", "area_level"}. stage.py prepares it: one penalty, one truth about what is unusable. A cell is {"value", "source", ...};
-unknown is None plus "why_unknown". All builds are measured with HIS settings against the same enemy. Monsters and hits survived come through
-Reference, prices through Prices: the only places that touch enemies.py, defcheck.py and rates.py.
-A row has a status (behind, about right, ahead) when something is really needed, or is compared (below, near, above) with the guide's plan at his
-level, never both. An open problem does not blank a row: the rows it changes say "may be lower in the game".
-What never happens here: "safe" from numbers alone, a verdict on damage from monster life, a comparison with a guide of another class or skill, or
-a goal made from the example hit.
-"""
+"""Where the character stands, how to earn without needless risk, and what may have killed him. See docs/MODULES.md."""
 from concurrent.futures import ThreadPoolExecutor
 import json
 import math

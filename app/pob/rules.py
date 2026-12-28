@@ -186,7 +186,6 @@ def fluxed(rule, found):
     return [m for m in found if not m["fractured"] and any(m["families"] == [kinds[f]] for f in rule["does"]["from"])]
 
 
-# ---------------------------------------------------------------- what a step can cost
 KEEPS = {"add": "It removes nothing.", "upgrade_add": "It removes nothing.", "essence": "It removes nothing.", "desecrate": "With a free spot on its side it removes nothing.",
          "reroll": "It removes no line, but every number that isn't locked is rolled again and can go down.", "corrupt": "It can change or replace any line, or do nothing, and it ends normal crafting."}
 

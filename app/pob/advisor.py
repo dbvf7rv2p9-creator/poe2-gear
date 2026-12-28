@@ -1,14 +1,4 @@
-"""What Home shows, where each resistance comes from, and why something goes wrong.
-
-first(build)                                          what to fix first, resistances and needs, within seconds
-upgrades(build, sort="plan", boss=None, wait=True)    the same and the one list of gearplan.steps(), never a list of its own
-resists(build, quick=False)                           every resistance by source; quick leaves out what the list changes
-why(topic, build, answers=None, wait=True)            dying, low_damage, bosses_slow, mana, currency, next_step
-build is the path of a Path of Building XML, {"path", "level", "area_level"} or a gearplan.Snapshot. boss is {"name", "level"}.
-
-The build is read once (gearplan.Snapshot) and every part of an answer comes from that copy. wait=False answers at once and says in `waiting` what is still measured.
-The sort buttons only move steps that do not depend on each other. Monster numbers and defence formulas come from enemies.py and defcheck.py (class Outside). Nothing here asks the network or changes a build.
-"""
+"""What Home shows, where each resistance comes from, and why something goes wrong. See docs/MODULES.md."""
 import importlib
 from pathlib import Path
 import re
@@ -100,7 +90,6 @@ class Outside:
             return {}
 
 
-# ---------------------------------------------------------------- the build
 def missing(stats, element):
     return max(0, GOAL - stats[element.title() + "ResistTotal"])
 
@@ -172,7 +161,6 @@ def beginning(snap, boss=None):
                        "together": None, "keep": {}, "waiting": None}
 
 
-# ---------------------------------------------------------------- the list
 def first(build, sort="plan", boss=None):
     """The early part of upgrades() alone. Show it at once, then ask for upgrades(): the engine work done here is kept for it."""
     got = beginning(build, boss)
@@ -232,7 +220,6 @@ def upgrades(build, sort="plan", boss=None, wait=True):
                   "together": todo["after"] and {"text": f"All of it: {todo['cost']['text']}. {todo['after']['text']}", "cost": todo["cost"], **{k: todo["after"][k] for k in ("effects", "still_missing")}}, "resists": sources(gearplan.Build(snap), todo)}
 
 
-# ---------------------------------------------------------------- resistances
 def resists(build, quick=False):
     """Every resistance by source. The parts always add up to the engine's uncapped total. quick: without what the list changes."""
     return first(build)["resists"] if quick else upgrades(build)["resists"]
@@ -273,7 +260,6 @@ def source_name(part, source, b):
     return {"Item": "Jewel, flask or charm", "Skill": "Skill", "Config": "Setting in Path of Building", "Custom": "Setting in Path of Building", "Quest": "Quest reward"}.get(source[0], source[0])
 
 
-# ---------------------------------------------------------------- why
 QUESTIONS = {
     "killed_by": ("What does the Death Summary show as the biggest damage type?", ["physical", "fire", "cold", "lightning", "chaos", "don't know"]),
     "how": ("How did you die?", ["one hit", "many hits", "could not move", "after the rare died", "don't know"]),

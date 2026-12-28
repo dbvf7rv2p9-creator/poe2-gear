@@ -168,7 +168,6 @@ def away(_, data):
     return {}
 
 
-# ---------------------------------------------------------------- a pasted Path of Building code as the character
 def label(text):
     return re.sub(r"[\x00-\x1f<>]", "", str(text or "")).strip()[:40]
 
@@ -197,7 +196,6 @@ def paste(snap, data):
     return {"chosen": True}
 
 
-# ---------------------------------------------------------------- what takes long
 JOBS, DESK, SETTLED = {}, threading.Lock(), [""]
 
 
@@ -312,7 +310,6 @@ def tree_next(snap, data):
     return gearplan.tree_next(build(snap, data), points if type(points) is int and 1 <= points <= 20 else 6, wait=False)
 
 
-# ---------------------------------------------------------------- one question, one module
 def farming(snap, data):
     done = data.get("confirmed")
     return progress.farming(build(snap, data), [x for x in done if isinstance(x, str)] if isinstance(done, list) else ())
@@ -385,7 +382,6 @@ def estimate(snap, data):
     return trading.estimate(str(data.get("item") or ""), build(snap, data) if snap else None)
 
 
-# ---------------------------------------------------------------- crafting questions, the lines of an item, skills
 def item_text(data):
     text = str(data.get("item") or "").strip()
     if not 20 < len(text) < 8000 or "Rarity:" not in text:

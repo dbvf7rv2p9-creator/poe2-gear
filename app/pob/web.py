@@ -48,7 +48,6 @@ def load(path):
             time.sleep(0.05)
 
 
-# ---------------------------------------------------------------- time that does not follow the PC's clock
 def uptime():
     """Seconds since Windows started: the same in every process, and setting the clock does not change it."""
     return time.perf_counter()
@@ -82,7 +81,6 @@ def settle(site):
     return out
 
 
-# ---------------------------------------------------------------- what is remembered
 def sound(sites):
     number = lambda value: type(value) in (int, float) and abs(value) < 1e12
     return all(isinstance(site, dict) and isinstance(site.get("asked", {}), dict) and ("up" in site) == ("at" in site)
@@ -196,7 +194,6 @@ def turn(url, wait=30):
         done(host, refused)
 
 
-# ---------------------------------------------------------------- sending
 class Careful(HTTPRedirectHandler):
     """A redirect stays on the site that was asked. Only a GitHub download may move to GitHub's own file hosts."""
     max_redirections = 3

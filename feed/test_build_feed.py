@@ -90,7 +90,6 @@ class Feed(unittest.TestCase):
                 self.assertRegex(entry["path"], r"^[a-z0-9-]+/[A-Za-z]+-[0-9a-f]{16}\.json$")
                 self.assertEqual((len(data), hashlib.sha256(data).hexdigest()), (entry["size"], entry["sha256"]))
 
-    # ---- a normal run
     def test_first_run_publishes_whole_set(self):
         self.assertTrue(self.run_it()[0])
         self.check_set()
@@ -148,7 +147,6 @@ class Feed(unittest.TestCase):
         self.assertEqual([len(x["files"]) for x in self.index()["leagues"]], [23, 23])
         self.assertEqual(len(self.site.asked), 47)
 
-    # ---- bad answers
     def bad_answers(self):
         good = json.dumps(exchange()).encode()
         def changed(**line):
@@ -263,7 +261,6 @@ class Feed(unittest.TestCase):
         self.check_set()
         self.assertTrue(all(parse_qs(urlsplit(url).query)["type"][0] in feed.TYPES for url, _ in self.site.asked[1:]))
 
-    # ---- stopping
     def test_stops_at_once_when_told_to_wait(self):
         for name, answer in {"429": (429, {}, b""), "503": (503, {"Retry-After": "7200"}, b""), "403": (403, {}, b""), "no connection": OSError("x")}.items():
             with self.subTest(name):
@@ -355,7 +352,6 @@ class Feed(unittest.TestCase):
         self.assertTrue(self.run_it(hours=0)[0])
         self.assertEqual(self.site.asked, [])
 
-    # ---- damage at home
     def test_damaged_file_is_fetched_again(self):
         self.run_it()
         path = self.out / self.files()["Runes"]["path"]
@@ -389,7 +385,6 @@ class Feed(unittest.TestCase):
         self.assertTrue(self.run_it()[0])
         self.check_set()
 
-    # ---- the request itself
     def test_reading_an_answer(self):
         class Answer(io.BytesIO):
             length = 0

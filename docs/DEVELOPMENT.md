@@ -9,6 +9,8 @@
 | `tests/` | Tests of the server, builds, downloads, the feed reader and the texts |
 | `.github/` | Forms and checks |
 
+What the larger modules do and how to call them is in [MODULES.md](MODULES.md).
+
 ## What you need
 
 Windows 10 or 11, 64 bit, Python 3.12 and Git.

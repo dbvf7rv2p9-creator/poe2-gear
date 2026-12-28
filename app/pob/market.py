@@ -63,7 +63,6 @@ class NoLines(Problem):
     """Path of Building has no line to suggest here. A search for the item type still works."""
 
 
-# ---------------------------------------------------------------- the build
 def opened(build):
     """A build as {"path", "level", "league"}. Accepts a path, (path, level) or a dict with these keys."""
     if isinstance(build, dict):
@@ -143,7 +142,6 @@ def engine(command, timeout=300, **args):
         raise Problem("Path of Building could not read that. Copy the item again in the game.") from None
 
 
-# ---------------------------------------------------------------- wordings
 NUMBER = re.compile(r"\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)|#|(?<![\w.])-?\d+(?:\.\d+)?")
 OPPOSITE = {"reduced": "increased", "increased": "reduced", "less": "more", "more": "less", "slower": "faster", "faster": "slower"}
 
@@ -245,7 +243,6 @@ def amount(text, site_text, turned=False, fixed=None):
     return (-ends[1], -ends[0]) if turned else ends
 
 
-# ---------------------------------------------------------------- bases and the modifiers they can roll
 @lru_cache(1)
 def bases():
     out = {}
@@ -360,7 +357,6 @@ def resolve(text, base=None, kind=None):
             "value": (ends[0] + ends[1]) / 2 if ends else None, "total": TOTALS.get(fits[0][1])}
 
 
-# ---------------------------------------------------------------- reading a copied item
 SOURCES = ("implicit", "rune", "enchant", "fractured", "crafted", "desecrated")
 ADDED = ("implicit", "rune", "enchant")          # printed apart from the item's own modifiers
 MARK = re.compile(r"\s*\((" + "|".join(SOURCES) + r"|augmented)\)\s*$")
@@ -834,7 +830,6 @@ def parse_item(text):
     return out
 
 
-# ---------------------------------------------------------------- rows
 def neat(value):
     return None if value is None else int(value) if float(value).is_integer() else round(value, 2)
 
@@ -889,7 +884,6 @@ def row(text, got, base, level, want=None, side=None, own=None, measured=False):
     return out
 
 
-# ---------------------------------------------------------------- the search itself
 def one_filter(row, full, least):
     if least is None:
         return {"id": full}
@@ -1430,7 +1424,6 @@ def empty_hand(slot, skill, weapon):
     raise Problem("Your file has no weapon in this hand" + (f", and {skill} needs one of: {', '.join(needs)}" if needs else "") + ". Copy a weapon you like in the game and paste it under \"What is mine worth?\".")
 
 
-# ---------------------------------------------------------------- prices
 RARE = "Rare items have no permitted automatic price source. Open one of the searches, look at the cheapest similar items and note what you see."
 
 
@@ -1634,7 +1627,6 @@ def drop(id):
     return {"dropped": True}
 
 
-# ---------------------------------------------------------------- selling, and craft or buy
 def wanted(item, level=None):
     """The lines buyers look for, strongest first, with how good each roll is."""
     level, out = level or 100, []                      # buyers compare with every item, not only with those of this item level

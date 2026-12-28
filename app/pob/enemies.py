@@ -1,16 +1,4 @@
-"""How tough enemies are at any area level, and reference damage for that level. Sources and doubts: notes: enemies.
-
-area(80) | area("T15") | area("Riverside", tier=15, irradiated=True)   a number is always an area level, a tier is written "T15"; tier= is only for a named map
-monster("Zekoa, the Headcrusher", 79) | monster("Quadrilla", 79, "rare", mods=["Increased Life"], waystone={"life": 22, "resist": 32})
-  Only None as the name is a plain monster of that level. waystone: life, resist, effectiveness, damage, crit_less (percent).
-  "choices" is not empty when several versions fit: ask which one, or show them all, and pass variant=choice["id"] or where="area name".
-resist_table(80, "lightning")                                           raw and capped resistance of every map, citadel and pinnacle boss at that level
-needs(80)                                                               reference damage with its assumptions; it never judges the player
-
-Resistance depends on rarity, and on unique monsters also on the monster's level. "resist" is raw, "resist_capped" is what counts before Exposure.
-Percentages are whole numbers. Results are plain dicts, ready for JSON. No network and no engine needed at run time.
-After an engine update: python enemies.py build ENGINE_FOLDER   (rereads its Data; the "site" part of enemies_data.json, read from web pages, is kept)
-"""
+"""How tough enemies are at any area level, and reference damage for that level. Sources and doubts: notes: enemies. See docs/MODULES.md."""
 from difflib import get_close_matches
 from functools import lru_cache
 import json
@@ -359,4 +347,4 @@ if __name__ == "__main__":
     elif len(sys.argv) == 2:
         print(json.dumps(area(sys.argv[1]) | {"needs": needs(area(sys.argv[1])["level"])}, indent=1, ensure_ascii=False))
     else:
-        sys.exit(__doc__)
+        sys.exit("Usage: python enemies.py AREA, or python enemies.py build ENGINE_FOLDER")

@@ -592,7 +592,7 @@ function dispatch(name, args)
 	return json.encode(ok and { ok = true, result = r } or { ok = false, error = r, log = { unpack(logLines, math.max(1, #logLines - 15)) } })
 end
 
--- ==== gearplan.py: begin. Only gearplan.py and advisor.py use these commands. ====
+-- Only gearplan.py and advisor.py use the commands from here on.
 do
 local ELEMENTS = { "Fire", "Cold", "Lightning", "Chaos" }
 local function look(out)
@@ -774,4 +774,3 @@ function cmd.plan_damage(a)
 	return { dps = PoEGearSkillDamage(build.calcsTab.mainOutput) or 0 }
 end
 end
--- ==== gearplan.py: end ====

@@ -36,7 +36,6 @@ class Unknown(RuntimeError):
     """A reason, in plain words, why no advice is possible."""
 
 
-# ---------------------------------------------------------------- modifiers
 NO_ODDS = "Crafting odds are not in this version."      # config.json has "poe2db": false
 
 
@@ -134,7 +133,6 @@ def corrected(mods, kind):
     return mods
 
 
-# ---------------------------------------------------------------- reading an item
 MARKS = {"fractured": (), "desecrated": ("desecrated",), "crafted": ("essence", "perfect_essence")}   # flag on a modifier -> the PoE2DB lists that always have it
 
 
@@ -374,7 +372,6 @@ def read_item(item, mods, tagged=()):
     return settle(readings, mods, item["rarity"]), doubt
 
 
-# ---------------------------------------------------------------- every legal next step
 def fresh(rolls, kept, sides, least=0):
     """What can still roll: on these sides, high enough, and from no family the item already has."""
     taken = {f for m in kept for f in m["families"]}
@@ -588,7 +585,6 @@ def steps(item, found, mods, level):
     return out
 
 
-# ---------------------------------------------------------------- value of each complete result
 GOOD = 2.0                           # percent of damage plus toughness that counts as a real gain
 BAD = -0.5
 TRIES = 1500                         # up to this many different results, every one is valued. Above it, this many are drawn at their real odds, always the same ones
@@ -745,7 +741,6 @@ def actions(bench):
     return out
 
 
-# ---------------------------------------------------------------- prices and what he owns
 def prices(league):
     """({name: Exalted Orbs}, when they were checked), as rates.py has them, so every page counts with the same set. Nothing is asked here."""
     import rates
@@ -806,7 +801,6 @@ def costs(uses, market, own):
             "have": bool(uses) and not unknown and all(own.get(n, 0) >= need for n, need in Counter(uses).items())}
 
 
-# ---------------------------------------------------------------- advice
 def workbench(xml, wants, level, described=None):
     """Reads items, values every complete result with PoB, returns ready Benches or reasons."""
     described = described or live.engine("parts", timeout=120, xml=str(xml), items=wants)["items"]
@@ -925,7 +919,6 @@ def advise(bench, market, own):
             "odds": {"source": bench.source, "checked": live.when(bench.checked)}, "recipes": recipes_for(bench), "links": [to_market(item)]}
 
 
-# ---------------------------------------------------------------- where an item stands in a recipe
 def holds(item, found, word, least=0):
     """Whether the item has a line with one of these words and at least this roll. "locked:" asks for a fractured line, "rune:" for a rune."""
     if word.startswith("rune:"):

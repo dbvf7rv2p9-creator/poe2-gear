@@ -25,7 +25,6 @@ def book(id, title, kind, item_level, origin, luck, risk, bases, steps, note=Non
             "bases": bases, "note": note, "steps": steps, "finished": finished}
 
 
-# ---------------------------------------------------------------- the same checks, worded once
 def bone(side):
     return (f"Stop if the item is corrupted, already has a desecrated line, or has no free {side} spot. The bone can then remove a good line. "
             "It also always replaces a Mark of the Abyssal Lord.")

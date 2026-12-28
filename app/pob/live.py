@@ -50,7 +50,6 @@ def old_kind(kind, sub=None):
     return "Shield" if kind in ("Tower Shield", "Crest Shield", "Targe", "Buckler") else kind, sub
 
 
-# ---------------------------------------------------------------- files
 def load(path):
     """JSON from a file. One that is briefly locked is waited for, and never looks like an empty one."""
     for attempt in range(5):
@@ -212,7 +211,7 @@ def log(part, problem):
             file.write(line)
 
 
-# ---- one place where PoB processes start: at most two at once, none for a request that is gone, none while the game runs
+# PoB processes start only here: at most two at once, none for a request that is gone, none while the game runs.
 GAMES = {"pathofexile.exe", "pathofexile_x64.exe", "pathofexilesteam.exe", "pathofexile_x64steam.exe"}
 SERVING = False                                 # the app sets this. Its helpers never wait for the game
 WHILE_PLAYING = 1                               # runs at the same time while the game runs. 0 pauses them all until it ends
@@ -391,7 +390,6 @@ def engine(command, timeout=90, **args):
     return reply["result"]
 
 
-# ---------------------------------------------------------------- his saved builds
 def documents():
     """The Documents folder of this Windows user, wherever Windows has put it."""
     with suppress(OSError), winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
@@ -549,7 +547,6 @@ def unread(tree, me):
     return out
 
 
-# ---------------------------------------------------------------- the snapshot
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -739,7 +736,6 @@ class Lock:
         self.file.close()
 
 
-# ---------------------------------------------------------------- what it says
 def when(seconds):
     return datetime.fromtimestamp(seconds, timezone.utc).astimezone().isoformat(timespec="seconds") if seconds else None
 

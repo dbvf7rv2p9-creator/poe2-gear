@@ -1,10 +1,4 @@
-"""Makes the zip that players download: python app/tools/build_release.py [--python FILE]
-
-It writes dist/PoE2-Gear-VERSION-windows.zip and the same name with .sha256. The zip holds the start file, app/ and runtime/, which is the unchanged
-"embeddable" Python from python.org, signed by the Python Software Foundation. It is checked against the checksum below.
-To use a newer Python, change PYTHON and PYTHON_SHA256. Python publishes the checksum in windows-VERSION.json beside the download.
-The same input gives the same zip. Path of Building, art, prices and stored pages are never in it.
-"""
+"""Makes the zip that players download: python app/tools/build_release.py [--python FILE] How to run it: docs/MODULES.md."""
 import argparse
 import hashlib
 import io

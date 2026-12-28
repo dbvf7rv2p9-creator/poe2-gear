@@ -36,7 +36,6 @@ class NoOdds(Exception):
     """The step is legal but its chance rests on something nobody has confirmed."""
 
 
-# ---------------------------------------------------------------- the item
 def base(kind, sub=None, item_level=82, rarity="NORMAL", name=None):
     """An empty base to plan on."""
     return {"slot": "", "name": name or kind, "base": name or kind, "kind": kind, "sub": sub, "rarity": rarity, "item_level": item_level, "quality": 0, "sockets": 0, "runes": [], "lines": []}
@@ -123,7 +122,6 @@ def names_of(mods):
     return ", ".join(f'"{label(m)}"' for m in mods) or "nothing"
 
 
-# ---------------------------------------------------------------- one step
 def siblings(desk, gift):
     """Everything this essence can give, on either side."""
     return list({(m["side"], *m["families"], *m["lines"]): m for m in desk.mods if gift and m["group"] == gift["group"] and m["name"] == gift["name"]}.values())
@@ -151,7 +149,6 @@ def chance_of(desk, uses, want, gift=None):
     return min(both), max(both)
 
 
-# ---------------------------------------------------------------- what is wanted
 def shapes_of(mod):
     return tuple(shape(t)[0] for t in mod["lines"])
 
@@ -196,7 +193,6 @@ def meets(mod, want):
     return (same or mod["families"] == ["DefencesPercent"] == want["families"]) and sum(v[0] for t in mod["lines"] for v in shape(t)[1]) >= want["least"]
 
 
-# ---------------------------------------------------------------- the player's words
 ALIASES = [(r"\b(?:hit|hits|shoot|shoots|attack|attacks|swing) (?:faster|quicker)\b", "attack speed"), (r"\b(?:faster|quicker)\b(?! start)|\bfeels? (?:too |so |very )?slow\b", "speed"), (r"\benergy shield\b|\bes\b", "energy shield"), (r"\b(?:ms|mspd|move ?sp(?:ee)?d|movement(?: speed)?|(?:run(?:ning)?|walk(?:ing)?) speed)\b", "movement speed"), (r"\blight(?= (?:res\w*|rez|dmg|damage)\b)", "lightning"),
            (r"\b(?:res(?:ist|i|is|ists|es)?|rez|ress|resistances?)\b", "resistance"), (r"\bphys\b", "physical"), (r"\b(?:dmg|damages)\b", "damage"), (r"\b(?:ele|elem|elementals?)\b", "elemental"), (r"\bmax\b", "maximum"),
            (r"\bcrit(?:s|ical)?(?: strike| hit)? (?:multi(?:plier)?|dmg|damage|bonus)(?: bonus)?\b", "critical damage bonus"), (r"\bcrit(?:s|ical)? (?:strike|hit)?\s?chance\b", "critical hit chance"), (r"\bcrits?\b|\bcritical strikes?\b", "critical"),
@@ -348,7 +344,6 @@ def find(words, groups, loose=False):
     return []
 
 
-# ---------------------------------------------------------------- names and actions
 def name_of(mod):
     """The modifier's plain name, without numbers."""
     def short(text):
@@ -406,7 +401,7 @@ def here(desk):
     return f"{sub.lower() + ' ' if sub else ''}{desk.kind.lower()}{'' if desk.kind in ('Boots', 'Gloves') else 's'}"
 
 
-# ---------------------------------------------------------------- prices, all of them through here
+# All prices of this file go through here.
 _market = ContextVar("market")
 
 
@@ -454,7 +449,6 @@ def percent(p):
     return f"{p * 100:.1f}%".replace(".0%", "%") if p >= .0995 else f"{p * 100:.2g}%"
 
 
-# ---------------------------------------------------------------- the shape of every reply
 def reply(kind, card, choices=(), links=()):
     """kind is suggestions, currency, add, market, options or message. `card` is {"title", "lines": [text], ...}, `choices` are actions that go back into ask() unchanged, `links` open a page."""
     return {"kind": kind, "card": card, "choices": list(choices), "links": list(links)}
@@ -491,7 +485,6 @@ def listed(names):
     return ", ".join(f'"{n}"' for n in names)
 
 
-# ---------------------------------------------------------------- the card of one currency
 LOSSY = ("alchemy", "swap", "remove", "perfect_essence", "desecrate", "fracture", "flux", "forgemark", "bloodmark", "reroll", "corrupt", "destroy")
 WHOLE = ("alchemy", "corrupt", "destroy")           # these can take locked lines too
 ESSENCE, PERFECT = "Lesser, normal or Greater Essence", "Perfect or corrupted Essence, or Alloy"
@@ -650,7 +643,6 @@ def currency(uses, desk):
     return reply("currency", currency_card(desk, orb, omens), links=[*([TAKING] if rule["does"]["op"] in ("remove", "swap") else []), market_link(desk.item)] if desk else [])
 
 
-# ---------------------------------------------------------------- the card for adding a line
 def steps_to(desk, want):
     """(single steps that can bring this line without removing one, why an essence that gives it can't be used here)."""
     out, blocked, side, found = [], [], want["side"], desk.found
@@ -741,7 +733,6 @@ def elsewhere(desk, wanted):
                          "lines": [f"{name} can't roll on {here(desk)}, at any item level. It can roll on: {', '.join(shelf(pages)[:6])}."]}, links=[market_link(desk.item)])
 
 
-# ---------------------------------------------------------------- choosing instead of typing
 GROUPS = ("offence", "defence", "resistance", "utility")
 
 
@@ -797,7 +788,6 @@ def everything(desk):
     return out
 
 
-# ---------------------------------------------------------------- which names stand in his words
 RARITIES = {"NORMAL": "white", "MAGIC": "blue", "RARE": "rare"}
 USEFUL = ("maximum life", "movement speed", "fire resistance", "cold resistance", "lightning resistance", "chaos resistance", "spirit", "level of all projectile", "physical damage", "elemental damage with attacks", "attack speed", "critical hit chance", "critical damage bonus", "additional projectile")
 # Real names without a rule here. Their card says so.
@@ -1010,7 +1000,6 @@ def suggestions(text, item, tagged, mods):
     return reply("suggestions", {"title": ONLY_NAMES, "lines": lines}, rows)
 
 
-# ---------------------------------------------------------------- the way in
 def broken(item, tagged=()):
     """What is wrong with the item the app handed over, or None."""
     number = lambda x, low=0: x is None or isinstance(x, (int, float)) and low <= x < 1e6

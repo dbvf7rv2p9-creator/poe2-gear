@@ -21,7 +21,6 @@ STAGES = ("now", "next", "endgame")
 ELEMENTS = ("fire", "cold", "lightning")
 MONEY = 0.05                                    # divines; from here a drop is worth a trip to the exchange
 
-# ---------------------------------------------------------------- game data
 CLASSES = {"Bow": "Bows", "Quiver": "Quivers", "Body Armour": "Body Armours", "Helmet": "Helmets", "Gloves": "Gloves", "Boots": "Boots", "Ring": "Rings", "Amulet": "Amulets", "Belt": "Belts", "Jewel": "Jewels", "Charm": "Charms"}
 SUFFIX = {"Evasion": "dex", "Armour": "str", "Energy Shield": "int", "Armour/Evasion": "str_dex", "Evasion/Energy Shield": "dex_int", "Armour/Energy Shield": "str_int"}
 
@@ -128,7 +127,6 @@ def row(name, family, match, cap, on=True):
     return out
 
 
-# ---------------------------------------------------------------- the build
 ATTRIBUTES = {"str": "Strength", "dex": "Dexterity", "int": "Intelligence"}
 ARMOUR = ("helmet", "body", "gloves", "boots")
 
@@ -300,7 +298,6 @@ def swap(facts, base, slot):
     return out | {"now": not best, "why": best}
 
 
-# ---------------------------------------------------------------- prices
 def price(name, base=None):
     """Going rate in both units, from rates.py. An old one says so in its text."""
     unknown = lambda why: {"divine": None, "exalted": None, "text": "price unknown", "why_unknown": why}
@@ -313,7 +310,6 @@ def price(name, base=None):
     return got | {"text": f"{got['text']}, old estimate: check again"} if got.get("stale") else got
 
 
-# ---------------------------------------------------------------- which lines belong to which item
 SLOT_OF = {spec["class"]: slot for slot, spec in DATA["slots"].items() if spec["class"]}
 
 
@@ -377,7 +373,6 @@ def wants(slot, facts, cap, base, rarity, families=None):
     return [say(r) for r in (first + other)[:6]] if rarity == "Rare" else []
 
 
-# ---------------------------------------------------------------- the watch list
 def stage_of(facts, stage):
     """(character level, area level, highest item level to expect)"""
     if stage not in STAGES:
@@ -486,7 +481,6 @@ def watch(build, stage="now"):
     return {"stage": stage, "level": level, "area_level": area, "area_known": facts["area_known"], "for_you": for_him(facts), "items": items, "check": list(SLOTS) if for_him(facts) is True else DATA["other_build"]["check"], "tips": DATA["tips"] if for_him(facts) is True else [suited(t, facts) for t in DATA["other_build"]["tips"]], "unidentified": DATA["unidentified"], "warnings": warnings(facts)}
 
 
-# ---------------------------------------------------------------- the ten-second check
 def weapon_text(facts):
     """Damage per second of the bow he wears, from its own lines. Only for a bow he can use."""
     worn = facts["worn"].get("Weapon 1")

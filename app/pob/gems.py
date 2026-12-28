@@ -1,13 +1,4 @@
-"""Which skill and support gems to get or raise first, for now, for the next stage and for endgame.
-
-order(build, stage) collects what could change, lets Path of Building test each change alone with the whole gem swapped in, prices it
-through rates.py and ranks it by help for the price. 'do now' has one rule: the complete change was written into a copy of the build, the
-engine read that copy, and nothing new is unmet (attributes, Spirit, skill places, gem levels) and the main skill can still be paid with the
-mana there is. Everything else is 'later' with what is missing. The engine cannot judge clear speed, uptime or comfort; there the guide
-decides, and `by` says so. Gains are measured one at a time and are never added up. Two 'do now' entries of which only one helps are a choice (`either_or`).
-
-Started as a program, this file is the engine worker: a job as JSON on stdin, the measurements as JSON on stdout. No network.
-"""
+"""Which skill and support gems to get or raise first, for now, for the next stage and for endgame. See docs/MODULES.md."""
 from collections import Counter
 from functools import lru_cache
 import importlib
@@ -398,7 +389,6 @@ def worker():
     os._exit(0)                                              # LuaJIT does not shut down cleanly inside Python
 
 
-# ---------------------------------------------------------------- the build, the guides and the gem data
 @lru_cache(maxsize=1)
 def gem_data():
     """{name: tier, family, persistent, support, lineage} from the engine's own list. Tier 0: the list does not say which uncut gem makes it."""
@@ -612,7 +602,6 @@ def stage_of(level, stage):
     return {"now": now, "next": min(now + 1, 2), "endgame": 2}[stage]
 
 
-# ---------------------------------------------------------------- prices
 def bill(parts):
     """The price of the whole change. One unknown part makes the whole unknown; the known rest is named beside it."""
     got = rates.bill([(name, count) for name, count in Counter(name for name, n in parts for _ in range(n)).items()])
@@ -658,7 +647,6 @@ def cut_from(name):
     return f"Engrave it from an {source}. That one can drop from area level {SUPPORT_AREA[int(source[-2])]} on, and it is on the Currency Exchange."
 
 
-# ---------------------------------------------------------------- what could change
 def level_ideas(me, stage, target_level, main_two):
     ideas = []
     for group in me["groups"]:
@@ -838,7 +826,6 @@ def quality_ideas(me, guided):
     return ideas
 
 
-# ---------------------------------------------------------------- what the engine said
 LABELS = (("life", "Life", "Life"), ("energy_shield", "EnergyShield", "Energy shield"), ("evasion", "Evasion", "Evasion"), ("dps", "TotalDPS", "{} damage per second"),
           ("hit", "AverageDamage", "{} damage per hit"), ("mana_cost", "ManaCost", "{mana} of {}"), ("spirit", "SpiritUnreserved", "Free Spirit"))
 ATTRIBUTES = (("Str", "Strength"), ("Dex", "Dexterity"), ("Int", "Intelligence"))
@@ -1237,7 +1224,6 @@ def spirit_idea(me, found, guided):
              "where": "In the skill panel.", "source": NOTE + "Spirit and buffs" if guided else "engine", "change": {"off": [group["at"]]}}]
 
 
-# ---------------------------------------------------------------- one entry each
 def choose(ideas, me, found, room, notes):
     """Settles for each wanted support whether it is swapped in or gets a new socket, and drops what does not fit."""
     by_at, left, out = {g["at"]: g for g in me["groups"]}, {}, []

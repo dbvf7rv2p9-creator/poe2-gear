@@ -1,17 +1,4 @@
-"""What to do next with this character, what to aim for later, and how the guide differs.
-
-steps(build)                       the one list for now, at most five steps in order, and what to keep. Home and the planner both show it
-plan(build, stage="now")           now, next or endgame: the list, every gear slot, gems, supports, jewels and Spirit
-guide_diff(build)                  only what differs from the guide version that fits, most important first
-tree_next(build, points=6)         the next passives from here, checked in Path of Building
-where(name, kind=None)             where an item or gem comes from (sources.json), for gems.py and the pages
-build is the path of a Path of Building XML, {"path", "level", "area_level"} or a Snapshot. When it cannot be measured the answer is {"ok": false, "why_unknown"}.
-
-The build is read once and copied (Snapshot). An answer belongs to that copy and to one set of prices; another build or another price set gives a new answer.
-wait=False answers at once with what needs no measuring and "measured": false, and measures in the background. Ask again every few seconds.
-Every step of the list is applied to a complete copy of the build, and that copy is loaded and measured from the start. A step that he could not do at that moment is left out.
-The guide counts only for a Lightning Arrow Deadeye. Its files are targets with known gaps (weak_points), which are named and never passed on as advice. Nothing here asks the network or changes a build.
-"""
+"""What to do next with this character, what to aim for later, and how the guide differs. See docs/MODULES.md."""
 from collections import Counter, OrderedDict, deque
 from contextlib import contextmanager
 import copy
@@ -76,7 +63,6 @@ KEEP = 300                          # engine answers kept on disk
 ANSWERS = 20                        # finished answers kept in memory
 
 
-# ---------------------------------------------------------------- one build, one set of prices, one engine
 class Unmeasured(RuntimeError):
     """Its text is written here or in stage.py and may be shown."""
 
@@ -467,7 +453,6 @@ def variant(path, nodes=(), attribute="dex"):
     return save(tree)
 
 
-# ---------------------------------------------------------------- game data and the sources table
 @lru_cache(None)
 def raw_tree(version):
     if not re.fullmatch(r"[0-9]+_[0-9]+", version):
@@ -620,7 +605,7 @@ def told(name, kind=None):
     return out if row["confidence"] != "unknown" else out | {"how": None, "why_unknown": row["how"]}
 
 
-# ---------------------------------------------------------------- prices: only from rates.py, for the league and the lists of this answer
+# Prices come only from rates.py, for the league and the lists of this answer.
 def price(name, base=None):
     found = rates.price(name, base)
     return found if found.get("divine") is not None else no_price(found.get("why_unknown") or "The price list does not have it.") | {"choices": found.get("choices") or []}
@@ -630,7 +615,6 @@ def no_price(why):
     return {"divine": None, "exalted": None, "text": None, "why_unknown": why}
 
 
-# ---------------------------------------------------------------- comparing
 def after(stats, changes):
     return stats | {k: v["to"] for k, v in (changes or {}).items()} if isinstance(changes, dict) else dict(stats)
 
@@ -759,7 +743,6 @@ def title(item):
     return item["name"].removesuffix(", " + item["base"]).replace("Guide item", f"Rare {item['base']}") if item else "nothing"
 
 
-# ---------------------------------------------------------------- the guide
 def guide_file(index):
     return GUIDES / (STAGES[index][0] + ".xml")
 
@@ -816,7 +799,6 @@ def lower(name):
     return max(same)[1] if same else None
 
 
-# ---------------------------------------------------------------- guide_diff
 @answered
 def guide_diff(snap):
     """What the guide uses and he does not. For reference only: it never says that something is good for him or that he should get it now."""
@@ -915,7 +897,6 @@ def passive_diff(b, g):
     return out
 
 
-# ---------------------------------------------------------------- the tree
 def walk(start, reach, nodes):
     """node -> the shortest path to it from the allocated passives, itself last."""
     paths, line = {}, deque((i, ()) for i in sorted(start) if i in nodes and not nodes[i].get("ascendancyName"))
@@ -1030,7 +1011,6 @@ def tree_next(snap, points=6):
     return out
 
 
-# ---------------------------------------------------------------- better or worse
 POINTS = {"life": 1, "damage": 1, "element": 1, "chaos": 0.5, "evasion": 1, "speed": 1, "attribute": 10}      # own estimate: points for 1% life, 1% damage and so on
 CLEARLY, ENOUGH = 2, 10             # gains must be this many times the losses, and at least this many points: a rare item costs real money
 RULE = ("Better means: what you gain counts at least twice as much as what you lose, no attribute runs short, a full resistance stays full, and the gain is worth a purchase. 1% life, 1% damage and 1% of fire, cold or lightning resistance below 75% count the same. "
@@ -1185,7 +1165,6 @@ def wearable(tried, base, level, has):
     return max(tried["required_level"], bases().get(base, {}).get("level", 0)) <= level and all(tried["needs"][a] <= has[a] for a in ("str", "dex", "int"))
 
 
-# ---------------------------------------------------------------- changing a copy
 def wearing(path, put):
     """A copy with these items put on: {slot: text}."""
     tree = ET.parse(path)
@@ -1212,7 +1191,6 @@ def switched(path, ids, old, new):
     return save(tree)
 
 
-# ---------------------------------------------------------------- modifiers, bases, runes
 @lru_cache(None)
 def ladders(base):
     """group -> its tiers on this base, best first. The first matching tag of a modifier decides, as in the game."""
@@ -1323,7 +1301,6 @@ def free_fix(b):
     return {"path": path, "ids": used, "moves": moves, "missing": listed(f"{n} {w}" for w, n in closed.items())} if moves else None
 
 
-# ---------------------------------------------------------------- choosing items
 # (how many lines an item may ask for, how far below the best tier of that level). The second one only where an ordinary item does not help.
 GRADES = {"now": ((3, 2), (4, 1)), "next": ((4, 1),), "endgame": ((5, 1),)}
 RARITY = {"now": "How many of these are for sale is not known. No hurry.", "next": "A good item. Take your time.", "endgame": "Very rare and expensive. Buy step by step, never all at once."}
@@ -1408,7 +1385,6 @@ def aim_of(at, found, stage_, level):
     return {"name": f"Rare {found['base']}", "base": found["base"], "rarity": "Rare", "must": must, "nice": nice, "nice_text": words, "wants": [m["text"] for m in found["mods"]], "item_level": search["item_level"], "search": search, "how_rare": RARITY[stage_]}
 
 
-# ---------------------------------------------------------------- the one list
 MOST, GEAR, GEMS = 5, 2, 2          # steps in the list, and how many of them may be items and gems
 SWITCHES = 10                       # attribute passives one step may change
 NO_MAIN = "Choose your main skill in Path of Building first. Without it nobody can tell what helps you."
@@ -1483,7 +1459,6 @@ class List:
                 if m:
                     moved.append(s["id"])
 
-    # -------- cheap improvements of what he wears
     def spots(self, slots):
         """[(slot, needs an orb)], empty sockets first."""
         texts = worn_texts(ET.parse(self.b.path).getroot())
@@ -1526,7 +1501,6 @@ class List:
         got = trying(self.at.path, [self.improved_item(s, [r[2] for r in runes if r[0] == s], 20 if s in quality else None) for s in slots])
         return {s: g["text"] for s, g in zip(slots, got) if "failed" not in g}
 
-    # -------- the list
     def make(self):
         """The list. When a gem in it turns out to help no longer after the steps behind it, the list is made again without that gem."""
         self.fill()
@@ -1778,7 +1752,6 @@ def steps(snap):
                        "notes": [f"No advice for your {called(s)}: Path of Building could not read that item." for s in b.unread] + ([todo.told["why_unknown"]] if todo.told.get("why_unknown") else [])}
 
 
-# ---------------------------------------------------------------- the plan
 def slot_card(b, slot, level):
     """What needs no engine: his item, where such items come from and how to make one."""
     mine, craft = b.gear.get(slot), craft_for(level)

@@ -1,12 +1,4 @@
-"""Going rates for everything the public economy lists of poe.ninja cover, always in Divine and in Exalted.
-
-  rates.py refresh    get what changed in the price feed (the app starts this in the background)
-  rates.py head       the rate shown on every page
-
-Looking something up only reads the saved answers. Only refresh() and leagues() ask, and only the feed that config.json names, never poe.ninja:
-its index at most once an hour, then the lists of the player's league that changed. Never while the game runs. The format is feed/FORMAT.md.
-Rare items have no going rate here.
-"""
+"""Going rates for everything the public economy lists of poe.ninja cover, always in Divine and in Exalted. See docs/MODULES.md."""
 from contextlib import closing, contextmanager, suppress
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -89,7 +81,6 @@ def saved(payload, path):
     return clean, len(lines) < len(data["lines"])
 
 
-# ---------------------------------------------------------------- reading the saved answers
 _book = {"db": None, "leagues": (None, []), "index": (None, None), "lists": {}}
 _lock = threading.RLock()
 _request = threading.local()
@@ -286,7 +277,6 @@ def yes_or_no(value):
     raise ValueError("corrupted is true or false")
 
 
-# ---------------------------------------------------------------- what the pages ask
 def head():
     now = book()
     rate = now["units"]
@@ -419,7 +409,6 @@ def history(name, base=None, variant=None, corrupted=None):
     return out | ({"note": "Some days are missing, because their saved record is damaged."} if bad else {})
 
 
-# ---------------------------------------------------------------- asking the feed
 playing = live.playing
 PATH = re.compile(r"[a-z0-9-]+/[A-Za-z]+-[0-9a-f]{16}\.json")
 INDEX = 2_000_000                # bytes of index.json
