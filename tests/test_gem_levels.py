@@ -493,7 +493,21 @@ class GemLevels(Case):
 
     def test_a_support_that_needs_a_minion(self):
         self.assertTrue(gems.CONDITION.search("Only takes effect if you have a Minion with enough Life to drain the full amount."))
-        self.assertIn('wait.append("with a Fire spell, because only those summon Raging Spirits")', (POB / "gems.py").read_text(encoding="utf-8"))
+
+    def test_a_switched_off_support_stays_in_the_file(self):
+        """Two are off. Switching one on leaves the other in its socket, so the second costs nothing either."""
+        self.swap(gems, "about", lambda n: {"tier": 1, "family": n, "persistent": False, "support": n.startswith("Link"), "lineage": False})
+        gem = lambda n, on="true": f'<Gem nameSpec="{n}" level="1" enabled="{on}"/>'
+        text = f'<PathOfBuilding2><Build level="70"/><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true">{gem("Strike")}{gem("Link A")}{gem("Link B", "false")}{gem("Link C", "false")}</Skill></SkillSet></Skills></PathOfBuilding2>'
+        path = TEMP / "off.xml"
+        path.write_text(text, encoding="utf-8")
+        start = gems.read_build(path)
+        path.write_text(gems.applied(text, {"supports": {1: ["Link A", "Link B"]}}), encoding="utf-8")
+        now = gems.read_build(path)
+        self.assertEqual((now["groups"][0]["supports"], now["groups"][0]["idle"]), (["Link A", "Link B"], ["Link C"]))
+        item = {"change": {"supports": {1: ["Link A", "Link C"]}}, "price": {"items": [], "exalted": 0}, "id": "support/Link C/Strike", "name": "Link C", "for": "Strike", "where": "Switch it on.", "art": None}
+        step = gems.step(item, start, now)
+        self.assertEqual((step["buy"], step["title"]), ({}, "Link C for Strike"))
 
     def test_whose_damage_it_is(self):
         group = {"skill": "Strike", "active": [{"name": "Strike"}, {"name": "Made-up Curse"}]}
@@ -509,8 +523,10 @@ class GemLevels(Case):
         self.assertIsNone(gems.row_idea({"spare": [], "groups": []}, group(2), {"name": "C"}))
         idle = group(1) | {"idle": ["C"]}                                    # switched off, and it may still be in its socket
         self.assertIsNone(gems.row_idea({"spare": [], "groups": []}, idle, {"name": "D"}))
-        free = gems.row_idea({"spare": [{"name": "C", "at": 1, "place": "Strike"}], "groups": []}, idle, {"name": "C"})
-        self.assertEqual((free["parts"], free["kind"]), ([], "support"))      # switching it on costs nothing
+        me = {"spare": [{"name": "C", "at": 1, "place": "Strike"}], "groups": []}
+        self.assertIsNone(gems.row_idea(me, idle, {"name": "C", "replaces": "A"}))      # nothing has to go for it
+        free = gems.switch_on(me, idle, "C")
+        self.assertEqual((free["parts"], free["alone"]["supports"]), ([], ["A", "B", "C"]))
         self.assertIsNotNone(gems.row_idea({"spare": [], "groups": []}, group(2), {"name": "C", "replaces": "A"}))
 
     def test_a_gem_too_high_inside_a_granted_skill(self):

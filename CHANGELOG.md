@@ -63,7 +63,8 @@ What players notice, newest first.
 - "Swap for" beside a support appears only when the change was checked and works for you now.
 - A gem inside a skill from an item is checked against your level like any other.
 - The Skills page opens for characters with Thorns.
-- Raging Spirits upgrades wait until you have a Fire spell, because only those summon them. Minion Pact is not suggested, because the app can't tell whether you have a minion strong enough for it.
+- Raging Spirits are not ranked, because only the Fire spells you use summon them and the app can't tell how often you do. Minion Pact is not suggested, because the app can't tell whether you have a minion strong enough for it.
+- A support that is switched off in your build is shown as a free step, with what it does. Until you decide about it, no other support is suggested for that skill.
 - With the same skill in two places, Skills ranks the one you chose as main skill, and quality goes to that one.
 - "Keep" beside a support and "Nothing is behind" on Home and Tracker appear only once everything was checked.
 - Look for says when the gem of your main skill is corrupted.
